@@ -1,6 +1,9 @@
 """Reload a finished run and show where it succeeds and fails on one exam.
 
-    python -m train.inspect --scale smoke --seed 0 --arm C --exam unseen
+    python -m train.inspect --scale smoke --seed 0 --arm C --exam dev_unseen
+
+Only the validation split and the development exams can be inspected. The
+final exams are sealed until the validity gate passes (train/exam.py).
 """
 import argparse
 from collections import Counter
@@ -10,7 +13,8 @@ import torch
 
 from model.net import Arm
 from tasks import check1
-from train.run import ROOT, Data, generate, get_core, load_checkpoint, load_config, route_weights
+from tasks import gen
+from train.run import ROOT, Data, generate, load_checkpoint, load_config, route_weights, run_tag
 
 
 def _load_core(data, cfg, seed, seed_dir):
@@ -28,10 +32,13 @@ def main():
     ap.add_argument("--scale", default="smoke")
     ap.add_argument("--arm", required=True)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--exam", default="unseen")
+    ap.add_argument("--exam", default="dev_unseen")
+    ap.add_argument("--budget", default="tokens", help="tokens or ops: which run to load")
     ap.add_argument("--out", default=str(ROOT / "runs"))
     ap.add_argument("--show", type=int, default=4)
     args = ap.parse_args()
+    if args.exam in gen.EXAMS:
+        raise SystemExit(f"{args.exam} is a sealed final exam. Inspect dev_{args.exam} instead.")
 
     cfg = load_config(args.scale)
     torch.set_num_threads(1)
@@ -39,7 +46,7 @@ def main():
     seed_dir = Path(args.out) / args.scale / f"seed{args.seed}"
     core = _load_core(data, cfg, args.seed, seed_dir)
     arm = Arm(args.arm, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"])
-    saved = load_checkpoint(seed_dir / args.arm / "ckpt")
+    saved = load_checkpoint(seed_dir / run_tag(args.arm, 1.0, args.budget) / "ckpt")
     if saved is None:
         raise SystemExit("no finished run found; train it first")
     arm.load_state_dict(saved["model"])
@@ -50,7 +57,7 @@ def main():
     outputs, _ = generate(arm, core, data, items, weights, cfg)
     right, total, kinds, shown = Counter(), Counter(), Counter(), Counter()
     for item, out in zip(items, outputs):
-        _, _, answer, ok = check1.grade(out, item)
+        _, _, answer, _, ok = check1.grade(out, item)
         group = "unanswerable" if not item["answerable"] else item["task"]
         total[group] += 1
         right[group] += ok

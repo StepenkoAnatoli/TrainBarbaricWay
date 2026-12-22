@@ -32,12 +32,13 @@ def test_every_arm_trains_and_is_scored_on_every_exam(tiny_runs):
     for name, r in runs.items():
         assert r["train"]["tokens"] >= load_config("tiny")["arm_tokens"]
         for phase in ("start", "final"):
-            for exam in ["val"] + gen.EXAMS:
+            assert not set(gen.EXAMS) & set(r[phase]), "a sealed final exam was opened during training"
+            for exam in ["val"] + gen.DEV_EXAMS:
                 stats = r[phase][exam]
-                assert 0 <= stats["score"] <= stats["answer_score"] <= 100
+                assert 0 <= stats["score"] <= stats["consistent_score"] <= stats["answer_score"] <= 100
                 assert stats["second_checked"] >= 1
                 assert sum(g["n"] for k, g in stats["groups"].items() if k.startswith("task:")) == stats["n"]
-        unseen_groups = r["final"]["unseen"]["groups"]
+        unseen_groups = r["final"]["dev_unseen"]["groups"]
         assert "structure:renamed" in unseen_groups and "structure:novel" in unseen_groups
         assert [c["budget"] for c in r["curve"]] == [0.25, 0.5, 0.75]
         assert r["final"]["val_loss"] < r["start"]["val_loss"], name  # training did reduce the loss
@@ -64,7 +65,7 @@ def test_same_seed_gives_the_same_result(tiny_runs, tmp_path):
     first = runs["M"]
     assert again["train"]["last_loss"] == first["train"]["last_loss"]
     assert again["final"]["val_loss"] == first["final"]["val_loss"]
-    for exam in gen.EXAMS:
+    for exam in gen.DEV_EXAMS:
         assert again["final"][exam]["score"] == first["final"][exam]["score"]
         assert again["final"][exam]["sample_output"] == first["final"][exam]["sample_output"]
 
@@ -114,7 +115,7 @@ def test_test_time_routing_reads_the_prompt_only():
     core = Core(len(data.itos), cfg["dim"], cfg["heads"], cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]).eval()
     for name in ("A", "B"):
         arm = Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"]).eval()
-        items = data.splits["seen"][:6]
+        items = data.splits["dev_seen"][:6]
         relabelled = [dict(i, split="unseen", prof="payroll", task="solve", structure="novel") for i in items]
         assert torch.equal(route_weights(arm, core, data, items, 64), route_weights(arm, core, data, relabelled, 64))
         a = evaluate_items(arm, core, data, items, cfg)["sample_output"]
@@ -189,3 +190,87 @@ def test_supervised_and_padded_tokens_are_recorded(tiny_runs):
         t = r["train"]
         assert 0 < t["supervised_tokens"] < t["tokens"] <= t["padded_tokens"]
     assert runs["C"]["train"]["supervised_tokens"] != runs["M"]["train"]["supervised_tokens"]
+
+
+def test_an_uncommitted_source_edit_changes_the_fingerprint(tmp_path):
+    import shutil
+    from train.run import source_hash
+
+    for folder in ("tasks", "model", "train"):
+        shutil.copytree(ROOT / folder, tmp_path / folder)
+    (tmp_path / "experiments" / "exp001").mkdir(parents=True)
+    shutil.copy(ROOT / "experiments" / "exp001" / "config.json", tmp_path / "experiments" / "exp001")
+    before = source_hash(tmp_path)
+    assert before == source_hash(ROOT)
+    path = tmp_path / "model" / "net.py"
+    path.write_text(path.read_text() + "\n# a changed line\n")
+    assert source_hash(tmp_path) != before
+
+
+def test_a_run_made_with_other_source_code_is_refused(tiny_runs, monkeypatch):
+    import train.run as run
+    out, _ = tiny_runs
+    monkeypatch.setattr(run, "source_hash", lambda root=None: "edited-source")
+    with pytest.raises(run.Mismatch):
+        run.run_arm("M", 0, "tiny", out)
+
+
+def test_a_crash_between_result_and_ledger_is_repaired(tmp_path):
+    cmd = [sys.executable, "-c",
+           "from train.run import run_arm; import sys; "
+           f"run_arm('B', 0, 'tiny', {str(tmp_path)!r}, crash_before_ledger=True)"]
+    crashed = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    assert crashed.returncode == 9, crashed.stderr[-400:]
+    ledger = tmp_path / "tiny" / "ledger.jsonl"
+    assert (tmp_path / "tiny" / "seed0" / "B" / "result.json").exists()
+    assert not ledger.exists() or "tiny-seed0-B" not in ledger.read_text()
+    run_arm("B", 0, "tiny", tmp_path)
+    run_arm("B", 0, "tiny", tmp_path)
+    lines = [json.loads(l) for l in ledger.read_text().splitlines()]
+    assert [l["run_id"] for l in lines] == ["tiny-seed0-B"]
+
+
+def test_final_exams_stay_sealed_until_the_gate_passes(tiny_runs):
+    from train.exam import GateClosed, run_exams
+    out, _ = tiny_runs
+    with pytest.raises(GateClosed):
+        run_exams("tiny", out, budget_by="tokens", gate_score=101)
+    assert not (out / "tiny" / "exam_ledger.jsonl").exists()
+
+
+def test_final_exams_open_once_the_gate_passes(tiny_runs):
+    from train.exam import run_exams
+    out, runs = tiny_runs
+    results = run_exams("tiny", out, budget_by="tokens")  # the tiny gate is set to 0
+    assert sorted(r["arm"] for r in results) == sorted(runs)
+    for r in results:
+        assert set(r["final"]) == set(gen.EXAMS) and set(r["start"]) == set(gen.EXAMS)
+    again = run_exams("tiny", out, budget_by="tokens")
+    lines = (out / "tiny" / "exam_ledger.jsonl").read_text().splitlines()
+    assert len(lines) == len(runs)
+    assert [r["final"]["unseen"]["score"] for r in again] == [r["final"]["unseen"]["score"] for r in results]
+
+
+def test_the_gate_needs_enough_seeds():
+    from train.exam import gate
+    cfg = {"gate_score": 60, "gate_seeds": 10}
+    passing = {"arm": "M", "final": {"val": {"score": 70}}}
+    failing = {"arm": "M", "final": {"val": {"score": 50}}}
+    assert not gate([passing] * 9, cfg)[0]
+    assert gate([passing] * 8 + [failing] * 2, cfg)[0]
+    assert not gate([passing] * 7 + [failing] * 3, cfg)[0]
+
+
+def test_operation_estimate_counts_padding_attention_and_router():
+    import torch
+    from model.net import Core
+    from train.run import step_ops
+    cfg = load_config("tiny")
+    core = Core(100, cfg["dim"], cfg["heads"], cfg["core_layers"], cfg["core_hidden"], cfg["max_len"])
+    plain = Arm("M", 100, cfg["dim"], cfg["heads"], cfg["module_params"])
+    routed = Arm("A", 100, cfg["dim"], cfg["heads"], cfg["module_params"])
+    assert step_ops(core, plain, 8, 40) > step_ops(core, plain, 8, 20) * 2  # attention grows faster than length
+    assert step_ops(core, plain, 8, 40) > step_ops(core, plain, 4, 40)  # padded rows are counted
+    lone = Arm("A", 100, cfg["dim"], cfg["heads"], cfg["module_params"])
+    lone.router = None
+    assert step_ops(core, routed, 8, 40) > step_ops(core, lone, 8, 40)  # the router is counted

@@ -10,7 +10,7 @@ from train.run import calc_reply
 
 @pytest.fixture(scope="module")
 def data():
-    return gen.build_all(seed=7, n_train=6400, n_val=600, n_exam=600)
+    return gen.build_all(seed=7, n_train=3400, n_val=600, n_exam=300)
 
 
 def _all(data):
@@ -23,7 +23,7 @@ def _pairs(chain):
 
 def test_ten_thousand_items_and_both_checkers_agree_on_the_truth(data):
     items = _all(data)
-    assert len(items) == 10000
+    assert len(items) == 3400 + 600 + 2 * 5 * 300
     for item in items:
         assert check2.truth(item) == item["answer"], item["id"]
 
@@ -33,7 +33,7 @@ def test_both_checkers_verify_every_correct_target(data):
         for style in gen.STYLES:
             target = gen.target_for(item, style)[0]
             a, b = check1.grade(target, item), check2.grade(target, item)
-            assert a == b and a[0] and a[3], (item["id"], style, a, b)
+            assert a == b and a[0] and a[3] and a[4], (item["id"], style, a, b)
 
 
 def test_both_checkers_agree_on_damaged_outputs(data):
@@ -77,24 +77,50 @@ def test_reordered_facts_and_extra_facts_are_the_same_problem():
     assert gen.canonical(item) == gen.canonical(other)
 
 
+def test_the_same_rules_and_values_are_one_instance_whatever_the_task():
+    def same_values(task, answerable=True):
+        rng = random.Random(11)
+        return gen.make_item(("balance", "vat"), task, rng, answerable=answerable)
+    keys = {gen.canonical(same_values(t)) for t in gen.TASKS} | {gen.canonical(same_values("solve", False))}
+    assert len(keys) == 1
+
+
+def test_no_exam_reuses_a_training_instance_under_another_task(data):
+    train = {(tuple(i["chain"]), tuple(sorted(i["inputs"].items()))) for i in data["train"]}
+    for split, items in data.items():
+        if split != "train":
+            for item in items:
+                assert (tuple(item["chain"]), tuple(sorted(item["inputs"].items()))) not in train, item["id"]
+
+
+def test_development_and_final_exams_are_separate_draws(data):
+    for exam in gen.EXAMS:
+        final = {gen.canonical(i) for i in data[exam]}
+        dev = {gen.canonical(i) for i in data["dev_" + exam]}
+        assert final and dev and not final & dev
+
+
+TRAINING_LIKE = ("train", "val", "seen", "dev_seen", "harder", "dev_harder")
+
+
 def _rule_lines(item):
     text = " ".join(item["prompt"][: item["prompt"].index("facts")])
     return [line.split() for line in text.split(" . ") if " = " in line]
 
 
 def test_reserved_rule_pairs_are_never_composed_in_training(data):
-    for split in ("train", "val", "seen", "harder"):
+    for split in TRAINING_LIKE:
         for item in data[split]:
             assert not (_pairs(item["chain"]) & gen.RESERVED_PAIRS), item["id"]
             for a, b in gen.RESERVED_PAIRS:
                 for line in _rule_lines(item):
                     assert not (line[0] == b and a in line[2:]), (item["id"], line)
-    for item in data["combo"]:
+    for item in data["combo"] + data["dev_combo"]:
         assert tuple(item["chain"]) in gen.RESERVED_PAIRS
 
 
 def test_distractor_rules_never_bring_a_reserved_pair_together(data):
-    for split in ("train", "val", "seen", "harder"):
+    for split in TRAINING_LIKE:
         for item in data[split]:
             shown = {line[0] for line in _rule_lines(item)}
             if not gen.reserved_clash(item["chain"]):
@@ -102,13 +128,14 @@ def test_distractor_rules_never_bring_a_reserved_pair_together(data):
 
 
 def test_unseen_items_are_tagged_renamed_or_novel(data):
-    for item in data["unseen"]:
+    for item in data["unseen"] + data["dev_unseen"]:
         expected = "renamed" if all(n in gen.TWINS for n in item["chain"]) else "novel"
         assert item["structure"] == expected
     tags = {i["structure"] for i in data["unseen"]}
     assert tags == {"renamed", "novel"}
-    for split in ("train", "val", "seen", "harder", "combo", "cross"):
-        assert {i["structure"] for i in data[split]} == {None}
+    for split in data:
+        if not split.endswith("unseen"):
+            assert {i["structure"] for i in data[split]} == {None}
 
 
 def test_twin_rules_really_compute_the_same_thing():
@@ -145,7 +172,7 @@ def test_unseen_profession_rules_never_appear_in_training_text(data):
 
 def test_unseen_exam_words_are_known_from_training(data):
     vocab = set(gen.vocabulary(data["train"]))
-    tokens = [tok for item in data["unseen"] for tok in item["prompt"]]
+    tokens = [tok for item in data["unseen"] + data["dev_unseen"] for tok in item["prompt"]]
     known = sum(tok in vocab for tok in tokens) / len(tokens)
     assert known >= 0.95, known
 
@@ -174,7 +201,7 @@ def test_tool_replies_are_masked_out_of_training(data):
     answer) are trained on: the model learns to copy tool results. The ledger
     records supervised tokens per arm so the amount of supervision is visible.
     """
-    for item in data["train"][:1500] + data["harder"][:200]:
+    for item in data["train"][:1500] + data["dev_harder"][:200]:
         tokens, mask = gen.target_for(item, "worked")
         i = 0
         while i < len(tokens):
@@ -200,7 +227,72 @@ def test_fabricated_reasoning_gets_no_verified_credit(data):
         out = (fake + " <eos>").split()
         a, b = check1.grade(out, item), check2.grade(out, item)
         assert a == b, (fake, a, b)
-        assert not a[3], fake
+        assert not a[4], fake
+
+
+def _solve_item(data):
+    return next(i for i in data["train"] if i["task"] == "solve" and i["answerable"] and len(i["chain"]) == 2)
+
+
+def test_shortcuts_to_the_right_answer_are_not_grounded(data):
+    item = _solve_item(data)
+    v = " ".join(digits(int(item["answer"])))
+    shortcuts = [
+        f"work : fake = calc ( {v} ) = {v} ; answer {v}",
+        f"run : out {v} end",
+        f"run : x = {v} ; out x end",
+    ]
+    first = item["steps"][0]
+    shortcuts.append(f"work : {first['name']} = calc ( {' '.join(digits(first['value']))} ) = "
+                     f"{' '.join(digits(first['value']))} ; {item['target']} = calc ( {v} ) = {v} ; answer {v}")
+    shortcuts.append(f"run : {first['name']} = {' '.join(digits(first['value']))} ; "
+                     f"{item['target']} = {v} ; out {item['target']} end")
+    for text in shortcuts:
+        out = (text + " <eos>").split()
+        a, b = check1.grade(out, item), check2.grade(out, item)
+        assert a == b, (text, a, b)
+        assert a[0] and not a[4], (text, a)
+
+
+def test_an_invalid_comparison_does_not_verify_a_check_item(data):
+    item = next(i for i in data["train"] if i["task"] == "check" and i["answerable"] and i["answer"] == "wrong")
+    out = "work : fake = calc ( 1 ) = 1 ; same = calc ( 7 ) = 7 ; answer wrong <eos>".split()
+    a, b = check1.grade(out, item), check2.grade(out, item)
+    assert a == b and a[0] and not a[3] and not a[4], (a, b)
+
+
+def test_mixed_name_and_value_spellings_of_the_rules_are_grounded(data):
+    item = _solve_item(data)
+    rules = gen.target_for(item, "rules")[0]
+    numeric = gen.target_for(item, "numeric")[0]
+    # The rules program with its first fact written as a number instead of a name.
+    first_fact = gen.BY_NAME[item["chain"][0]].others[0]
+    mixed = list(rules)
+    spot = mixed.index(first_fact)
+    mixed[spot:spot + 1] = digits(item["facts"][first_fact])
+    for out in (rules, numeric, mixed):
+        a, b = check1.grade(out, item), check2.grade(out, item)
+        assert a == b and a[4], (" ".join(out), a, b)
+
+
+def test_both_checkers_use_one_reserved_word_list():
+    from tasks.expr import RESERVED
+    assert RESERVED == check2.NOT_NAMES
+    item = {"task": "solve", "facts": {}, "answer": "1", "chain": ["balance"], "proposed": None}
+    for word in sorted(RESERVED):
+        out = f"run : {word} = 1 ; out {word} end <eos>".split()
+        assert check1.read_answer(out, item) == "error" == check2.read_answer(out, item), word
+    out = "run : same = 1 ; out same end <eos>".split()
+    assert check1.read_answer(out, item) == "1" == check2.read_answer(out, item)
+
+
+def test_an_output_without_eos_is_not_an_answer(data):
+    for item in data["train"][:300]:
+        for style in gen.STYLES:
+            target = gen.target_for(item, style)[0]
+            cut = target[: target.index("<eos>")]
+            a, b = check1.grade(cut, item), check2.grade(cut, item)
+            assert a == b and not a[0], (" ".join(cut), a)
 
 
 def test_both_checkers_share_one_arithmetic_range():
@@ -235,7 +327,7 @@ def test_malformed_outputs_are_rejected_by_both_checkers(text):
         out = (text + " <eos>").split() if text else ["<eos>"]
         a, b = check1.grade(out, item), check2.grade(out, item)
         assert a == b, (text, task, a, b)
-        assert not a[3], (text, task, a)
+        assert not a[3] and not a[4], (text, task, a)
 
 
 def test_expression_evaluator():

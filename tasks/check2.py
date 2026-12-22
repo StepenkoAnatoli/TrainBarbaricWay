@@ -6,6 +6,7 @@ answer is recomputed from the facts shown in the prompt. If the two checkers
 ever disagree, one of them has a bug and the experiment must stop.
 """
 import ast
+import itertools
 import operator
 import re
 
@@ -114,6 +115,9 @@ NOT_NAMES = {"if", "else", "out", "end", "run", "calc", "missing", "plan", "then
 NUMBER = re.compile(r"-?(0|[1-9][0-9]*)")
 
 
+STEP = re.compile(r"([a-z]+) = calc \( (.+) \) = ((?:- )?[0-9](?: [0-9])*)")
+
+
 def _digits(words):
     """Integer written one digit per word, or None."""
     text = "".join(words)
@@ -139,30 +143,43 @@ def _calc_ok(step, facts):
     return m.group(1), expected
 
 
-def _read_work(words, item):
-    text = " ".join(words)
-    m = re.fullmatch(r"work : (.+) ; answer (.+)", text)
+def _work_parts(words):
+    """(steps as text, answer tail) for `work : ... ; answer ...`, or None."""
+    m = re.fullmatch(r"work : (.+) ; answer (.+)", " ".join(words))
     if not m:
+        return None
+    return m.group(1).split(" ; "), m.group(2).split()
+
+
+def _read_work(words, item):
+    parts = _work_parts(words)
+    if parts is None:
         return "none", False
-    tail = m.group(2).split()
+    raw, tail = parts
+    for part in raw:  # every step must have the step's shape, or the whole output is malformed
+        m = STEP.fullmatch(part)
+        if not m or m.group(1) in NOT_NAMES or _digits(m.group(3).split()) is None:
+            return "none", False
     if tail in (["ok"], ["wrong"]):
         answer = tail[0]
     else:
         value = _digits(tail)
         answer = "none" if value is None else str(value)
-    steps = [_calc_ok(part, item["facts"]) for part in m.group(1).split(" ; ")]
+    steps = [_calc_ok(part, item["facts"]) for part in raw]
     if not steps or None in steps:
         return answer, False
     if item["task"] == "check":
         name, value = steps[-1]
-        return answer, len(steps) >= 2 and name == "same" and answer == ("ok" if value == 1 else "wrong")
+        return answer, len(steps) >= 2 and name == "same" and value in (0, 1) \
+            and answer == ("ok" if value == 1 else "wrong")
     return answer, answer == str(steps[-1][1])
 
 
 def _read(output, item):
     words = list(output)
-    if "<eos>" in words:
-        words = words[: words.index("<eos>")]
+    if "<eos>" not in words:
+        return "none", False  # an output that never ends is not an answer
+    words = words[: words.index("<eos>")]
     if not words:
         return "none", False
     if words[0] == "missing":
@@ -189,12 +206,85 @@ def _read(output, item):
     return "none", False
 
 
+def _prompt_rules(item):
+    """Rule formulas as the prompt states them: {name: [formula words]}."""
+    words = item["prompt"]
+    text = " ".join(words[words.index(":") + 1: words.index("facts")])
+    rules = {}
+    for line in text.split(" . "):
+        line = line.strip(" .")
+        if " = " in line:
+            name, formula = line.split(" = ", 1)
+            rules[name] = formula.split()
+    return rules
+
+
+def _spell(value):
+    """An integer one digit per word, as text: -63 is "- 6 3"."""
+    number = str(value)
+    return ("- " if number.startswith("-") else "") + " ".join(number.lstrip("-"))
+
+
+def _spellings(formula, values):
+    """Every allowed way to write a formula: each input as its name or as its digits."""
+    options = []
+    for word in formula:
+        if word in values:
+            options.append([[word], _spell(values[word]).split()])
+        else:
+            options.append([[word]])
+    return {" ".join(w for piece in combo for w in piece) for combo in itertools.product(*options)}
+
+
+def _grounded(output, item):
+    """Independent grounding check: the steps follow the rules printed in the prompt."""
+    if not item["answerable"] or item["task"] == "plan":
+        return True
+    words = list(output)
+    words = words[: words.index("<eos>")]
+    rules = _prompt_rules(item)
+    chain = item["chain"]
+    values = dict(item["facts"])
+    value = values[RULES[chain[0]][0]]
+    for name in chain:
+        _, others, fn = RULES[name]
+        value = fn(value, *[values[o] for o in others])
+        values[name] = value
+    target = chain[-1]
+    tail = " == " + _spell(item["proposed"]) if item["task"] == "check" else ""
+    if words[0] == "work":
+        raw, _ = _work_parts(words)
+        want = len(chain) + (1 if item["task"] == "check" else 0)
+        if len(raw) != want:
+            return False
+        for name, part in zip(chain, raw):
+            m = re.fullmatch(r"([a-z]+) = calc \( (.+) \) = .+", part)
+            if not m or m.group(1) != name or m.group(2) not in _spellings(rules[name], values):
+                return False
+        if item["task"] == "check":
+            m = re.fullmatch(r"same = calc \( (.+) \) = .+", raw[-1])
+            return bool(m) and m.group(1) in {s + tail for s in _spellings([target], values)}
+        return True
+    if words[0] == "run":
+        parts = " ".join(words[2:])[: -len(" end")].split(" ; ")
+        if len(parts) != len(chain) + 1:
+            return False
+        for name, part in zip(chain, parts):
+            left, _, right = part.partition(" = ")
+            if left != name or right not in _spellings(rules[name], values):
+                return False
+        return parts[-1] in {"out " + s + tail for s in _spellings([target], values)}
+    return False
+
+
 def read_answer(output, item):
     return _read(output, item)[0]
 
 
 def grade(output, item):
-    """Return (answer correct, declined, answer string, verified) for one output."""
-    answer, reasoning_ok = _read(output, item)
+    """Return (answer correct, declined, answer string, consistent, grounded) for one output."""
+    answer, consistent = _read(output, item)
     correct = answer == truth(item)
-    return correct, answer.startswith("missing"), answer, correct and reasoning_ok
+    consistent = correct and consistent
+    grounded = consistent and _grounded(output, item)
+    return correct, answer.startswith("missing"), answer, consistent, grounded

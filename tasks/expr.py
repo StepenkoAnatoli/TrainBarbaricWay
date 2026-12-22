@@ -19,8 +19,19 @@ Rules that are easy to get wrong, fixed here on purpose:
   Anything outside is an error, wherever it appears.
 """
 
+import re
+
 MAX_ABS = 10**12
-RESERVED = {"if", "else", "out", "end", "run", "calc"}
+# Words of the output grammar. None of them may be used as a name anywhere.
+# "same" is deliberately not reserved: it names the comparison step.
+RESERVED = {"if", "else", "out", "end", "run", "calc", "missing", "plan", "then", "work",
+            "answer", "is", "ok", "wrong"}
+NAME = re.compile(r"[a-z]+")
+
+
+def is_name(tok):
+    """A name is lowercase letters only and not a word of the grammar."""
+    return isinstance(tok, str) and NAME.fullmatch(tok) is not None and tok not in RESERVED
 
 
 class ExprError(Exception):
@@ -134,7 +145,7 @@ class _Parser:
             return value
         if tok == "-":
             return _bound(-self.atom())
-        if tok in self.env:
+        if is_name(tok) and tok in self.env:
             return self.env[tok]
         raise ExprError(f"unknown name {tok!r}")
 
@@ -177,7 +188,7 @@ def run_program(tokens, env=None):
         if len(stmt) < 3 or stmt[1] != "=":
             raise ExprError("expected name = expr")
         name = stmt[0]
-        if name in RESERVED or not name.isalpha():
+        if not is_name(name):
             raise ExprError(f"bad name {name!r}")
         scope[name] = evaluate(stmt[2:], scope)
     raise ExprError("no out statement")

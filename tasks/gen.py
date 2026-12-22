@@ -147,6 +147,7 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
         values.append(env[name])
     target, truth = chain[-1], values[-1]
 
+    inputs = dict(facts)
     dropped = None
     if not answerable:
         dropped = rng.choice(needed)
@@ -206,6 +207,7 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
     return {
         "chain": list(chain),
         "structure": structure,
+        "inputs": inputs,
         "dropped": dropped,
         "prof": profs[0] if len(profs) == 1 else "cross",
         "task": task,
@@ -234,7 +236,9 @@ def target_for(item, style):
     """Training target for one answer style.
 
     Returns (tokens, mask). mask is 1 where the model writes the token and 0
-    where the calc tool supplies it, so tool output is never trained on.
+    where the calc tool supplies it. The tool's replies are never trained on,
+    but a later token that repeats a tool result (the next step's input, or
+    the final answer) is: the model is taught to copy tool results.
     Styles: "worked" (arms M, A, B), "numeric" (arm T), "rules" (arm C).
     """
     if not item["answerable"]:
@@ -310,26 +314,34 @@ def split_specs():
 
 
 EXAMS = ["seen", "harder", "combo", "cross", "unseen"]
+# Development copies of every exam, drawn from their own random stream. They
+# are used while building and diagnosing. The final exams in EXAMS are sealed:
+# only train/exam.py reads them, and only after the validity gate has passed.
+DEV_EXAMS = ["dev_" + e for e in EXAMS]
 
 
 def canonical(item):
-    """What makes two problems the same problem, whatever the wording or order.
+    """The underlying problem instance: the rules to apply and the values of their inputs.
 
-    Rule order, fact order and irrelevant facts do not count: the same rules,
-    the same relevant facts, the same task and the same expected answer are
-    one problem.
+    Task type, the proposed answer of a check item, which input is withheld,
+    rule order, fact order and irrelevant facts do not count. So a solve item
+    and a check item on the same rules and values are the same instance and
+    can never be split between training and an exam.
     """
-    relevant = sorted((k, v) for k, v in item["facts"].items() if k in needed_inputs(item["chain"]))
-    return (tuple(item["chain"]), item["task"], item["dropped"], tuple(relevant), item["proposed"])
+    return (tuple(item["chain"]), tuple(sorted(item["inputs"].items())))
 
 
-def build(split, count, seed, exclude=()):
-    """Generate `count` distinct problems for a split, skipping problems in `exclude`."""
+def build(split, count, seed, exclude=(), name=None):
+    """Generate `count` distinct problem instances for a split, skipping instances in `exclude`.
+
+    `name` labels the items and picks the random stream; it defaults to the split.
+    """
     spec = split_specs()[split]
+    name = name or split
     taken = set(exclude)
     items, attempt = [], 0
     while len(items) < count:
-        rng = random.Random(f"{split}/{seed}/{attempt}")
+        rng = random.Random(f"{name}/{seed}/{attempt}")
         attempt += 1
         if attempt > count * 50:
             raise RuntimeError(f"cannot build {count} distinct items for {split}")
@@ -338,21 +350,22 @@ def build(split, count, seed, exclude=()):
         if key in taken:
             continue
         taken.add(key)
-        item["id"] = f"{split}-{seed}-{len(items)}"
-        item["split"] = split
+        item["id"] = f"{name}-{seed}-{len(items)}"
+        item["split"] = name
         items.append(item)
     return items
 
 
 def build_all(seed, n_train, n_val, n_exam):
-    """Training pool, validation split and the five exams, with no shared problems."""
+    """Training pool, validation split, development exams and final exams, with no shared instances."""
     data = {"train": build("train", n_train, seed)}
     seen = {canonical(i) for i in data["train"]}
     data["val"] = build("val", n_val, seed, seen)
     seen |= {canonical(i) for i in data["val"]}
     for exam in EXAMS:
-        data[exam] = build(exam, n_exam, seed, seen)
-        seen |= {canonical(i) for i in data[exam]}
+        for name in ("dev_" + exam, exam):
+            data[name] = build(exam, n_exam, seed, seen, name=name)
+            seen |= {canonical(i) for i in data[name]}
     return data
 
 
