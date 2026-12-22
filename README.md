@@ -38,8 +38,10 @@ CPU only. Python 3.11 or later.
 
 A run that is stopped resumes from its last checkpoint when the same command is run again.
 
+Runs on Linux or macOS. Keep the `runs/` folder on a local disk of the machine doing the training: the ledger's locking protects processes on one machine, not several machines sharing a network folder.
+
 The `full` scale in `experiments/exp001/config.json` is the size the spec describes. It needs a GPU and is blocked in the code until the owner approves a GPU run.
 
 ## Status
 
-Specification at revision 5. CPU prototype built, reviewed independently twice, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
+Specification at revision 7. CPU prototype built, reviewed independently four times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.

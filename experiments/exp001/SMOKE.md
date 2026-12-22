@@ -4,7 +4,7 @@ Date: 22 December 2026. CPU only, no GPU, no paid compute, no pretrained weights
 
 This is a smoke test. It proves that the generator, the checkers, all five arms, checkpointing and the ledgers work end to end. It is not a comparison of architectures, and nothing below should be read as one: the validity gate failed, there are two seeds, and the models are about 0.2M parameters against the spec's 11M.
 
-This is the third version of this report, with a short addendum after a third review (section 8). The prototype has had three independent reviews, of `98b9257`, `9acc76e` and `64a058b`; section 2 lists the second review's findings and what changed. Every score below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at commit `6fe4784` from a clean tree (the ledger records `git_dirty: false` and source hash `97a6d2bb1e058e30` for all 20 runs), with:
+This is the third version of this report, with addenda after the third and fourth reviews (sections 8 and 9). The prototype has had four independent reviews, of `98b9257`, `9acc76e`, `64a058b` and `ad191a5`; section 2 lists the second review's findings and what changed. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at commit `1206945` from a clean tree (the ledger records `git_dirty: false` and source hash `9566caeed86f6b09` for all 20 runs), with:
 
     python -m train.run --scale smoke --arm all --seed 0 --budget ops
     python -m train.run --scale smoke --arm all --seed 1 --budget ops
@@ -13,11 +13,11 @@ This is the third version of this report, with a short addendum after a third re
 
 The tables are printed by `python -m train.report experiments/exp001/smoke/ledger.jsonl`. Examples of model output in section 5 come from reloading the saved models; they are not in the ledger.
 
-All scores here are on the validation split and the **development** copies of the exams. The final exams were not opened: `python -m train.exam --scale smoke --budget ops` refused with "arm M reached 60 on validation in 0 of 2 seeds".
+All scores here are on the validation split and the **development** copies of the exams. The final exams were never built: `python -m train.exam --scale smoke --budget ops` measured arm M's validation score again from both saved models, found it matched the recorded 20 and 25, and refused with "arm M reached 60 on validation in 0 of 2 seeds".
 
 ## 1. Tests
 
-`python -m pytest tests -q` gave `68 passed in 349.35s` on 2 CPU cores at commit `6fe4784`, and `79 passed in 257.62s` after the round-3 changes in section 8.
+`python -m pytest tests -q` gave `68 passed in 349.35s` on 2 CPU cores at commit `6fe4784`, `79 passed in 257.62s` after the round-3 changes in section 8, and `89 passed in 251.33s` at `1206945` after the round-4 changes in section 9.
 
 Each round-2 finding that can be shown on the reviewed commit `9acc76e` was reproduced there before any change: the bare-constant program and the fabricated one-step calculation both got verified credit, the invalid comparison verified a check item, the checkers split on `answer` as a name, an output without `<eos>` was accepted, and 7 seen-exam items reused a training item's rules and values under another task. Running the new test file against `9acc76e` fails 34 of 44 tests, but most of those fail on the new data layout and the new five-part grade rather than on the bugs, so that run is not offered as evidence.
 
@@ -97,20 +97,20 @@ Exam columns are the development copies. At equal estimated operations, the arms
 
 | Run id | Training tokens | Supervised tokens | Padded tokens | Est. operations | Training seconds | Confident errors, dev unseen | Tool calls per answer | Router accuracy, validation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A-ops | 4,759,722 | 1,532,348 | 7,938,080 | 5.00e+12 | 153 | 58 | 0.20 | 100 |
-| smoke-seed1-A-ops | 4,747,083 | 1,525,911 | 7,938,400 | 5.00e+12 | 146 | 64 | 0.26 | 100 |
-| smoke-seed0-B-ops | 7,263,527 | 2,321,861 | 10,128,000 | 5.00e+12 | 159 | 59 | 0.70 | 77 |
-| smoke-seed1-B-ops | 7,263,377 | 2,326,082 | 10,130,080 | 5.00e+12 | 150 | 61 | 0.31 | 74 |
-| smoke-seed0-C-ops | 3,445,217 | 885,761 | 5,220,128 | 5.00e+12 | 127 | 62 | 0.00 | n/a |
-| smoke-seed1-C-ops | 3,457,519 | 887,393 | 5,222,464 | 5.00e+12 | 131 | 76 | 0.00 | n/a |
-| smoke-seed0-M-ops | 3,004,810 | 963,291 | 5,050,720 | 5.00e+12 | 129 | 61 | 0.50 | n/a |
-| smoke-seed1-M-ops | 3,006,719 | 964,136 | 5,049,888 | 5.00e+12 | 128 | 70 | 0.53 | n/a |
-| smoke-seed0-T-ops | 3,366,726 | 939,852 | 5,190,784 | 5.00e+12 | 135 | 60 | 0.00 | n/a |
-| smoke-seed1-T-ops | 3,370,984 | 944,544 | 5,192,000 | 5.00e+12 | 125 | 73 | 0.00 | n/a |
+| smoke-seed0-A-ops | 4,759,722 | 1,532,348 | 7,938,080 | 5.00e+12 | 100 | 58 | 0.20 | 100 |
+| smoke-seed1-A-ops | 4,747,083 | 1,525,911 | 7,938,400 | 5.00e+12 | 105 | 64 | 0.26 | 100 |
+| smoke-seed0-B-ops | 7,263,527 | 2,321,861 | 10,128,000 | 5.00e+12 | 108 | 59 | 0.70 | 77 |
+| smoke-seed1-B-ops | 7,263,377 | 2,326,082 | 10,130,080 | 5.00e+12 | 103 | 61 | 0.31 | 74 |
+| smoke-seed0-C-ops | 3,445,217 | 885,761 | 5,220,128 | 5.00e+12 | 88 | 62 | 0.00 | n/a |
+| smoke-seed1-C-ops | 3,457,519 | 887,393 | 5,222,464 | 5.00e+12 | 92 | 76 | 0.00 | n/a |
+| smoke-seed0-M-ops | 3,004,810 | 963,291 | 5,050,720 | 5.00e+12 | 96 | 61 | 0.50 | n/a |
+| smoke-seed1-M-ops | 3,006,719 | 964,136 | 5,049,888 | 5.00e+12 | 101 | 70 | 0.53 | n/a |
+| smoke-seed0-T-ops | 3,366,726 | 939,852 | 5,190,784 | 5.00e+12 | 95 | 60 | 0.00 | n/a |
+| smoke-seed1-T-ops | 3,370,984 | 944,544 | 5,192,000 | 5.00e+12 | 101 | 73 | 0.00 | n/a |
 
-A confident error is a wrong answer given without declining. At equal estimated operations, measured training seconds ranged from 125 to 159, a spread of about 27%: the estimate is not yet equal real compute, which is what the spec's GPU recalibration rule is for.
+A confident error is a wrong answer given without declining. At equal estimated operations, measured training seconds ranged from 88 to 108, a spread of about 23% (125 to 159, about 27%, in the earlier runs at `6fe4784` on a busier machine): the estimate is not yet equal real compute, which is what the spec's GPU recalibration rule is for.
 
-Money spent: $0. The four commands took roughly 70 minutes of wall-clock time on 2 CPU cores, two at a time. That figure was watched, not logged.
+Money spent: $0. The four commands took roughly 45 minutes of wall-clock time on 2 CPU cores, two at a time. That figure was watched, not logged.
 
 ## 4. Validity gate
 
@@ -169,7 +169,7 @@ Arm B's router picks the right task module 61 to 77% of the time on validation; 
 
 ## 8. Addendum: third review of `64a058b`
 
-The third review confirmed the 20 ledger records against this report's tables and raised four findings. The scores in this report were not rerun for this addendum: they are historical evidence from `6fe4784`. The round-3 changes touch only `train/run.py` (ledger writing) and `train/exam.py` (the gate), not the generator, the checkers, the models or the training loop, so the numbers above would not change. A rerun would carry a new source hash.
+The third review confirmed the 20 ledger records against this report's tables and raised four findings. Its production source changes touched only `train/run.py` (ledger writing) and `train/exam.py` (the gate). The runs were later repeated at `1206945` for section 9; see there.
 
 | Finding | Reproduced here | Change |
 |---|---|---|
@@ -180,3 +180,19 @@ The third review confirmed the 20 ledger records against this report's tables an
 | P2 Section 18 omitted other GPU-start prerequisites | Agreed | Spec section 18 is now one checklist of 13 items, including provider terms, the $0 cash limit, the pilot, and freezing the `full` budgets. |
 
 A test also now confirms that training asks only for the validation split and development exams, by recording every exam it evaluates. Another checks that every pair of splits, and every split internally, shares no problem instance.
+
+## 9. Addendum: fourth review of `ad191a5`
+
+All 20 smoke runs were repeated at `1206945`, because the fourth review's fixes change how the development exams are drawn: they are no longer drawn interleaved with the final exams. In practice the training pool, the validation split and all five development exams came out byte-identical to the earlier runs (same content hashes), and every score, token count, operation count and loss in the ledger is identical to the `6fe4784` ledger. Only the measured training seconds differ.
+
+| Finding | Reproduced here | Change |
+|---|---|---|
+| P1 Editing the ledger's scores could open the gate | Yes: with the arm M score raised in the ledger, the old command passed the gate and went on to the per-run checks, which do not look at scores. (My reproduction then stopped at a fingerprint check its own test setup caused, so building and evaluating the exams was not observed.) | The exam command finds every run on disk, requires exactly one identical ledger record for each, reloads every arm M model and measures its validation score again. The gate is decided on the measurement; any disagreement stops it. Tests forge the ledger, the result file and both, drop a record and double one; every case is refused. |
+| P2 The training data loader built the final exams | Yes: 100 final unseen items in `Data(...)` | It no longer does. Only `train/exam.py` calls the final-exam builder, after the gate; a test checks that no other file does. |
+| P2 Ledger locking claimed more than one machine can check | Agreed | Stated in the code and spec: processes on one machine, local filesystem, Linux or macOS. |
+| P2 A complete last record without its newline was discarded; the set-aside copy was not durable before the cut | By reading the code | A complete record is kept. A half-written one is written to `.partial` and made durable before it is cut. |
+| P2 Reading hid an unfinished last line | Yes | Reads return the unfinished line. The exam command repairs the ledger under the lock first. |
+| P2 Grounding tests only showed the checkers agree | Agreed | A mutation test on 600 items per style: wrong operator, extra operand, missing operand, an unrelated same-valued name, a wrong intermediate variable, and two re-spellings that must stay grounded. The expected answer comes from the kind of change, not from a checker. Both checkers matched it in every case. |
+| P2 and P3 Checklist gaps | Agreed | Spec section 18, items 14 to 16: the Stage 0b ledger check, the 60-hour cap across all work, and the same GPU model for every compared run. |
+
+The gate can still be bypassed by someone who edits the code. That changes the source fingerprint, so every run would have to be trained again under the edited code.
