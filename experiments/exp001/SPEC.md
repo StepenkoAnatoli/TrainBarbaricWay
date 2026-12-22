@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 5, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 6, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -390,16 +390,37 @@ Revision 5, made after a second independent review of the CPU prototype.
 | A solve item and an exam check item could share rules and values | Instances are defined without task type |
 | The smoke report overstated what verified credit shows | Corrected in the smoke report |
 
-## 18. Accepted changes not yet built
+Revision 6, made after a third independent review of the CPU prototype.
 
-These come from the reviews and are accepted. They change what the exams measure, so they must be built and tested on CPU before any GPU run:
+| Issue raised | Change |
+|---|---|
+| The validity gate's threshold could be overridden by a code caller | The override is removed. The threshold comes only from the config file, which is part of every fingerprint. Tests use a test-only substitute for the config. |
+| Two processes could register the same run twice, and a half-written line broke the ledger | Ledger writes are serialised under a file lock. A half-written last line is cut off and kept aside in a separate file. Damage anywhere else stops the run. |
+| Grounding needed adversarial tests | Tests for an unrelated fact with the same value as the required input, repeated inputs and intermediate results |
+| Section 18 was not a complete list of what must happen before a GPU run | Section 18 is now the single checklist and points to the requirements elsewhere |
+
+## 18. Checklist before the first GPU run
+
+No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 13 are requirements stated elsewhere in this spec, listed here so that this one checklist is complete.
+
+Changes to what the exams measure, to be built and tested on CPU first:
 
 1. Check items name the wrong step and its correct value, instead of answering only ok or wrong. As built, a check item can be guessed half the time.
 2. A renaming diagnostic: train and test on rules and facts with randomly drawn names from a held-out list. It separates failing to copy unfamiliar names from failing to apply a rule. This replaces the earlier idea of putting unseen-profession words into training answers, which would expose exam vocabulary.
 3. A development-transfer exam: a fifth profession used only to check, before any comparison, that the plain model beats the guessing floor on an unfamiliar profession. The final unseen exam is never used to redesign anything.
 
-Also required before any GPU run, from the second review. These need no change to what is measured, only building:
+Building work that does not change what is measured:
 
 4. Retention runs and the cross-seed statistics of section 9 (intervals, the six comparisons).
-5. Time-based checkpoints on the GPU machine, copied off it as they are written, with the resume test repeated on the GPU.
+5. Time-based checkpoints on the GPU machine, copied off it as they are written, with the resume test of section 10 repeated on the GPU.
 6. A reproducibility check on the chosen GPU, since GPU arithmetic may not repeat bit for bit.
+
+Requirements from elsewhere in this spec:
+
+7. Stage 0a passed again after items 1 to 3: the two checkers agree on 10,000 generated items, and the token and reserved-pair tests pass (section 14).
+8. The owner has read the chosen provider's current terms, including Modal's no-fee limitations, and the URL and date are recorded in the ledger (section 12).
+9. The cash limit stays at $0 beyond free credits unless the owner approves an amount in writing (section 12).
+10. Stage 0c pilot on the chosen GPU: throughput measured, run lengths and pool size fixed, exam hashes recorded (section 14).
+11. The `full` configuration has its token budget, operation budget and pool size frozen from the pilot, replacing today's placeholders, before the first comparison run. Freezing changes every fingerprint, which is intended.
+12. Equal compute checked on measured time: if GPU-seconds differ by more than 10% between arms at equal estimated operations, the budgets are recalibrated on measured time before any comparison (section 2). This rule stays even if the estimate improves.
+13. Every checkpoint holds what section 10 lists, and the resume test passes.
