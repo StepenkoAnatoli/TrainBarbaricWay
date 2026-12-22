@@ -316,7 +316,8 @@ def split_specs():
 EXAMS = ["seen", "harder", "combo", "cross", "unseen"]
 # Development copies of every exam, drawn from their own random stream. They
 # are used while building and diagnosing. The final exams in EXAMS are sealed:
-# only train/exam.py reads them, and only after the validity gate has passed.
+# build_all never makes them. Only build_final does, and only train/exam.py
+# calls it, after the validity gate has passed.
 DEV_EXAMS = ["dev_" + e for e in EXAMS]
 
 
@@ -357,16 +358,33 @@ def build(split, count, seed, exclude=(), name=None):
 
 
 def build_all(seed, n_train, n_val, n_exam):
-    """Training pool, validation split, development exams and final exams, with no shared instances."""
+    """Training pool, validation split and development exams, with no shared instances.
+
+    The final exams are not made here; see build_final.
+    """
     data = {"train": build("train", n_train, seed)}
     seen = {canonical(i) for i in data["train"]}
     data["val"] = build("val", n_val, seed, seen)
     seen |= {canonical(i) for i in data["val"]}
     for exam in EXAMS:
-        for name in ("dev_" + exam, exam):
-            data[name] = build(exam, n_exam, seed, seen, name=name)
-            seen |= {canonical(i) for i in data[name]}
+        name = "dev_" + exam
+        data[name] = build(exam, n_exam, seed, seen, name=name)
+        seen |= {canonical(i) for i in data[name]}
     return data
+
+
+def build_final(seed, n_exam, others):
+    """The sealed final exams, sharing no instance with `others` (the output of build_all).
+
+    The exams are fixed by this file's code and the seed, and both are part of
+    every run's fingerprint, so they cannot change between training and testing.
+    """
+    seen = {canonical(i) for items in others.values() for i in items}
+    finals = {}
+    for exam in EXAMS:
+        finals[exam] = build(exam, n_exam, seed, seen, name=exam)
+        seen |= {canonical(i) for i in finals[exam]}
+    return finals
 
 
 def vocabulary(train_items):

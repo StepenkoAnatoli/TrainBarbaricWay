@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 6, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 7, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -121,8 +121,8 @@ Pool size: fixed after the Stage 0 pilot so that a full-data run makes between o
 - One arithmetic range for both checkers and the tools: every number, written or computed, lies within plus or minus 10^12, or the expression is an error.
 - A second checker, written separately, re-verifies a 5% sample to catch checker bugs. Any disagreement stops the experiment until it is explained.
 - Exam items come from random seeds and templates that training never uses.
-- Exam files are generated and their hashes written to the ledger before any training starts.
-- Every exam exists twice: a development copy and a final copy, drawn separately and sharing no problem instance. Training, diagnosis and the GPU pilot use only the validation split and the development copies. The final copies are sealed: they are opened only by a separate command, after the validity gate (section 9) has passed, and the code refuses to open them before that. Their starting scores are measured at that point by rebuilding each arm's untrained starting weights.
+- The development exams are generated with the training data, and their hashes are in every run's ledger record. The final exams are not generated at all until the validity gate has passed. They are fixed in advance all the same: they come from the generator's code and the data seed, and both are part of every run's fingerprint, so they cannot change between training and testing. Their hashes are recorded in the exam ledger when they are first generated.
+- Every exam exists twice: a development copy and a final copy, drawn separately and sharing no problem instance. Training, diagnosis and the GPU pilot use only the validation split and the development copies. The final copies are sealed: the training data loader never builds them, and only a separate command builds and opens them, after the validity gate (section 9) has passed. Their starting scores are measured at that point by rebuilding each arm's untrained starting weights.
 - Settings are tuned only on the validation split. The development exams are for checking that the pipeline works and are never used to choose between arms. The final exams are run once per finished model and are never used for tuning or redesign.
 
 ## 7. Seeds, runs and budget
@@ -189,7 +189,7 @@ Training efficiency, recorded for every run:
 
 Fixed here, before any run.
 
-Validity gate, checked first, on validation data only: arm M must score at least 60% on the seen-profession validation split in at least 8 of 10 seeds. The validation split is separate from every exam. No exam is run for any arm until the gate has passed, so a failed gate cannot leak exam results into a recalibration. If the gate fails, the setup is too hard or too small to show anything. One recalibration is allowed (model size, pool size, task difficulty, run length), judged on the same validation split, and all runs are then repeated from the start.
+Validity gate, checked first, on validation data only, and decided on scores measured again from the saved models rather than on any recorded number: arm M must score at least 60% on the seen-profession validation split in at least 8 of 10 seeds. The validation split is separate from every exam. No exam is run for any arm until the gate has passed, so a failed gate cannot leak exam results into a recalibration. If the gate fails, the setup is too hard or too small to show anything. One recalibration is allowed (model size, pool size, task difficulty, run length), judged on the same validation split, and all runs are then repeated from the start.
 
 ### The six pre-declared comparisons
 
@@ -249,7 +249,7 @@ Rented GPUs can be taken away mid-run, so every run must survive that.
 
 ## 11. Run ledger
 
-One line per run in `experiments/exp001/ledger.jsonl`, written once per run id and fingerprint. If a run is killed after its result is saved but before its ledger line is written, running the same command again adds the missing line, and never a second copy. Final-exam results go to a separate exam ledger the same way. Each line holds: run id, arm, seed, git commit, config hash, data hash, exam hashes, GPU model, provider, the provider terms URL and the date they were read, training tokens, estimated operations, GPU-seconds, billed amount (free credit and cash separately), checkpoint location, starting scores and final scores on every exam.
+One line per run in `experiments/exp001/ledger.jsonl`, written once per run id and fingerprint. If a run is killed after its result is saved but before its ledger line is written, running the same command again adds the missing line, and never a second copy. Final-exam results go to a separate exam ledger the same way. Ledger writes are locked between processes on one machine, on a local filesystem (Linux or macOS). This is not a guarantee across machines sharing a network filesystem, so each experiment's ledger stays on the machine that runs it. A record counts once its line ends; a last line that lost only its newline is kept, and a half-written one is set aside in a separate file and rebuilt from its run's result file. Each line holds: run id, arm, seed, git commit, config hash, data hash, exam hashes, GPU model, provider, the provider terms URL and the date they were read, training tokens, estimated operations, GPU-seconds, billed amount (free credit and cash separately), checkpoint location, starting scores and final scores on every exam.
 
 Every number in the results write-up must cite a run id from this ledger. Anything inferred and not measured is marked as inferred.
 
@@ -399,9 +399,21 @@ Revision 6, made after a third independent review of the CPU prototype.
 | Grounding needed adversarial tests | Tests for an unrelated fact with the same value as the required input, repeated inputs and intermediate results |
 | Section 18 was not a complete list of what must happen before a GPU run | Section 18 is now the single checklist and points to the requirements elsewhere |
 
+Revision 7, made after a fourth independent review of the CPU prototype.
+
+| Issue raised | Change |
+|---|---|
+| The gate trusted recorded scores, so editing the ledger could open it | The gate finds every run on disk, requires one identical ledger record for each, and decides on validation scores measured again from the saved models. Any disagreement stops it. |
+| The training data loader built the final exams | It no longer does. Only the exam command builds them, after the gate. |
+| Ledger locking was described as safer than it is | Scope stated: processes on one machine, local filesystem, Linux or macOS |
+| A complete last record without its newline was thrown away; the set-aside copy was not made durable first | Such a record is kept. A half-written one is copied durably before it is cut from the ledger. |
+| Reading the ledger hid an unfinished last line | Reads report it. The exam command repairs the ledger under the lock before using it. |
+| Grounding tests only showed that the two checkers agree | A mutation test whose expected answer comes from how each change was made, not from either checker |
+| The checklist missed the Stage 0b ledger check, the 60-hour cap and same-GPU runs | Items 14 to 16 |
+
 ## 18. Checklist before the first GPU run
 
-No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 13 are requirements stated elsewhere in this spec, listed here so that this one checklist is complete.
+No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 16 are requirements stated elsewhere in this spec, listed here so that this one checklist is complete.
 
 Changes to what the exams measure, to be built and tested on CPU first:
 
@@ -424,3 +436,6 @@ Requirements from elsewhere in this spec:
 11. The `full` configuration has its token budget, operation budget and pool size frozen from the pilot, replacing today's placeholders, before the first comparison run. Freezing changes every fingerprint, which is intended.
 12. Equal compute checked on measured time: if GPU-seconds differ by more than 10% between arms at equal estimated operations, the budgets are recalibrated on measured time before any comparison (section 2). This rule stays even if the estimate improves.
 13. Every checkpoint holds what section 10 lists, and the resume test passes.
+14. Stage 0b ledger check: every finished CPU test run has exactly one matching ledger record, and the duplicate, interrupted-write and forged-record tests pass (section 14).
+15. The 60 GPU-hour hard cap (section 7) is tracked across everything: pilot, core training, comparison runs, evaluation, final exams and retention. Free credits count against it just as paid hours do. Work stops when the cap is reached.
+16. The GPU model is recorded in every run's ledger record, and a run made on any model other than the frozen pilot GPU is left out of every comparison (section 12).

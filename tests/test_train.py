@@ -230,23 +230,72 @@ def test_a_crash_between_result_and_ledger_is_repaired(tmp_path):
     assert [l["run_id"] for l in lines] == ["tiny-seed0-B"]
 
 
-def test_final_exams_stay_sealed_until_the_gate_passes(tiny_runs, monkeypatch, tmp_path):
-    import train.exam as exam
-    out, _ = tiny_runs
-    strict = dict(load_config("tiny"), gate_score=101)
-    monkeypatch.setattr(exam, "load_config", lambda scale: strict)  # test-only: no code path accepts a threshold
-    with pytest.raises(exam.GateClosed):
-        exam.run_exams("tiny", out, budget_by="tokens")
-    monkeypatch.undo()
-    with pytest.raises(exam.GateClosed):  # no runs at all: too few seeds
-        exam.run_exams("tiny", tmp_path, budget_by="tokens")
-    assert not (out / "tiny" / "exam_ledger.jsonl").exists()
+@pytest.fixture(scope="module")
+def strict_run(tmp_path_factory):
+    """One arm M run under a pass mark no model can reach."""
+    out = tmp_path_factory.mktemp("strict")
+    run_arm("M", 0, "tiny_strict", out)
+    return out
+
+
+def test_final_exams_stay_sealed_until_the_gate_passes(strict_run, tmp_path):
+    from train.exam import GateClosed, run_exams
+    with pytest.raises(GateClosed, match="sealed"):
+        run_exams("tiny_strict", strict_run, budget_by="tokens")
+    with pytest.raises(GateClosed):  # no runs at all: too few seeds
+        run_exams("tiny", tmp_path, budget_by="tokens")
+    assert not (strict_run / "tiny_strict" / "exam_ledger.jsonl").exists()
+
+
+def _forge(path, score):
+    """Set arm M's recorded validation score in a result file or a ledger."""
+    lines = path.read_text().splitlines()
+    if path.suffix == ".json":
+        row = json.loads(path.read_text())
+        row["final"]["val"]["score"] = score
+        path.write_text(json.dumps(row, indent=1))
+        return
+    rows = [json.loads(line) for line in lines]
+    for row in rows:
+        if row["arm"] == "M":
+            row["final"]["val"]["score"] = score
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+@pytest.mark.parametrize("forged", ["ledger", "result", "both"])
+def test_forged_scores_do_not_open_the_gate(strict_run, tmp_path, forged):
+    import shutil
+    from train.exam import EvidenceMismatch, run_exams
+    out = tmp_path / "copy"
+    shutil.copytree(strict_run, out)
+    ledger = out / "tiny_strict" / "ledger.jsonl"
+    result = out / "tiny_strict" / "seed0" / "M" / "result.json"
+    if forged in ("ledger", "both"):
+        _forge(ledger, 101.0)
+    if forged in ("result", "both"):
+        _forge(result, 101.0)
+    with pytest.raises(EvidenceMismatch):
+        run_exams("tiny_strict", out, budget_by="tokens")
+    assert not (out / "tiny_strict" / "exam_ledger.jsonl").exists()
+
+
+def test_a_run_missing_from_the_ledger_or_listed_twice_stops_the_exams(strict_run, tmp_path):
+    import shutil
+    from train.exam import EvidenceMismatch, run_exams
+    for change in ("drop", "double"):
+        out = tmp_path / change
+        shutil.copytree(strict_run, out)
+        ledger = out / "tiny_strict" / "ledger.jsonl"
+        line = ledger.read_text()
+        ledger.write_text("" if change == "drop" else line + line)
+        with pytest.raises(EvidenceMismatch):
+            run_exams("tiny_strict", out, budget_by="tokens")
 
 
 def test_the_gate_threshold_cannot_be_overridden_in_code():
     import inspect as _inspect
     from train.exam import gate, run_exams
-    assert list(_inspect.signature(gate).parameters) == ["runs", "cfg"]
+    assert list(_inspect.signature(gate).parameters) == ["scores", "cfg"]
     assert list(_inspect.signature(run_exams).parameters) == ["scale", "out", "budget_by"]
 
 
@@ -285,13 +334,15 @@ def test_many_processes_registering_one_run_write_one_line(tmp_path):
     assert len(path.read_text().splitlines()) == 1
 
 
-def test_a_half_written_last_line_is_repaired_and_kept_aside(tmp_path):
+def test_a_half_written_last_line_is_reported_then_repaired_and_kept_aside(tmp_path):
     from train.run import read_ledger, register
     path = tmp_path / "ledger.jsonl"
     path.write_text(json.dumps({"run_id": "a", "fingerprint": "1"}) + "\n" + '{"run_id": "b", "finger')
-    assert [r["run_id"] for r in read_ledger(path)] == ["a"]
+    rows, unfinished = read_ledger(path)
+    assert [r["run_id"] for r in rows] == ["a"] and unfinished == '{"run_id": "b", "finger'
     assert register(path, {"run_id": "c", "fingerprint": "2"})
-    assert [r["run_id"] for r in read_ledger(path)] == ["a", "c"]
+    rows, unfinished = read_ledger(path)
+    assert [r["run_id"] for r in rows] == ["a", "c"] and unfinished is None
     assert path.read_text().endswith("\n")
     assert '"finger' in (tmp_path / "ledger.jsonl.partial").read_text()
 
@@ -304,6 +355,16 @@ def test_damage_inside_the_ledger_stops_everything(tmp_path):
         read_ledger(path)
     with pytest.raises(LedgerDamaged):
         register(path, {"run_id": "c", "fingerprint": "2"})
+
+
+def test_a_complete_record_that_only_lost_its_newline_is_kept(tmp_path):
+    from train.run import read_ledger, register
+    path = tmp_path / "ledger.jsonl"
+    path.write_text(json.dumps({"run_id": "a", "fingerprint": "1"}) + "\n" + json.dumps({"run_id": "b", "fingerprint": "2"}))
+    assert register(path, {"run_id": "c", "fingerprint": "3"})
+    rows, unfinished = read_ledger(path)
+    assert [r["run_id"] for r in rows] == ["a", "b", "c"] and unfinished is None
+    assert not (tmp_path / "ledger.jsonl.partial").exists()
 
 
 def test_final_exams_open_once_the_gate_passes(tiny_runs):
@@ -322,11 +383,16 @@ def test_final_exams_open_once_the_gate_passes(tiny_runs):
 def test_the_gate_needs_enough_seeds():
     from train.exam import gate
     cfg = {"gate_score": 60, "gate_seeds": 10}
-    passing = {"arm": "M", "final": {"val": {"score": 70}}}
-    failing = {"arm": "M", "final": {"val": {"score": 50}}}
-    assert not gate([passing] * 9, cfg)[0]
-    assert gate([passing] * 8 + [failing] * 2, cfg)[0]
-    assert not gate([passing] * 7 + [failing] * 3, cfg)[0]
+    assert not gate([70] * 9, cfg)[0]
+    assert gate([70] * 8 + [50] * 2, cfg)[0]
+    assert not gate([70] * 7 + [50] * 3, cfg)[0]
+
+
+def test_the_training_data_loader_holds_no_final_exam():
+    from train.run import Data
+    data = Data(load_config("tiny"))
+    assert not set(gen.EXAMS) & set(data.splits)
+    assert not set(gen.EXAMS) & set(data.hashes)
 
 
 def test_operation_estimate_counts_padding_attention_and_router():

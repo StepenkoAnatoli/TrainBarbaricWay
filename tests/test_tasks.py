@@ -10,7 +10,9 @@ from train.run import calc_reply
 
 @pytest.fixture(scope="module")
 def data():
-    return gen.build_all(seed=7, n_train=3400, n_val=600, n_exam=300)
+    built = gen.build_all(seed=7, n_train=3400, n_val=600, n_exam=300)
+    built.update(gen.build_final(7, 300, built))
+    return built
 
 
 def _all(data):
@@ -353,6 +355,134 @@ def test_every_pair_of_splits_shares_no_instance(data):
             assert not shared, (names[x], names[y], len(shared))
     for split, items in data.items():
         assert len(keys[split]) == len(items), split  # no repeats inside a split either
+
+
+def test_the_normal_data_builder_never_makes_a_final_exam():
+    built = gen.build_all(seed=1, n_train=200, n_val=20, n_exam=20)
+    assert not set(gen.EXAMS) & set(built)
+    assert set(gen.DEV_EXAMS) <= set(built)
+
+
+def test_only_the_exam_command_builds_final_exams():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    callers = [p.relative_to(root).as_posix() for d in ("tasks", "model", "train")
+               for p in (root / d).rglob("*.py") if "build_final(" in p.read_text()]
+    assert sorted(callers) == ["tasks/gen.py", "train/exam.py"], callers
+
+
+OPS = ["+", "-", "*", "/"]
+
+
+def _statements(program):
+    """Split the tokens between `run :` and `out` into statements."""
+    body = program[2: program.index("out")]
+    parts, current = [], []
+    for tok in body:
+        if tok == ";":
+            parts.append(current)
+            current = []
+        else:
+            current.append(tok)
+    return parts
+
+
+def _rebuild(parts, tail):
+    out = ["run", ":"]
+    for part in parts:
+        out += part + [";"]
+    return out + tail
+
+
+def _mutants(item, style, rng):
+    """Changed programs whose groundedness is known from how they were made, not from a checker.
+
+    Returns (tokens, should_be_grounded, kind). Only re-spelling an input as its
+    value (or its name) keeps a program grounded; every other change breaks it.
+    """
+    program = gen.target_for(item, style)[0]
+    parts, tail = _statements(program), program[program.index("out"):]
+    facts = item["facts"]
+    found = []
+    k = rng.randrange(len(parts))
+    expr = parts[k][2:]
+    spots = [i for i, t in enumerate(expr) if t in OPS]
+    if spots:
+        i = rng.choice(spots)
+        new = list(parts)
+        swapped = list(expr)
+        swapped[i] = rng.choice([o for o in OPS if o != expr[i]])
+        new[k] = parts[k][:2] + swapped
+        found.append((_rebuild(new, tail), False, "wrong operator"))
+    new = list(parts)
+    new[k] = parts[k] + ["+", "0"]
+    found.append((_rebuild(new, tail), False, "extra operand"))
+    names = [i for i, t in enumerate(expr) if t in facts or t in item["chain"]]
+    if names:
+        i = rng.choice(names)
+        cut = list(expr)
+        if i + 1 < len(cut) and cut[i + 1] in OPS:
+            del cut[i:i + 2]
+        elif i > 0 and cut[i - 1] in OPS:
+            del cut[i - 1:i + 1]
+        else:
+            cut = None
+        if cut:
+            new = list(parts)
+            new[k] = parts[k][:2] + cut
+            found.append((_rebuild(new, tail), False, "missing operand"))
+        # a same-valued fact that the rule does not name, used in its place
+        value = facts.get(expr[i]) if expr[i] in facts else next(s["value"] for s in item["steps"] if s["name"] == expr[i])
+        stranger = next(n for n in gen.EXTRA_NOUNS if n not in facts)
+        facts2 = dict(facts, **{stranger: value})
+        swapped = list(expr)
+        swapped[i] = stranger
+        new = list(parts)
+        new[k] = parts[k][:2] + swapped
+        found.append((_rebuild(new, tail), False, "unrelated same-valued name", facts2))
+        if expr[i] in facts:
+            spelled = list(expr)
+            spelled[i:i + 1] = digits(facts[expr[i]])
+            new = list(parts)
+            new[k] = parts[k][:2] + spelled
+            found.append((_rebuild(new, tail), True, "input written as its value"))
+    if len(parts) > 1:
+        later = parts[1][2:]
+        refs = [i for i, t in enumerate(later) if t == item["chain"][0]]
+        if refs:
+            wrong = next(n for n in facts if n not in later)
+            swapped = list(later)
+            swapped[refs[0]] = wrong
+            new = list(parts)
+            new[1] = parts[1][:2] + swapped
+            found.append((_rebuild(new, tail), False, "wrong intermediate variable"))
+            spelled = list(later)
+            spelled[refs[0]:refs[0] + 1] = digits(item["steps"][0]["value"])
+            new = list(parts)
+            new[1] = parts[1][:2] + spelled
+            found.append((_rebuild(new, tail), True, "earlier result written as its value"))
+    return [(f[0], f[1], f[2], f[3] if len(f) > 3 else facts) for f in found]
+
+
+@pytest.mark.parametrize("style", ["rules", "numeric"])
+def test_mutated_programs_are_judged_as_their_construction_says(data, style):
+    """An oracle that does not use either checker: groundedness is known from how each mutant was made."""
+    rng = random.Random(13)
+    kinds = {}
+    items = [i for i in data["train"] + data["dev_harder"] if i["answerable"] and i["task"] == "solve"]
+    for item in items[:600]:
+        for tokens, expected, kind, facts in _mutants(item, style, rng):
+            probe = dict(item, facts=facts)
+            out = tokens + ["<eos>"]
+            a, b = check1.grade(out, probe), check2.grade(out, probe)
+            assert a == b, (kind, " ".join(out), a, b)
+            assert a[4] == expected, (kind, " ".join(out), a)
+            kinds[kind] = kinds.get(kind, 0) + 1
+    expected_kinds = {"wrong operator", "extra operand", "missing operand", "unrelated same-valued name",
+                      "wrong intermediate variable", "earlier result written as its value"}
+    if style == "rules":  # numeric programs already write every fact as its value
+        expected_kinds.add("input written as its value")
+    assert set(kinds) == expected_kinds and min(kinds.values()) >= 50, kinds
 
 
 def test_both_checkers_use_one_reserved_word_list():
