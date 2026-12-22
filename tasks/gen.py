@@ -7,6 +7,7 @@ A problem is a chain of one to three rules. The first input of each later rule
 the rules it needs, so a model can in principle solve a profession it has
 never trained on by reading the rules.
 """
+import hashlib
 import random
 
 from .expr import digits, evaluate
@@ -316,8 +317,11 @@ def split_specs():
 EXAMS = ["seen", "harder", "combo", "cross", "unseen"]
 # Development copies of every exam, drawn from their own random stream. They
 # are used while building and diagnosing. The final exams in EXAMS are sealed:
-# build_all never makes them. Only build_final does, and only train/exam.py
-# calls it, after the validity gate has passed.
+# build_all never makes them. build_final draws them from a random stream keyed
+# by a secret that only the owner holds, outside the repository. Without that
+# secret nobody, including the people and agents building the experiment, can
+# produce the final exams. Only its SHA-256 hash is in the config, which fixes
+# the exams before training without revealing them.
 DEV_EXAMS = ["dev_" + e for e in EXAMS]
 
 
@@ -332,17 +336,19 @@ def canonical(item):
     return (tuple(item["chain"]), tuple(sorted(item["inputs"].items())))
 
 
-def build(split, count, seed, exclude=(), name=None):
+def build(split, count, seed, exclude=(), name=None, stream=None):
     """Generate `count` distinct problem instances for a split, skipping instances in `exclude`.
 
-    `name` labels the items and picks the random stream; it defaults to the split.
+    `name` labels the items; it defaults to the split. The random stream is
+    `stream` if given, otherwise the name.
     """
     spec = split_specs()[split]
     name = name or split
+    stream = stream or name
     taken = set(exclude)
     items, attempt = [], 0
     while len(items) < count:
-        rng = random.Random(f"{name}/{seed}/{attempt}")
+        rng = random.Random(f"{stream}/{seed}/{attempt}")
         attempt += 1
         if attempt > count * 50:
             raise RuntimeError(f"cannot build {count} distinct items for {split}")
@@ -373,16 +379,23 @@ def build_all(seed, n_train, n_val, n_exam):
     return data
 
 
-def build_final(seed, n_exam, others):
+def commitment(secret):
+    """The value recorded in the config for a final-exam secret."""
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def build_final(seed, n_exam, others, secret):
     """The sealed final exams, sharing no instance with `others` (the output of build_all).
 
-    The exams are fixed by this file's code and the seed, and both are part of
-    every run's fingerprint, so they cannot change between training and testing.
+    Drawn from a stream keyed by `secret`. A different secret gives different,
+    unrelated exams, so calling this without the owner's secret reveals nothing.
     """
+    if not isinstance(secret, str) or len(secret) < 32:
+        raise ValueError("a final-exam secret of at least 32 characters is required")
     seen = {canonical(i) for items in others.values() for i in items}
     finals = {}
     for exam in EXAMS:
-        finals[exam] = build(exam, n_exam, seed, seen, name=exam)
+        finals[exam] = build(exam, n_exam, seed, seen, name=exam, stream=f"final/{secret}/{exam}")
         seen |= {canonical(i) for i in finals[exam]}
     return finals
 

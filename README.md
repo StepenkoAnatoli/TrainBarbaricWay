@@ -38,6 +38,8 @@ CPU only. Python 3.11 or later.
     python -m train.report runs/smoke/ledger.jsonl
     python -m train.exam --scale smoke --budget ops            # final exams: refuses until the validity gate passes
 
+The final exams of a real experiment are drawn from a secret only the owner holds. Before any training, the owner runs `python -m train.exam --make-secret PATH` with a path outside the repository, and puts the printed commitment in the config. Nobody else should ever see that file. Calling the generator with any other secret produces different, unrelated exams; it never produces the committed ones.
+
 A run that is stopped resumes from its last checkpoint when the same command is run again.
 
 Runs on Linux or macOS. Keep the `runs/` folder on a local disk of the machine doing the training: the ledger's locking protects processes on one machine, not several machines sharing a network folder.
@@ -46,6 +48,6 @@ The `full` scale in `experiments/exp001/config.json` is the size the spec descri
 
 ## Status
 
-Specification at revision 7. CPU prototype built, reviewed independently four times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
+Specification at revision 8. CPU prototype built, reviewed independently five times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
 
 EXP-002 adds an optional built-in copy head (`--copy on`) and pilots it on CPU. The pilot shows the mechanism works — with the copy head a from-scratch model emits prompt-only words it could never emit before (0 of 150 → 28–71 of 150), at an equal parameter budget — while the verified-capability gain stays small and the validity gate is still unmet at CPU scale. See `experiments/exp002/`.

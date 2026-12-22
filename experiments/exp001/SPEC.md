@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 7, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 8, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -121,7 +121,7 @@ Pool size: fixed after the Stage 0 pilot so that a full-data run makes between o
 - One arithmetic range for both checkers and the tools: every number, written or computed, lies within plus or minus 10^12, or the expression is an error.
 - A second checker, written separately, re-verifies a 5% sample to catch checker bugs. Any disagreement stops the experiment until it is explained.
 - Exam items come from random seeds and templates that training never uses.
-- The development exams are generated with the training data, and their hashes are in every run's ledger record. The final exams are not generated at all until the validity gate has passed. They are fixed in advance all the same: they come from the generator's code and the data seed, and both are part of every run's fingerprint, so they cannot change between training and testing. Their hashes are recorded in the exam ledger when they are first generated.
+- The development exams are generated with the training data, and their hashes are in every run's ledger record. The final exams are not generated at all until the validity gate has passed, and they cannot be generated without a secret that only the owner holds, outside the repository. They are drawn from a random stream keyed by that secret, so without it no code, person or agent can produce them, and a wrong secret gives unrelated exams. Before any training, the owner creates the secret (`python -m train.exam --make-secret PATH`) and puts only its SHA-256 hash in the config as `final_commitment`. The config is part of every run's fingerprint, so the final exams are fixed before training without being revealed. Their content hashes are recorded in the exam ledger when they are first generated. The generator function itself (`build_final` in `tasks/gen.py`) is not a permission check: anyone can call it with a secret of their own and get a set of final-style exams, but never the committed ones. The committed final exams are only those drawn from the secret whose hash is in the config, and only the exam command checks that.
 - Every exam exists twice: a development copy and a final copy, drawn separately and sharing no problem instance. Training, diagnosis and the GPU pilot use only the validation split and the development copies. The final copies are sealed: the training data loader never builds them, and only a separate command builds and opens them, after the validity gate (section 9) has passed. Their starting scores are measured at that point by rebuilding each arm's untrained starting weights.
 - Settings are tuned only on the validation split. The development exams are for checking that the pipeline works and are never used to choose between arms. The final exams are run once per finished model and are never used for tuning or redesign.
 
@@ -189,7 +189,7 @@ Training efficiency, recorded for every run:
 
 Fixed here, before any run.
 
-Validity gate, checked first, on validation data only, and decided on scores measured again from the saved models rather than on any recorded number: arm M must score at least 60% on the seen-profession validation split in at least 8 of 10 seeds. The validation split is separate from every exam. No exam is run for any arm until the gate has passed, so a failed gate cannot leak exam results into a recalibration. If the gate fails, the setup is too hard or too small to show anything. One recalibration is allowed (model size, pool size, task difficulty, run length), judged on the same validation split, and all runs are then repeated from the start.
+Validity gate, checked first, on validation data only, over exactly the seeds listed in the config (`seeds`, fixed before training), and decided on scores measured again from the saved models rather than on any recorded number. Before measuring, the run folder is inventoried: anything not produced by the training command for a listed seed, such as a copied seed folder, an unfinished run or a stray file, stops the gate, every listed seed must have all five arms, and every checkpoint's weights must hash to the value recorded in its result: arm M must score at least 60% on the seen-profession validation split in at least 8 of 10 seeds. The validation split is separate from every exam. No exam is run for any arm until the gate has passed, so a failed gate cannot leak exam results into a recalibration. If the gate fails, the setup is too hard or too small to show anything. One recalibration is allowed (model size, pool size, task difficulty, run length), judged on the same validation split, and all runs are then repeated from the start.
 
 ### The six pre-declared comparisons
 
@@ -411,9 +411,21 @@ Revision 7, made after a fourth independent review of the CPU prototype.
 | Grounding tests only showed that the two checkers agree | A mutation test whose expected answer comes from how each change was made, not from either checker |
 | The checklist missed the Stage 0b ledger check, the 60-hour cap and same-GPU runs | Items 14 to 16 |
 
+Revision 8, made after a fifth independent review of the CPU prototype.
+
+| Issue raised | Change |
+|---|---|
+| Final exams could be generated by calling the generator directly | Final exams are drawn from a stream keyed by an owner-held secret outside the repository; only its hash is in the config. Without the secret they cannot be produced. |
+| A copied seed folder (`seed00`) counted as another seed | The gate uses the config's fixed seed list. The run folder is inventoried, and anything unexpected stops the gate. |
+| The disk scan was not a complete inventory | Every entry must be a ledger, a listed seed folder, a core or a correctly named finished run. Every listed seed needs all five arms. Ledger records without a run on disk stop the gate. |
+| Checkpoint weights were not bound to their result | Each result records a hash of the final weights, checked before measuring |
+| The smoke report's comparison with an earlier ledger was ambiguous | It names the commit that holds that ledger |
+| Mutation tests used only training items | Half the items now come from the three-rule development exam |
+| The checklist lacked the seed list, isolation tests, inventory tests and the owner's authorisation | Items 17 to 20 |
+
 ## 18. Checklist before the first GPU run
 
-No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 16 are requirements stated elsewhere in this spec, listed here so that this one checklist is complete.
+No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 20 are requirements stated elsewhere in this spec or added by the reviews, listed here so that this one checklist is complete.
 
 Changes to what the exams measure, to be built and tested on CPU first:
 
@@ -439,3 +451,51 @@ Requirements from elsewhere in this spec:
 14. Stage 0b ledger check: every finished CPU test run has exactly one matching ledger record, and the duplicate, interrupted-write and forged-record tests pass (section 14).
 15. The 60 GPU-hour hard cap (section 7) is tracked across everything: pilot, core training, comparison runs, evaluation, final exams and retention. Free credits count against it just as paid hours do. Work stops when the cap is reached.
 16. The GPU model is recorded in every run's ledger record, and a run made on any model other than the frozen pilot GPU is left out of every comparison (section 12).
+17. The config's seed list for the `full` scale is fixed, and the tests that a copied or unlisted seed folder stops the gate pass.
+18. The owner has created the final-exam secret outside the repository and put its commitment in the `full` config before any training. Nobody else has seen the secret. The tests that the final exams cannot be produced without it pass.
+19. The run-folder inventory tests pass: stray files and folders, unfinished runs, missing arms, ledger records without runs, and swapped weights all stop the gate.
+20. The owner has given written approval for the GPU pilot, naming the exact commit to run, and that commit is recorded in the ledger.
+
+## 19. Proposed design for checklist items 1 to 3 (not built)
+
+Written after the sixth review, which found no blocker to starting this work. This section is a proposal for review; nothing here is implemented yet.
+
+### 19.1 Check items that cannot be guessed (item 1)
+
+Today a check item asks "is profit 37?" and the answer is ok or wrong, so a coin is right half the time.
+
+Proposed:
+
+- The prompt shows a full proposed solution, one value per step: `proposed : vat 1 2 . profit 3 7 .`
+- In a quarter of items every value is right. In the rest, exactly one step's value is wrong by a small amount, and the later steps are recomputed from the wrong value, the way a real bookkeeping error carries forward.
+- The correct answer is `ok`, or `wrong NAME VALUE`: the first wrong step and its correct value.
+- Guessing floor: always answering `ok` scores 25% on check items. Guessing a wrong step without computing it would need the exact value, so it scores close to zero. Every report gives check-item scores beside this 25% floor.
+- Worked answers: compute each step with calc as today, then write `answer ok` or `answer wrong NAME VALUE`. Grounded means the steps follow the rules and the verdict matches the computed values against the proposal.
+- Programs: compute each step as today, then end with `out ok end` or `out wrong NAME end`. The interpreter supplies NAME's computed value. The model still has to decide which step is wrong; the interpreter only reports a value the program already computed. This keeps the decision with the model in every arm, while letting programs avoid copying a number they already hold. Whether this counts as an advantage for the program arms is the main question for review.
+
+### 19.2 Renaming diagnostic (item 2)
+
+It separates two reasons a model can fail an unseen profession: it cannot write names it has not been trained to write, or it cannot apply a rule it is shown.
+
+Proposed:
+
+- A held-out list of made-up names (such as `brell`, `dask`, `quon`), generated once and fixed in the code.
+- A development exam, `dev_renamed`: the training professions' own rules and structures, with every rule and input name replaced consistently by held-out names. Only the names are new.
+- The held-out names appear in training prompts only as irrelevant facts, exactly as unseen-profession words do today. So the diagnostic matches the unseen exam's exposure to new words, without new rules.
+- Reading: an arm that fails `dev_renamed` cannot copy new names, and the unseen exam cannot show anything for it. An arm that passes `dev_renamed` but fails the unseen exam can copy names but cannot apply new rules.
+- Proposed as exploratory, not a gate: one more training condition (a share of training items renamed from a separate training name list, so that copying unfamiliar names is practised) is listed as a candidate for EXP-002, not added here, because it changes training for every arm.
+
+### 19.3 Development-transfer profession (item 3)
+
+Proposed:
+
+- A fifth profession, used only as a development exam (`dev_transfer`), never for any comparison and never in the final exams. Candidate: rentals, with three rules: two that are training rules under new names, and one with a structure no training rule has, mirroring the unseen professions' mix.
+- Its words appear in training prompts only as irrelevant facts, as the unseen professions' words do.
+- A second validity gate, checked after the first and before any final exam is opened: arm M's grounded score on `dev_transfer` must beat its guessing floor by at least 5 points in at least 80% of the listed seeds. If it does not, the unseen exam cannot separate the arms at this scale, and the task design must change before any comparison.
+- The guessing floor of every exam is computed, not assumed: the best score among fixed answer-blind strategies (always `ok`, always declining, always the first rule as the plan, and so on), measured with the same checkers.
+
+### 19.4 Questions for review
+
+1. Is the program arms' `out wrong NAME` form fair to the worked-answer arms, or should every arm write the correct value itself?
+2. Is 25% correct proposals the right share, given that it sets the always-ok floor?
+3. Should the second gate (19.3) block final exams, as proposed, or only be reported?

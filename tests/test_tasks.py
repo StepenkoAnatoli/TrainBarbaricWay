@@ -4,6 +4,7 @@ import random
 import pytest
 
 from tasks import check1, check2, gen
+from conftest import TEST_SECRET
 from tasks.expr import ExprError, digits, evaluate, run_program
 from train.run import calc_reply
 
@@ -11,7 +12,7 @@ from train.run import calc_reply
 @pytest.fixture(scope="module")
 def data():
     built = gen.build_all(seed=7, n_train=3400, n_val=600, n_exam=300)
-    built.update(gen.build_final(7, 300, built))
+    built.update(gen.build_final(7, 300, built, TEST_SECRET))
     return built
 
 
@@ -363,6 +364,26 @@ def test_the_normal_data_builder_never_makes_a_final_exam():
     assert set(gen.DEV_EXAMS) <= set(built)
 
 
+def test_final_exams_cannot_be_drawn_without_a_secret():
+    built = gen.build_all(seed=1, n_train=200, n_val=20, n_exam=20)
+    for bad in (None, "", "short"):
+        with pytest.raises(ValueError):
+            gen.build_final(1, 20, built, bad)
+
+
+def test_a_different_secret_gives_unrelated_final_exams():
+    """Guessing or omitting the owner's secret reveals nothing about the real final exams."""
+    built = gen.build_all(seed=1, n_train=200, n_val=20, n_exam=40)
+    real = gen.build_final(1, 40, built, TEST_SECRET)
+    other = gen.build_final(1, 40, built, "x" * 40)
+    for exam in gen.EXAMS:
+        a = {gen.canonical(i) for i in real[exam]}
+        b = {gen.canonical(i) for i in other[exam]}
+        assert len(a & b) <= 2, (exam, len(a & b))  # only chance collisions in a small problem space
+    again = gen.build_final(1, 40, built, TEST_SECRET)
+    assert [i["prompt"] for i in again["unseen"]] == [i["prompt"] for i in real["unseen"]]
+
+
 def test_only_the_exam_command_builds_final_exams():
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
@@ -469,8 +490,8 @@ def test_mutated_programs_are_judged_as_their_construction_says(data, style):
     """An oracle that does not use either checker: groundedness is known from how each mutant was made."""
     rng = random.Random(13)
     kinds = {}
-    items = [i for i in data["train"] + data["dev_harder"] if i["answerable"] and i["task"] == "solve"]
-    for item in items[:600]:
+    pick = lambda split: [i for i in data[split] if i["answerable"] and i["task"] == "solve"][:300]
+    for item in pick("train") + pick("dev_harder"):  # one- and two-rule chains, and three-rule chains
         for tokens, expected, kind, facts in _mutants(item, style, rng):
             probe = dict(item, facts=facts)
             out = tokens + ["<eos>"]

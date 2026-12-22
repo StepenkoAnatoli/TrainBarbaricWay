@@ -4,7 +4,7 @@ Date: 22 December 2026. CPU only, no GPU, no paid compute, no pretrained weights
 
 This is a smoke test. It proves that the generator, the checkers, all five arms, checkpointing and the ledgers work end to end. It is not a comparison of architectures, and nothing below should be read as one: the validity gate failed, there are two seeds, and the models are about 0.2M parameters against the spec's 11M.
 
-This is the third version of this report, with addenda after the third and fourth reviews (sections 8 and 9). The prototype has had four independent reviews, of `98b9257`, `9acc76e`, `64a058b` and `ad191a5`; section 2 lists the second review's findings and what changed. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at commit `1206945` from a clean tree (the ledger records `git_dirty: false` and source hash `9566caeed86f6b09` for all 20 runs), with:
+This is the third version of this report, with addenda after the third, fourth and fifth reviews (sections 8 to 10). The prototype has had five independent reviews, of `98b9257`, `9acc76e`, `64a058b`, `ad191a5` and `e319b6d`; section 2 lists the second review's findings and what changed. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at commit `340ed5e` from a clean tree (the ledger records `git_dirty: false` and source hash `d4a52d6a553fed2d` for all 20 runs), with:
 
     python -m train.run --scale smoke --arm all --seed 0 --budget ops
     python -m train.run --scale smoke --arm all --seed 1 --budget ops
@@ -13,11 +13,11 @@ This is the third version of this report, with addenda after the third and fourt
 
 The tables are printed by `python -m train.report experiments/exp001/smoke/ledger.jsonl`. Examples of model output in section 5 come from reloading the saved models; they are not in the ledger.
 
-All scores here are on the validation split and the **development** copies of the exams. The final exams were never built: `python -m train.exam --scale smoke --budget ops` measured arm M's validation score again from both saved models, found it matched the recorded 20 and 25, and refused with "arm M reached 60 on validation in 0 of 2 seeds".
+All scores here are on the validation split and the **development** copies of the exams. The final exams were never built: `python -m train.exam --scale smoke --budget ops` inventoried the run folder, checked every checkpoint's weights against its result, measured arm M's validation score again from both saved models, found it matched the recorded 20 and 25, and refused with "arm M reached 60 on validation in 0 of 2 seeds".
 
 ## 1. Tests
 
-`python -m pytest tests -q` gave `68 passed in 349.35s` on 2 CPU cores at commit `6fe4784`, `79 passed in 257.62s` after the round-3 changes in section 8, and `89 passed in 251.33s` at `1206945` after the round-4 changes in section 9.
+`python -m pytest tests -q` gave `68 passed in 349.35s` on 2 CPU cores at commit `6fe4784`, `79 passed in 257.62s` after the round-3 changes in section 8, `89 passed in 251.33s` at `1206945` after the round-4 changes in section 9, and `103 passed in 336.30s` at `340ed5e` after the round-5 changes in section 10.
 
 Each round-2 finding that can be shown on the reviewed commit `9acc76e` was reproduced there before any change: the bare-constant program and the fabricated one-step calculation both got verified credit, the invalid comparison verified a check item, the checkers split on `answer` as a name, an output without `<eos>` was accepted, and 7 seen-exam items reused a training item's rules and values under another task. Running the new test file against `9acc76e` fails 34 of 44 tests, but most of those fail on the new data layout and the new five-part grade rather than on the bugs, so that run is not offered as evidence.
 
@@ -97,20 +97,20 @@ Exam columns are the development copies. At equal estimated operations, the arms
 
 | Run id | Training tokens | Supervised tokens | Padded tokens | Est. operations | Training seconds | Confident errors, dev unseen | Tool calls per answer | Router accuracy, validation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A-ops | 4,759,722 | 1,532,348 | 7,938,080 | 5.00e+12 | 100 | 58 | 0.20 | 100 |
+| smoke-seed0-A-ops | 4,759,722 | 1,532,348 | 7,938,080 | 5.00e+12 | 119 | 58 | 0.20 | 100 |
 | smoke-seed1-A-ops | 4,747,083 | 1,525,911 | 7,938,400 | 5.00e+12 | 105 | 64 | 0.26 | 100 |
-| smoke-seed0-B-ops | 7,263,527 | 2,321,861 | 10,128,000 | 5.00e+12 | 108 | 59 | 0.70 | 77 |
-| smoke-seed1-B-ops | 7,263,377 | 2,326,082 | 10,130,080 | 5.00e+12 | 103 | 61 | 0.31 | 74 |
-| smoke-seed0-C-ops | 3,445,217 | 885,761 | 5,220,128 | 5.00e+12 | 88 | 62 | 0.00 | n/a |
-| smoke-seed1-C-ops | 3,457,519 | 887,393 | 5,222,464 | 5.00e+12 | 92 | 76 | 0.00 | n/a |
-| smoke-seed0-M-ops | 3,004,810 | 963,291 | 5,050,720 | 5.00e+12 | 96 | 61 | 0.50 | n/a |
-| smoke-seed1-M-ops | 3,006,719 | 964,136 | 5,049,888 | 5.00e+12 | 101 | 70 | 0.53 | n/a |
-| smoke-seed0-T-ops | 3,366,726 | 939,852 | 5,190,784 | 5.00e+12 | 95 | 60 | 0.00 | n/a |
-| smoke-seed1-T-ops | 3,370,984 | 944,544 | 5,192,000 | 5.00e+12 | 101 | 73 | 0.00 | n/a |
+| smoke-seed0-B-ops | 7,263,527 | 2,321,861 | 10,128,000 | 5.00e+12 | 111 | 59 | 0.70 | 77 |
+| smoke-seed1-B-ops | 7,263,377 | 2,326,082 | 10,130,080 | 5.00e+12 | 118 | 61 | 0.31 | 74 |
+| smoke-seed0-C-ops | 3,445,217 | 885,761 | 5,220,128 | 5.00e+12 | 113 | 62 | 0.00 | n/a |
+| smoke-seed1-C-ops | 3,457,519 | 887,393 | 5,222,464 | 5.00e+12 | 118 | 76 | 0.00 | n/a |
+| smoke-seed0-M-ops | 3,004,810 | 963,291 | 5,050,720 | 5.00e+12 | 115 | 61 | 0.50 | n/a |
+| smoke-seed1-M-ops | 3,006,719 | 964,136 | 5,049,888 | 5.00e+12 | 111 | 70 | 0.53 | n/a |
+| smoke-seed0-T-ops | 3,366,726 | 939,852 | 5,190,784 | 5.00e+12 | 140 | 60 | 0.00 | n/a |
+| smoke-seed1-T-ops | 3,370,984 | 944,544 | 5,192,000 | 5.00e+12 | 121 | 73 | 0.00 | n/a |
 
-A confident error is a wrong answer given without declining. At equal estimated operations, measured training seconds ranged from 88 to 108, a spread of about 23% (125 to 159, about 27%, in the earlier runs at `6fe4784` on a busier machine): the estimate is not yet equal real compute, which is what the spec's GPU recalibration rule is for.
+A confident error is a wrong answer given without declining. At equal estimated operations, measured training seconds ranged from 105 to 140, a spread of about 34% (88 to 108 at `1206945`, and 125 to 159 at `6fe4784`, with identical work each time): the estimate is not yet equal real compute, which is what the spec's GPU recalibration rule is for.
 
-Money spent: $0. The four commands took roughly 45 minutes of wall-clock time on 2 CPU cores, two at a time. That figure was watched, not logged.
+Money spent: $0. The four commands took roughly 50 minutes of wall-clock time on 2 CPU cores, two at a time. That figure was watched, not logged.
 
 ## 4. Validity gate
 
@@ -183,7 +183,9 @@ A test also now confirms that training asks only for the validation split and de
 
 ## 9. Addendum: fourth review of `ad191a5`
 
-All 20 smoke runs were repeated at `1206945`, because the fourth review's fixes change how the development exams are drawn: they are no longer drawn interleaved with the final exams. In practice the training pool, the validation split and all five development exams came out byte-identical to the earlier runs (same content hashes), and every score, token count, operation count and loss in the ledger is identical to the `6fe4784` ledger. Only the measured training seconds differ.
+All 20 smoke runs were repeated at `1206945`, because the fourth review's fixes change how the development exams are drawn: they are no longer drawn interleaved with the final exams. In practice the training pool, the validation split and all five development exams came out byte-identical to the earlier runs (same content hashes), and every score, token count, operation count and loss is identical to the earlier runs. Only the measured training seconds differ.
+
+To be exact about which earlier runs: they are the 20 runs made at `6fe4784`, whose ledger was committed to this repository in `c051212`. The ledger file as it stood at commit `6fe4784` itself still held the older runs from `5cd3569`, which used a different training pool and different scoring, so comparing against that file shows many differences. That is the comparison the fifth review made.
 
 | Finding | Reproduced here | Change |
 |---|---|---|
@@ -196,3 +198,18 @@ All 20 smoke runs were repeated at `1206945`, because the fourth review's fixes 
 | P2 and P3 Checklist gaps | Agreed | Spec section 18, items 14 to 16: the Stage 0b ledger check, the 60-hour cap across all work, and the same GPU model for every compared run. |
 
 The gate can still be bypassed by someone who edits the code. That changes the source fingerprint, so every run would have to be trained again under the edited code.
+
+## 10. Addendum: fifth review of `e319b6d`
+
+All 20 smoke runs were repeated at `340ed5e`, because the config changed (a seed list and a final-exam commitment), and the config is part of every fingerprint. The training pool, validation split and development exams are again byte-identical, and every score, token count, operation count and loss matches the runs made at `6fe4784` (ledger committed in `c051212`) and at `1206945`. Only the measured seconds differ. `python -m train.exam` refused at both budgets.
+
+| Finding | Reproduced here | Change |
+|---|---|---|
+| R5-01 P1 Final exams could be generated by calling the generator directly | Yes: 100 final unseen items built without the gate | A permission check in the code would not help, because the generator is ordinary code that anyone could call or copy. Instead the final exams are drawn from a random stream keyed by a secret that only the owner holds, outside the repository. Only its SHA-256 commitment is in the config. Without the secret they cannot be produced; a wrong secret gives unrelated exams (tested). `python -m train.exam --make-secret PATH` creates one and refuses to write inside the repository. The smoke scale has no commitment, so it has no final exams at all. |
+| R5-02 P1 A copied seed folder counted as another seed | Yes: `seed00` was read as a second seed 0 | The gate uses the config's fixed seed list and needs every listed seed. Any folder not named exactly `seed<N>` for a listed seed stops it (tested with `seed00` and with an unlisted seed). |
+| R5-03 P2 The scan was not a complete inventory | Agreed | Every entry must be a ledger, a listed seed folder, a core or a correctly named finished run. Tests: stray file, stray folder, unfinished run, a duplicate run under another name, a missing arm, and a ledger record with no run on disk all stop the gate. Each result now records a hash of its final weights; a test changes the weights while keeping the fingerprint, and it is caught. |
+| R5-04 P2 The smoke report's comparison contradicted the ledger | No contradiction, but an ambiguous reference: the review compared against the ledger file as it stood at `6fe4784`, which still held older runs from `5cd3569` | Section 9 now names `c051212` as the commit holding the `6fe4784` runs. |
+| R5-05 P2 Checklist gaps | Agreed | Spec section 18 items 17 to 20: the fixed seed list, the owner-held secret, the inventory tests, and the owner's written approval naming the commit. |
+| R5-06 P3 Mutation coverage used only training items | Yes | 300 items from training and 300 from the three-rule development exam, per style. |
+
+What the gate still cannot stop: someone who holds the secret and also edits the code or the recorded files. Editing code changes the source fingerprint, so every run would have to be trained again. Without the secret, nothing in this repository can produce the final exams.
