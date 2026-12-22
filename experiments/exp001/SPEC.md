@@ -1,8 +1,8 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026.
-Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage.
+Written: 22 December 2026. Revision 2, same day (changes listed in section 17).
+Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
 
@@ -12,26 +12,29 @@ The experiment does not assume a winner. "No architecture helps" is a valid resu
 
 ## 2. What is compared
 
-Four arms. Three were proposed; the fourth is a control added by this spec.
+Five arms. Three were proposed; two are controls.
 
 | Arm | Name | What is trained |
 |---|---|---|
 | M | Plain model (control) | One module, trained on all worked examples mixed together |
+| T | Plain model with the interpreter (tool-matched control) | One module, trained to write each problem's own calculation, with its actual numbers, as interpreter statements. No general rule is written. |
 | A | Profession specialists | One module per profession, plus a router that picks a profession |
 | B | Ability modules | One module per ability (plan, check, solve), plus a router that picks an ability |
-| C | Rules and programs | One module, trained to write a short program that states the rule; an interpreter runs it |
+| C | Rules and programs | One module, trained to write the general rule as a short program with named values; the interpreter runs it |
 
-Why the control exists: without M, the experiment can rank A, B and C against each other but cannot show that any of them beats doing nothing special. Every claim of advantage in this spec is measured against M.
+Why M exists: without it, the experiment can rank the proposals against each other but cannot show that any of them beats doing nothing special.
 
-What "learning by compression" means here, concretely: arms M, A and B are trained to write out the working step by step. Arm C is trained to write the underlying rule as a small program and let the interpreter apply it. Same problems, different target.
+Why T exists: arm C differs from M in two ways at once. It writes rules, and it has an interpreter. T has the same interpreter but writes no rules. So C against T measures rule-writing alone, and T against M measures what the interpreter alone is worth.
+
+What "learning by compression" means here, concretely: arms M, A and B write out the working step by step. Arm T writes this one problem's calculation for the interpreter. Arm C writes the underlying rule once, in a form that would work for any problem of that kind.
 
 ### Held equal across all arms
 
 - The same frozen core model per seed (section 4).
 - The same pool of training problems. Only the form of the target answer and the way problems are split between modules differ.
-- The same number of trainable parameters outside the core: 3.0M in total per arm (M: 1 × 3.0M, A: 2 × 1.5M, B: 3 × 1.0M, C: 1 × 3.0M). Routers count inside this total.
+- The same number of trainable parameters outside the core: 3.0M in total per arm (M, T and C: 1 × 3.0M; A: 2 × 1.5M; B: 3 × 1.0M). Routers count inside this total.
 - The same GPU budget per run, measured in GPU-seconds on one fixed GPU model, within 2%.
-- The same tools. Every arm may call `calc(expression)`. Arm C's program language is limited to arithmetic, named values and simple conditions, so it can compute nothing that a sequence of `calc` calls cannot.
+- Every arm may call `calc(expression)`. Arms T and C use the same interpreter, limited to arithmetic, named values and simple conditions. It can compute nothing that a sequence of `calc` calls cannot.
 - The same briefing text at test time for an unseen profession (section 5).
 
 ## 3. Scope
@@ -47,14 +50,14 @@ A win here authorises only the next, larger stage (section 9). It does not autho
 - Core: a decoder-only transformer of about 8M parameters, trained from random weights. No pretrained checkpoint, tokenizer or embedding from any outside model is loaded. The exact layer sizes are fixed in a config file before Stage 1.
 - Tokenizer: word-level with single-digit number tokens, vocabulary built only from this experiment's own generated text.
 - Core training data: generated task text and briefings from the two training professions only.
-- The core is frozen after its own training. All four arms attach their modules to the same frozen core for a given seed.
+- The core is frozen after its own training. All arms attach their modules to the same frozen core for a given seed.
 - Module form: identical across arms and fixed in the config before Stage 1.
 
 For scale: the existing model in the Aidal repo (`own/`) is a two-layer recurrent network of 1,228,402 parameters that scored 0/30 on multi-digit sums and products outside its practice range (Aidal `own/README.md`, read 22 December 2026). EXP-001 is roughly ten times that size, and gives every arm a calculator so that arithmetic is not what is being tested.
 
 ## 5. Tasks and data
 
-All training and exam text is produced by a generator written in this repository. No third-party dataset is used and no outside model writes any training text. That keeps the data commercially clean and the parameters independent.
+All training and exam text is produced by a generator written in this repository. No third-party dataset is used and no outside model writes any training text. That keeps the data commercially clean and the parameters independent. Tools and generator code may be written by people or by coding agents (owner decision, section 16).
 
 The Aidal repo's existing `world/` simulator covers public indicators (hunger, health services, water, electricity) rather than business tasks, going by its README. So a small business task generator is new work for this experiment and is Stage 0's main cost in time.
 
@@ -75,6 +78,18 @@ Each profession has three task types, which are also arm B's abilities:
 
 One in five exam items is unanswerable because a needed value is missing. The correct response is to say so and name what is missing.
 
+Exams, all held out from training:
+
+| Exam | What is new to the model |
+|---|---|
+| Seen professions | New problems only |
+| Harder problems | Longer chains and larger values than training |
+| New rule combinations | Each rule was trained, but these rules never appeared together in one training problem |
+| Cross-profession challenges | One problem needs bookkeeping and inventory rules together |
+| Unseen professions | The whole profession, introduced only by a briefing |
+
+The generator holds a list of rule pairs that are reserved for the combination exam, and a test proves no training problem uses a reserved pair.
+
 Unseen professions:
 
 - At test time every arm receives the same short briefing that states the new profession's rules in text.
@@ -88,79 +103,104 @@ Pool size: fixed after the Stage 0 pilot so that a full-data run makes between o
 - A second checker, written separately, re-verifies a 5% sample to catch checker bugs. Any disagreement stops the experiment until it is explained.
 - Exam items come from random seeds and templates that training never uses.
 - Exam files are generated and their hashes written to the ledger before any training starts.
-- Settings are tuned only on a validation split of the training professions. Unseen-profession exams are run once per finished model and are never used for tuning.
+- Settings are tuned only on a validation split of the training professions. The other exams are run once per finished model and are never used for tuning.
 
-## 7. Seeds and runs
+## 7. Seeds, runs and budget
 
-Five seeds. A seed fixes the core's starting weights, the data order and the modules' starting weights. Arms are compared within a seed, on the same core.
+Ten seeds for the main comparison. A seed fixes the core's starting weights, the data order and the modules' starting weights. Arms are compared within a seed, on the same core.
 
 | Block | Runs | Planned GPU-hours each | Planned GPU-hours |
 |---|---:|---:|---:|
 | Stage 0 pilot and resume test | | | 3.0 |
-| Core training | 5 | 2.0 | 10.0 |
-| Main comparison: 4 arms × 5 seeds | 20 | 0.5 | 10.0 |
-| Low-data condition: 4 arms × 3 seeds | 12 | 0.5 | 6.0 |
-| Retention continuation | 20 | 0.05 | 1.0 |
-| Evaluation allowance | | | 4.0 |
-| Total planned | | | 34.0 |
+| Core training | 10 | 1.5 | 15.0 |
+| Main comparison: 5 arms × 10 seeds | 50 | 0.4 | 20.0 |
+| Low-data condition: 5 arms × 3 seeds | 15 | 0.4 | 6.0 |
+| Retention continuation | 50 | 0.04 | 2.0 |
+| Evaluation allowance | | | 5.0 |
+| Total planned | | | 51.0 |
 
-Hard cap: 40 GPU-hours. These hours are planning figures chosen for this spec, not measurements. The pilot measures real throughput on the chosen GPU, and the run lengths may be recalibrated once, before any arm is compared (section 9, validity gate).
+One hard cap: 60 GPU-hours on the pilot GPU, covering everything in EXP-001. There is no extension beyond it. If the cap is reached, the experiment stops and reports what it has.
+
+These hours are planning figures chosen for this spec, not measurements. The pilot measures real throughput on the chosen GPU and fixes the run lengths once, before any arm is compared. If the chosen GPU cannot reach the validity gate (section 9) inside these run lengths, the model is made smaller. The cap is not raised.
 
 ## 8. What is measured
 
 Primary metric, verified capability gained per GPU-hour:
 
-    (score on the unseen-profession exam, averaged over the two unseen professions)
+    (final score on the unseen-profession exam − starting score on the same exam)
     divided by
     (GPU-hours the arm spent on module and router training)
 
-A frozen core with untrained modules scores about zero, so the score is the gain. Because budgets are equal, the arm with the highest score at the end also has the highest gain per GPU-hour. The metric is also reported at 25%, 50%, 75% and 100% of the budget, to show which arm learns fastest. Core training cost is shared by all arms and reported separately.
+The unseen-profession score is the average over the two unseen professions. The starting score is measured, not assumed: before any module training, each arm's untrained modules are attached to the frozen core and run through every exam. It will not be zero. A model that declines every question already gets the unanswerable fifth right.
 
-Secondary measures, reported for every arm:
+Because budgets are equal, arms are also compared directly on final score. The metric is reported at 25%, 50%, 75% and 100% of the budget, to show which arm learns fastest. Core training cost is shared by all arms and reported separately.
+
+Secondary measures, reported for every arm with a confidence interval:
 
 | Measure | How |
 |---|---|
 | Accuracy on training professions | Exact-match score on the seen-profession exam |
-| Unfamiliar problems | Seen professions with longer chains and larger values than training |
+| Harder problems | Score on the harder-problems exam |
+| New rule combinations | Score on the combination exam |
+| Cross-profession challenges | Score on the cross-profession exam |
 | Recognising uncertainty | Share of unanswerable items correctly declined; share of answerable items wrongly declined; confident-error rate (wrong answers given without declining) |
 | Knowledge retention | After the main run, train 10% longer on inventory only, then re-test bookkeeping. The drop is the forgetting. |
-| Training cost | GPU-seconds, from the ledger |
 | Inference cost | Tokens generated, parameters active, tool calls and milliseconds per answer, on the same GPU |
 | Data efficiency | Score in the 10% low-data condition |
+
+Training efficiency, recorded for every run:
+
+- Training tokens processed.
+- Estimated floating-point operations, computed from the model config and the token count. This is an estimate, and the formula used is stored with the results.
+- GPU-seconds and GPU model.
+- Actual money: the provider's billed amount for the run, split into free credit used and cash paid, plus storage.
 
 ## 9. Success and failure criteria
 
 Fixed here, before any run.
 
-Validity gate, checked first: arm M must score at least 60% on the seen-profession exam in at least 4 of 5 seeds. If it does not, the setup is too hard or too small to show anything, and no arm comparison is read. One recalibration is allowed (model size, pool size, task difficulty, run length), using seen-profession validation data only.
+Validity gate, checked first: arm M must score at least 60% on the seen-profession exam in at least 8 of 10 seeds. If it does not, the setup is too hard or too small to show anything, and no arm comparison is read. One recalibration is allowed (model size, pool size, task difficulty, run length), using seen-profession validation data only.
 
-An arm wins against M only if all of these hold:
+### The five pre-declared comparisons
 
-1. Its unseen-profession score is at least 5.0 points higher than M's on average.
-2. It is higher than M in 5 of 5 seeds.
-3. Its seen-profession score is no more than 3.0 points below M's.
-4. Its confident-error rate is no more than 2.0 points above M's.
+All on the unseen-profession exam, as the difference in final score within each seed:
 
-If an arm meets 1, 3 and 4 but is higher in only 4 of 5 seeds, the comparison of that arm against M is extended to 10 seeds, and the arm must then be higher in at least 9 of 10. The extension is planned at 16 GPU-hours, making the worst-case total 56.
+1. A against M
+2. B against M
+3. C against M
+4. B against A (abilities against professions)
+5. C against T (rule-writing against the interpreter alone)
 
-Honest limit of this rule: five seeds cannot give strong statistical proof. If two arms were truly equal, one would beat the other in 5 of 5 seeds by chance about 3% of the time, and in 9 of 10 or more about 1% of the time. The 5-point margin is there so that a win is also large enough to matter.
+Because five comparisons are made, each uses a 99% confidence interval, which keeps the chance of any false win across the family at about 5%. The interval is computed over the ten per-seed differences, with a bootstrap interval reported beside it as a check. Plain 95% intervals and the count of seeds won are reported too, for reading only.
 
-Other pre-declared readings:
+One arm beats another only if all of these hold:
 
-- Abilities against professions: B is compared with A by the same rule, with A in M's place.
-- Compression at this scale: counted as supported only if arm C trained on 10% of the pool scores within 3.0 points of arm M trained on the full pool, on the unseen exam, in 3 of 3 seeds.
+1. The average difference is at least 5.0 points.
+2. The lower end of the 99% interval is above zero.
+3. Its seen-profession score is no more than 3.0 points lower on average.
+4. Its confident-error rate is no more than 2.0 points higher on average.
+
+Honest limits: ten seeds is still a small sample, and the interval assumes the per-seed differences are roughly bell-shaped. The 5-point margin is there so that a win is also large enough to matter. Everything outside these five comparisons, including every secondary measure and the low-data condition, is exploratory: it is reported with intervals and can suggest the next experiment, but it cannot declare a winner.
+
+Other fixed rules:
+
 - Arm A on an unseen profession has no matching specialist. Its fixed policy is an equal-weight combination of its two specialists. The score of its best single specialist is reported as a diagnostic and does not count toward any decision.
+- Compression at low data: arm C at 10% of the pool is compared with arm M at the full pool on three seeds. This is exploratory and is reported as a difference with its range.
 
 Decisions:
 
 | Result | Action |
 |---|---|
-| One arm wins | Adopt it for Stage 2: about ten times larger, with natural-language text. Stage 2 needs its own spec and its own budget cap. |
-| Several arms win | Take the highest unseen-profession score. If within 2.0 points, take the lower inference cost, then the simpler design. |
-| No arm wins | Keep one plain model plus coded tools. Record the negative result. Spend nothing more on architecture until a new written hypothesis exists. |
+| C beats M and C beats T | Rule-writing is supported. Adopt C for Stage 2. |
+| C beats M but does not beat T | The interpreter helps; rule-writing is not shown to. Adopt the plain model with the interpreter (T) for Stage 2. |
+| A or B beats M | Adopt it for Stage 2. If both do, comparison 4 decides; if that is not a win either way, take the lower inference cost. |
+| Several of the above | Take the highest unseen-profession score. If within 2.0 points, take the lower inference cost, then the simpler design. |
+| Nothing beats M | Keep one plain model plus coded tools. Record the negative result. Spend nothing more on architecture until a new written hypothesis exists. |
 | Validity gate fails twice | Stop. Report that this task design cannot answer the question at this scale. |
 
-No extra runs are added after results are seen, apart from the 10-seed extension above.
+Stage 2 means about ten times larger, with natural-language text. It needs its own spec and its own budget cap.
+
+No runs are added after results are seen.
 
 ## 10. Checkpointing and resumable training
 
@@ -175,28 +215,30 @@ Rented GPUs can be taken away mid-run, so every run must survive that.
 
 ## 11. Run ledger
 
-One line per run in `experiments/exp001/ledger.jsonl`: run id, arm, seed, git commit, config hash, data hash, exam hashes, GPU model, provider, the provider terms URL and the date they were read, GPU-seconds, checkpoint location, and every score.
+One line per run in `experiments/exp001/ledger.jsonl`: run id, arm, seed, git commit, config hash, data hash, exam hashes, GPU model, provider, the provider terms URL and the date they were read, training tokens, estimated operations, GPU-seconds, billed amount (free credit and cash separately), checkpoint location, starting scores and final scores on every exam.
 
 Every number in the results write-up must cite a run id from this ledger. Anything inferred and not measured is marked as inferred.
 
 ## 12. Compute
 
-Kaggle is excluded by owner decision. Figures below were gathered on 22 December 2026 and change often.
+Owner decisions: CPU for development. Modal first for GPU runs, subject to its terms. Paid GPUs only with the owner's approval. No Kaggle.
 
-| Option | What was found | Fit for EXP-001 |
+Figures below were gathered on 22 December 2026 and change often.
+
+| Option | What was found | Role in EXP-001 |
 |---|---|---|
-| Rent one RTX 4090 on demand | Median $0.47 per GPU-hour across 19 providers on 4 December 2026; cheapest verified in-stock listing $0.33; listings run up to about $0.89 [1][2] | Recommended. The 40-hour cap costs about $19 at the median and about $36 at the high end. |
-| Modal Starter plan | $0 base fee with $30 of compute credit per month [3]. One third-party guide says a payment method is needed to reach $30 [4]. A T4 is reported at $0.59 per hour, so about 50 T4-hours a month [5]. | Possible at no cash cost over one or two months. A T4 is much slower than a 4090, so the run lengths would need recalibrating. |
+| A CPU | The existing 1.2M-parameter Aidal model needs no GPU | All of Stage 0a and 0b: generator, checkers, model code, resume logic. This is an inference, not a measurement. |
+| Modal Starter plan | $0 base fee with $30 of compute credit per month [3]. One third-party guide says the credit is $5 a month until a payment method is added [4]. A T4 is reported at $0.59 per hour [5]. | First choice for GPU runs. At that T4 price the 60-hour cap is about $35, so the experiment spans two calendar months of credit unless the owner approves a few dollars of paid use. |
+| Rent one RTX 4090 on demand | Median $0.47 per GPU-hour across 19 providers on 4 December 2026; cheapest verified in-stock listing $0.33; listings run up to about $0.89 [1][2] | Only with owner approval. The 60-hour cap would cost about $28 at the median. |
 | Lightning AI free tier | Changed in September 2026 from monthly credits to a one-time grant of up to 30 credits; the advertised free GPU hours were cut again in November; Lightning states it may change grants at any time [6][7][8] | Backup only. Too unstable to plan on. |
 | Google Cloud $300 trial | Trial accounts cannot add GPUs to virtual machines [9] | Not usable. |
 | Startup credit programmes | Large headline amounts, but they generally need a registered company, and reported grants are often far below the headline | Not needed at this scale. Relevant from Stage 2. |
-| A CPU | The existing 1.2M-parameter model needs no GPU | Suitable for building and testing the generator, checker and resume logic before any GPU is rented. This is an inference, not a measurement. |
 
-Commercial use: paid on-demand rental is an ordinary commercial service. For free credits, the terms were not read in full from the providers' own pages for this spec, and this is not legal advice. Before the first run, the owner reads the chosen provider's current terms and records the URL and date in the ledger.
+Modal's terms, as far as read for this spec: its agreement says use of the service is solely for the customer's internal business, and that use on a no-fee basis may carry additional restrictions and is provided as-is, without support or warranty [10]. Training one's own model reads as internal business use, but the no-fee limitations themselves were not read here, and this is not legal advice. Before the first GPU run, the owner reads Modal's current terms and no-fee limitations and records the URL and date in the ledger. If they do not permit this use, the experiment waits for an owner decision on paid compute.
 
-Cash cap for EXP-001, including storage: $50.
+Cash cap for EXP-001: $0 beyond free credits unless the owner approves an amount.
 
-All runs that are compared with each other must use the same GPU model.
+All runs that are compared with each other must use the same GPU model. A T4 is far slower than a 4090, so the pilot on the chosen GPU sets the run lengths (section 7).
 
 Sources:
 
@@ -209,30 +251,31 @@ Sources:
 7. https://www.usagepricing.com/blueprint/activity/lightning-ai-2026-11-16-free-plan-gpu-hours-storage-cut
 8. https://lightning.ai/docs/platform/overview/faq/billing.md
 9. https://cloud.google.com/free/docs/free-cloud-features
+10. https://modal.com/legal/terms
 
 ## 13. Threats to validity
 
 - Scale. A result at 8M parameters may not hold at 1B. This is a filter, not proof.
 - Templated English. Real language is far messier. An arm that wins here may lose on natural text.
 - The generator defines the truth. Arms learn the generator's rules, not real business. Real-world data is a later stage.
-- Hidden leakage. The same person writes training and unseen professions, so shared structure can leak in. The 95% token rule and the separate checker reduce this and do not remove it.
-- Five seeds. See section 9.
+- Hidden leakage. The same author writes training and unseen professions, so shared structure can leak in. The 95% token rule, the reserved rule pairs and the separate checker reduce this and do not remove it.
+- Ten seeds. See section 9.
 - Arm A's unseen-profession policy is a design choice. A different policy could change A's score.
-- Arm C's program language was designed by hand. If it is too convenient for these tasks, C wins for the wrong reason. The language is fixed before the unseen professions are written.
+- The interpreter's language was designed by hand. If it is too convenient for these tasks, T and C both gain for the wrong reason. The language is fixed before the unseen professions are written, and the T control shows how much of any gain is the tool.
 
 ## 14. Work order
 
 Each step has a check, and the next step starts only when the check passes.
 
-| Stage | Work | Check |
-|---|---|---|
-| 0a | Task generator and both checkers, on CPU | The two checkers agree on 10,000 generated items; the 95% token test passes |
-| 0b | Core and module code, checkpointing, ledger | Resume test in section 10 passes; a ledger line is written for every run |
-| 0c | Pilot on the chosen GPU | Throughput measured; run lengths and pool size fixed; exam hashes recorded |
-| 1 | Train the five cores | Validation loss recorded per seed in the ledger |
-| 2 | Main comparison | Validity gate, then the criteria in section 9 |
-| 3 | Low-data and retention runs | Reported with run ids |
-| 4 | Results write-up | Every number cites a run id; the decision table in section 9 is applied as written |
+| Stage | Work | Where | Check |
+|---|---|---|---|
+| 0a | Task generator, exams and both checkers | CPU | The two checkers agree on 10,000 generated items; the 95% token test and the reserved-pair test pass |
+| 0b | Core and module code, interpreter, checkpointing, ledger | CPU | Resume test in section 10 passes at tiny size; a ledger line is written for every run |
+| 0c | Pilot on the chosen GPU | GPU | Terms recorded; throughput measured; run lengths and pool size fixed; exam hashes recorded |
+| 1 | Train the ten cores | GPU | Validation loss recorded per seed in the ledger |
+| 2 | Starting scores, then the main comparison | GPU | Validity gate, then the criteria in section 9 |
+| 3 | Low-data and retention runs | GPU | Reported with run ids |
+| 4 | Results write-up | | Every number cites a run id; the decision table in section 9 is applied as written |
 
 ## 15. Proposed layout
 
@@ -240,13 +283,30 @@ Each step has a check, and the next step starts only when the check passes.
     experiments/exp001/config.json    frozen before Stage 1
     experiments/exp001/ledger.jsonl   one line per run
     experiments/exp001/RESULTS.md     written in Stage 4
-    tasks/                            generator and checkers
+    tasks/                            generator, exams and checkers
     model/                            core, modules, routers, interpreter
     train/                            training loop, checkpointing
     tests/                            generator, checker and resume tests
 
-## 16. Open decisions for the owner
+## 16. Owner decisions
 
-1. Which compute option in section 12 to use.
-2. Whether the two unseen professions are the right ones, or whether others matter more to Aidal's business use.
-3. Whether tools written by people or by coding agents count as part of Aidal under the "own model" rule. EXP-001 assumes they do, since only the neural parameters must be independently trained.
+Recorded 22 December 2026:
+
+1. Compute: Modal first, subject to its terms. CPU for development. Paid GPUs only with the owner's approval. No Kaggle.
+2. Professions: payroll and pricing stay as the unseen professions, and cross-profession challenges are added.
+3. Independence: tools written by people or by coding agents are permitted. Aidal's neural parameters must remain independently trained.
+
+Still open: the owner's reading of Modal's no-fee limitations before the first GPU run (section 12).
+
+## 17. Changes in revision 2
+
+Made after an independent review of revision 1.
+
+| Issue raised | Change |
+|---|---|
+| Arm C had an interpreter that no other arm had | Added arm T, a plain model with the same interpreter, and comparison 5 (C against T) |
+| A 40-hour hard cap alongside a possible 56-hour extension | One hard cap of 60 GPU-hours covering everything; the conditional extension is removed and the main comparison uses ten seeds from the start |
+| Several comparisons with no correction, and no intervals | Five comparisons declared in advance, each with a 99% interval; under revision 1's rule the chance of at least one false win across five comparisons was about 15% |
+| Starting score assumed to be zero | Starting score measured for every arm, seed and exam |
+| Only unseen professions tested generalisation | Added new-rule-combination and cross-profession exams |
+| Efficiency recorded only as GPU-seconds | Tokens, estimated operations, GPU-seconds and billed money recorded per run |
