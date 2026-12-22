@@ -14,7 +14,7 @@ import torch
 from model.net import Arm
 from tasks import check1
 from tasks import gen
-from train.run import ROOT, Data, generate, load_checkpoint, load_config, route_weights, run_tag
+from train.run import ROOT, Data, generate, load_checkpoint, load_config, paired, route_weights, run_tag
 
 
 def _load_core(data, cfg, seed, seed_dir):
@@ -55,9 +55,15 @@ def main():
     items = data.splits[args.exam]
     weights = route_weights(arm, core, data, items, cfg["eval_batch"])
     outputs, _ = generate(arm, core, data, items, weights, cfg)
-    right, total, kinds, shown = Counter(), Counter(), Counter(), Counter()
-    for item, out in zip(items, outputs):
-        _, _, answer, _, ok = check1.grade(out, item)
+    single = [check1.grade(out, item) for item, out in zip(items, outputs)]
+    grades = paired(items, single)  # check items count only with their twin, as in scoring
+    right, total, kinds, shown, verdicts = Counter(), Counter(), Counter(), Counter(), Counter()
+    for item, out, graded, alone in zip(items, outputs, grades, single):
+        _, _, answer, _, ok = graded
+        if item["task"] == "check" and item["answerable"]:
+            truth = "right proposal" if item["wrong_step"] is None else "wrong proposal"
+            verdicts[(truth, "said ok" if answer == "ok" else "said wrong" if answer.startswith("wrong") else "other",
+                      "grounded alone" if alone[4] else "not grounded alone")] += 1
         group = "unanswerable" if not item["answerable"] else item["task"]
         total[group] += 1
         right[group] += ok
@@ -71,6 +77,10 @@ def main():
     for group in sorted(total):
         print(f"{group:13s} {right[group]:3d} / {total[group]:3d}")
     print("failures:", dict(kinds))
+    if verdicts:
+        print("check items, one at a time (before pair scoring):")
+        for key in sorted(verdicts):
+            print("   ", " / ".join(key), verdicts[key])
 
 
 if __name__ == "__main__":
