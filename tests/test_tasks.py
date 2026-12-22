@@ -275,6 +275,86 @@ def test_mixed_name_and_value_spellings_of_the_rules_are_grounded(data):
         assert a == b and a[4], (" ".join(out), a, b)
 
 
+def _two_rule_item(chain=("balance", "vat")):
+    rng = random.Random(21)
+    while True:
+        item = gen.make_item(chain, "solve", rng, distract=False)
+        if item["steps"][0]["value"] > 1:
+            return item
+
+
+def _both(out_text, item):
+    out = (out_text + " <eos>").split()
+    a, b = check1.grade(out, item), check2.grade(out, item)
+    assert a == b, (out_text, a, b)
+    return a
+
+
+def test_an_unrelated_fact_with_the_same_value_is_not_the_required_input():
+    item = _two_rule_item()
+    first, second = item["steps"]
+    # A fact that has nothing to do with the problem, given the first result's value.
+    item["facts"]["desks"] = first["value"]
+    rate = " ".join(digits(item["facts"]["rate"]))
+    v = " ".join(digits(second["value"]))
+    honest = f"run : balance = opening + income - expenses ; vat = balance * {rate} / 1 0 0 ; out vat end"
+    swapped = f"run : balance = opening + income - expenses ; vat = desks * {rate} / 1 0 0 ; out vat end"
+    assert _both(honest, item)[4]
+    graded = _both(swapped, item)
+    assert graded[3] and not graded[4], graded  # it runs and gives the right number, but uses the wrong input
+
+
+def test_an_unrelated_fact_in_place_of_a_given_input_is_rejected():
+    item = _two_rule_item()
+    item["facts"]["vans"] = item["facts"]["income"]
+    out = "run : balance = opening + vans - expenses ; vat = balance * rate / 1 0 0 ; out vat end"
+    graded = _both(out, item)
+    assert graded[3] and not graded[4], graded
+
+
+def test_an_intermediate_result_can_be_written_as_its_value():
+    item = _two_rule_item()
+    first = " ".join(digits(item["steps"][0]["value"]))
+    out = f"run : balance = opening + income - expenses ; vat = {first} * rate / 1 0 0 ; out vat end"
+    assert _both(out, item)[4]
+
+
+def test_a_repeated_input_may_be_spelled_differently_each_time_but_not_swapped():
+    rng = random.Random(4)
+    item = gen.make_item(("quote",), "solve", rng, distract=False)  # quote = base + base * margin / 100
+    base = " ".join(digits(item["facts"]["base"]))
+    assert _both(f"run : quote = base + {base} * margin / 1 0 0 ; out quote end", item)[4]
+    assert _both(f"run : quote = {base} + base * margin / 1 0 0 ; out quote end", item)[4]
+    item["facts"]["keys"] = item["facts"]["base"]
+    graded = _both("run : quote = base + keys * margin / 1 0 0 ; out quote end", item)
+    assert graded[3] and not graded[4], graded
+
+
+def test_the_same_holds_for_worked_answers():
+    item = _two_rule_item()
+    first, second = item["steps"]
+    f, v = " ".join(digits(first["value"])), " ".join(digits(second["value"]))
+    o, i, e = (" ".join(digits(item["facts"][k])) for k in ("opening", "income", "expenses"))
+    r = " ".join(digits(item["facts"]["rate"]))
+    honest = f"work : balance = calc ( {o} + {i} - {e} ) = {f} ; vat = calc ( {f} * {r} / 1 0 0 ) = {v} ; answer {v}"
+    reordered = f"work : balance = calc ( {i} + {o} - {e} ) = {f} ; vat = calc ( {f} * {r} / 1 0 0 ) = {v} ; answer {v}"
+    assert _both(honest, item)[4]
+    graded = _both(reordered, item)
+    if item["facts"]["opening"] != item["facts"]["income"]:
+        assert graded[3] and not graded[4], graded  # right arithmetic, not the rule as written
+
+
+def test_every_pair_of_splits_shares_no_instance(data):
+    keys = {split: {gen.canonical(i) for i in items} for split, items in data.items()}
+    names = sorted(keys)
+    for x in range(len(names)):
+        for y in range(x + 1, len(names)):
+            shared = keys[names[x]] & keys[names[y]]
+            assert not shared, (names[x], names[y], len(shared))
+    for split, items in data.items():
+        assert len(keys[split]) == len(items), split  # no repeats inside a split either
+
+
 def test_both_checkers_use_one_reserved_word_list():
     from tasks.expr import RESERVED
     assert RESERVED == check2.NOT_NAMES

@@ -11,7 +11,6 @@ Starting scores on the final exams are measured here too, by rebuilding each
 arm's untrained starting weights, so no final exam is read before the gate.
 """
 import argparse
-import json
 import math
 from pathlib import Path
 
@@ -19,7 +18,7 @@ import torch
 
 from tasks import gen
 from train.run import (ROOT, Data, check_fingerprint, evaluate_split, fingerprints, gate_passed, get_core,
-                       load_checkpoint, load_config, new_arm, register, run_tag, source_hash)
+                       load_checkpoint, load_config, new_arm, read_ledger, register, run_tag, source_hash)
 
 
 class GateClosed(RuntimeError):
@@ -27,10 +26,7 @@ class GateClosed(RuntimeError):
 
 
 def _runs(out, scale, budget_by):
-    path = Path(out) / scale / "ledger.jsonl"
-    if not path.exists():
-        return []
-    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    rows = read_ledger(Path(out) / scale / "ledger.jsonl")
     latest = {}
     for row in rows:
         if row.get("budget_by") == budget_by and row.get("pool_frac") == 1.0:
@@ -38,24 +34,27 @@ def _runs(out, scale, budget_by):
     return list(latest.values())
 
 
-def gate(runs, cfg, gate_score=None):
-    """(passed, explanation) for the validity gate over the plain model's seeds."""
-    if gate_score is not None:
-        cfg = dict(cfg, gate_score=gate_score)
+def gate(runs, cfg):
+    """(passed, explanation) for the validity gate over the plain model's seeds.
+
+    The threshold and seed count come only from the config file, which is part
+    of every run's fingerprint: changing them makes every existing run refused.
+    There is deliberately no way to pass a different threshold in code.
+    """
     plain = [r for r in runs if r["arm"] == "M"]
     passing = sum(gate_passed(r, cfg) for r in plain)
-    needed = max(cfg["gate_seeds"], math.ceil(0.8 * len(plain)))
-    ok = len(plain) >= cfg["gate_seeds"] and passing >= math.ceil(0.8 * len(plain))
+    needed = math.ceil(0.8 * len(plain))
+    ok = len(plain) >= cfg["gate_seeds"] and passing >= needed
     return ok, (f"arm M reached {cfg['gate_score']} on validation in {passing} of {len(plain)} seeds; "
-                f"the gate needs at least {cfg['gate_seeds']} seeds and 80% passing (here {needed}).")
+                f"the gate needs at least {cfg['gate_seeds']} seeds with 80% of them passing.")
 
 
-def run_exams(scale, out, budget_by="ops", gate_score=None):
+def run_exams(scale, out, budget_by="ops"):
     cfg = load_config(scale)
     torch.use_deterministic_algorithms(True)
     torch.set_num_threads(1)
     runs = _runs(out, scale, budget_by)
-    ok, why = gate(runs, cfg, gate_score)
+    ok, why = gate(runs, cfg)
     if not ok:
         raise GateClosed("Final exams stay sealed: " + why)
     data = Data(cfg)

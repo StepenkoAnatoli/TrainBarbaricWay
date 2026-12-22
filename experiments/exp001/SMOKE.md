@@ -4,7 +4,7 @@ Date: 22 December 2026. CPU only, no GPU, no paid compute, no pretrained weights
 
 This is a smoke test. It proves that the generator, the checkers, all five arms, checkpointing and the ledgers work end to end. It is not a comparison of architectures, and nothing below should be read as one: the validity gate failed, there are two seeds, and the models are about 0.2M parameters against the spec's 11M.
 
-This is the third version of this report. The prototype has had two independent reviews, of `98b9257` and `9acc76e`; section 2 lists the second review's findings and what changed. Every score below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at commit `6fe4784` from a clean tree (the ledger records `git_dirty: false` and source hash `97a6d2bb1e058e30` for all 20 runs), with:
+This is the third version of this report, with a short addendum after a third review (section 8). The prototype has had three independent reviews, of `98b9257`, `9acc76e` and `64a058b`; section 2 lists the second review's findings and what changed. Every score below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at commit `6fe4784` from a clean tree (the ledger records `git_dirty: false` and source hash `97a6d2bb1e058e30` for all 20 runs), with:
 
     python -m train.run --scale smoke --arm all --seed 0 --budget ops
     python -m train.run --scale smoke --arm all --seed 1 --budget ops
@@ -17,7 +17,7 @@ All scores here are on the validation split and the **development** copies of th
 
 ## 1. Tests
 
-`python -m pytest tests -q` gives `68 passed in 349.35s` on 2 CPU cores, at commit `6fe4784`.
+`python -m pytest tests -q` gave `68 passed in 349.35s` on 2 CPU cores at commit `6fe4784`, and `79 passed in 257.62s` after the round-3 changes in section 8.
 
 Each round-2 finding that can be shown on the reviewed commit `9acc76e` was reproduced there before any change: the bare-constant program and the fabricated one-step calculation both got verified credit, the invalid comparison verified a check item, the checkers split on `answer` as a name, an output without `<eos>` was accepted, and 7 seen-exam items reused a training item's rules and values under another task. Running the new test file against `9acc76e` fails 34 of 44 tests, but most of those fail on the new data layout and the new five-part grade rather than on the bugs, so that run is not offered as evidence.
 
@@ -28,8 +28,8 @@ Each round-2 finding that can be shown on the reviewed commit `9acc76e` was repr
 | P1-R2-01 A constant, or arithmetic that ignored the rules, still verified | Yes, both checkers | Three scores: answer, consistent, grounded. Grounded needs one step per rule, in order, following each rule's formula with inputs as names or values. Checker 1 uses the generator's templates; checker 2 reads the formulas from the prompt and enumerates every allowed spelling. |
 | P1-R2-02 A "comparison" that compared nothing verified a check item | Yes | Consistent needs a 0 or 1 comparison result; grounded needs the last result compared with the proposed value. |
 | P1-R2-03 Fingerprints missed uncommitted edits | By reading the code | Fingerprint from the contents of every source file and the config. A test edits a copy of the source and sees the hash change; another refuses a run made with other source. |
-| P1-R2-04 A crash after the result file could lose the ledger line | By reading the code | Ledger written once per run id and fingerprint and repaired on rerun. A test kills the process between the two writes. |
-| P1-R2-05 Final exams were evaluated before the gate | By reading the code | Development and final copies of every exam. Training reads only the development copies. `train/exam.py` opens the final copies only after the gate, and a test shows it refusing. |
+| P1-R2-04 A crash after the result file could lose the ledger line | By reading the code | Ledger written once per run id and fingerprint and repaired on rerun. A test kills the process between the two writes. The third review found this still unsafe under concurrent writers; see section 8. |
+| P1-R2-05 Final exams were evaluated before the gate | By reading the code | Development and final copies of every exam. Training reads only the development copies. `train/exam.py` opens the final copies only after the gate, and a test shows it refusing. The third review found a code-level threshold override; see section 8. |
 | P2-R2-06 Checkers disagreed on `answer` as a name | Yes: `1` against `error` | One reserved-word list, held separately by both checkers; a test checks they match and tries every word as a name. |
 | P2-R2-07 Outputs without `<eos>` were accepted | Yes | `<eos>` required by both; a test cuts it from every correct target. |
 | P2-R2-08 Operation estimate ignored padding, attention and router | Yes, from the ledger | Estimate on padded batches with attention and router terms. The equal-compute budget was reset to what arm M uses on 3M tokens under the new estimate. Spec section 2 adds a recalibration rule on measured GPU time. |
@@ -166,3 +166,17 @@ Arm B's router picks the right task module 61 to 77% of the time on validation; 
 - Retention runs and cross-seed statistics are not built.
 - The final-exam command has run only at the tiny test scale, where the gate is set to zero.
 - The three accepted exam changes in spec section 18 are not built, so the unseen exam cannot yet separate the arms.
+
+## 8. Addendum: third review of `64a058b`
+
+The third review confirmed the 20 ledger records against this report's tables and raised four findings. The scores in this report were not rerun for this addendum: they are historical evidence from `6fe4784`. The round-3 changes touch only `train/run.py` (ledger writing) and `train/exam.py` (the gate), not the generator, the checkers, the models or the training loop, so the numbers above would not change. A rerun would carry a new source hash.
+
+| Finding | Reproduced here | Change |
+|---|---|---|
+| P1 The gate's threshold could be overridden from code | By reading the code | Override removed. The threshold comes only from the config file, which is part of every fingerprint. A test checks that neither function accepts a threshold. |
+| P2 Concurrent ledger writes could double a record; a half-written line broke the ledger | Yes. The old code wrote 2 or 3 copies of one run in 3 of 5 trials of 12 processes; a truncated last line made every later write fail | File lock around read, check and append. A half-written last line is cut off and kept in a `.partial` file. Damage in any other line stops the run. Tests: 12 processes write one line; a truncated tail is repaired; inner damage is refused. |
+| P2 Grounding needed adversarial tests | No false positive found | Five tests: an unrelated fact with the same value as an intermediate result, and as a given input, is rejected; an intermediate result written as its value is accepted; a repeated input may be spelled either way but not swapped; a rearranged formula in a worked answer is not grounded. All passed on the existing checkers. |
+| P2 The operation estimate is not calibrated for GPU decisions | Yes, the 27% spread | Unchanged in code. The spec's 10% recalibration rule on measured GPU time stays, and is now item 12 of the GPU checklist. |
+| P2 Section 18 omitted other GPU-start prerequisites | Agreed | Spec section 18 is now one checklist of 13 items, including provider terms, the $0 cash limit, the pilot, and freezing the `full` budgets. |
+
+A test also now confirms that training asks only for the validation split and development exams, by recording every exam it evaluates. Another checks that every pair of splits, and every split internally, shares no problem instance.

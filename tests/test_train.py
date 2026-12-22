@@ -230,12 +230,80 @@ def test_a_crash_between_result_and_ledger_is_repaired(tmp_path):
     assert [l["run_id"] for l in lines] == ["tiny-seed0-B"]
 
 
-def test_final_exams_stay_sealed_until_the_gate_passes(tiny_runs):
-    from train.exam import GateClosed, run_exams
+def test_final_exams_stay_sealed_until_the_gate_passes(tiny_runs, monkeypatch, tmp_path):
+    import train.exam as exam
     out, _ = tiny_runs
-    with pytest.raises(GateClosed):
-        run_exams("tiny", out, budget_by="tokens", gate_score=101)
+    strict = dict(load_config("tiny"), gate_score=101)
+    monkeypatch.setattr(exam, "load_config", lambda scale: strict)  # test-only: no code path accepts a threshold
+    with pytest.raises(exam.GateClosed):
+        exam.run_exams("tiny", out, budget_by="tokens")
+    monkeypatch.undo()
+    with pytest.raises(exam.GateClosed):  # no runs at all: too few seeds
+        exam.run_exams("tiny", tmp_path, budget_by="tokens")
     assert not (out / "tiny" / "exam_ledger.jsonl").exists()
+
+
+def test_the_gate_threshold_cannot_be_overridden_in_code():
+    import inspect as _inspect
+    from train.exam import gate, run_exams
+    assert list(_inspect.signature(gate).parameters) == ["runs", "cfg"]
+    assert list(_inspect.signature(run_exams).parameters) == ["scale", "out", "budget_by"]
+
+
+def test_training_never_evaluates_a_final_exam(tmp_path, monkeypatch):
+    import train.run as run
+    asked = []
+    real = run.evaluate_split
+
+    def spy(arm, core, data, exam, cfg):
+        asked.append(exam)
+        return real(arm, core, data, exam, cfg)
+
+    monkeypatch.setattr(run, "evaluate_split", spy)
+    run.run_arm("A", 0, "tiny", tmp_path)
+    assert asked and not set(asked) & set(gen.EXAMS), sorted(set(asked))
+
+
+def _register_in_child(args):
+    path, barrier = args
+    from train.run import register
+    barrier.wait()
+    register(Path(path), {"run_id": "same", "fingerprint": "f", "pad": "x" * 300000})
+
+
+def test_many_processes_registering_one_run_write_one_line(tmp_path):
+    import multiprocessing as mp
+    path = tmp_path / "ledger.jsonl"
+    ctx = mp.get_context("fork")
+    barrier = ctx.Barrier(12)
+    procs = [ctx.Process(target=_register_in_child, args=((str(path), barrier),)) for _ in range(12)]
+    for proc in procs:
+        proc.start()
+    for proc in procs:
+        proc.join()
+        assert proc.exitcode == 0
+    assert len(path.read_text().splitlines()) == 1
+
+
+def test_a_half_written_last_line_is_repaired_and_kept_aside(tmp_path):
+    from train.run import read_ledger, register
+    path = tmp_path / "ledger.jsonl"
+    path.write_text(json.dumps({"run_id": "a", "fingerprint": "1"}) + "\n" + '{"run_id": "b", "finger')
+    assert [r["run_id"] for r in read_ledger(path)] == ["a"]
+    assert register(path, {"run_id": "c", "fingerprint": "2"})
+    assert [r["run_id"] for r in read_ledger(path)] == ["a", "c"]
+    assert path.read_text().endswith("\n")
+    assert '"finger' in (tmp_path / "ledger.jsonl.partial").read_text()
+
+
+def test_damage_inside_the_ledger_stops_everything(tmp_path):
+    from train.run import LedgerDamaged, read_ledger, register
+    path = tmp_path / "ledger.jsonl"
+    path.write_text('{"run_id": "a", "fing\n' + json.dumps({"run_id": "b", "fingerprint": "1"}) + "\n")
+    with pytest.raises(LedgerDamaged):
+        read_ledger(path)
+    with pytest.raises(LedgerDamaged):
+        register(path, {"run_id": "c", "fingerprint": "2"})
 
 
 def test_final_exams_open_once_the_gate_passes(tiny_runs):

@@ -473,21 +473,71 @@ def new_arm(name, seed, data, cfg):
     return Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"])
 
 
-def register(ledger_path, result):
-    """Add a result to a ledger once. Safe to call again after a crash: no line is lost or doubled."""
-    ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    key = (result["run_id"], result["fingerprint"])
-    if ledger_path.exists():
-        for line in ledger_path.read_text().splitlines():
-            if line.strip():
-                row = json.loads(line)
-                if (row.get("run_id"), row.get("fingerprint")) == key:
-                    return False
-    with open(ledger_path, "a") as ledger:
-        ledger.write(json.dumps(result) + "\n")
+class LedgerDamaged(RuntimeError):
+    """A ledger line other than the last cannot be read. Needs a person to look at it."""
+
+
+def _repair_tail(ledger_path):
+    """Cut off a last line that was only half written, keeping it in a .partial file for inspection.
+
+    A complete record always ends with a newline, so a file that does not end
+    with one was interrupted mid-write. Call with the ledger lock held.
+    """
+    data = ledger_path.read_bytes() if ledger_path.exists() else b""
+    if not data or data.endswith(b"\n"):
+        return False
+    cut = data.rfind(b"\n") + 1
+    with open(ledger_path.with_suffix(".jsonl.partial"), "ab") as keep:
+        keep.write(data[cut:] + b"\n")
+    with open(ledger_path, "r+b") as ledger:
+        ledger.truncate(cut)
         ledger.flush()
         os.fsync(ledger.fileno())
     return True
+
+
+def read_ledger(ledger_path):
+    """All complete records. An unfinished last line is skipped; damage anywhere else is an error."""
+    if not ledger_path.exists():
+        return []
+    data = ledger_path.read_text()
+    lines = data.split("\n")
+    complete, tail = lines[:-1], lines[-1]  # tail is "" when the file ends with a newline
+    rows = []
+    for number, line in enumerate(complete, 1):
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError as exc:
+            raise LedgerDamaged(f"{ledger_path} line {number} cannot be read: {exc}") from None
+    return rows
+
+
+def register(ledger_path, result):
+    """Add a result to a ledger exactly once, under a lock.
+
+    Safe to call again after a crash, and from several processes at once: no
+    record is lost or doubled, and a half-written last line is repaired first.
+    """
+    import fcntl
+
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    key = (result["run_id"], result["fingerprint"])
+    with open(ledger_path.with_suffix(".jsonl.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            _repair_tail(ledger_path)
+            for row in read_ledger(ledger_path):
+                if (row.get("run_id"), row.get("fingerprint")) == key:
+                    return False
+            with open(ledger_path, "a") as ledger:
+                ledger.write(json.dumps(result) + "\n")
+                ledger.flush()
+                os.fsync(ledger.fileno())
+            return True
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def gate_passed(result, cfg):
