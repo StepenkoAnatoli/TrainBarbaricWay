@@ -10,7 +10,17 @@ import torch
 
 from model.net import Arm
 from tasks import check1
-from train.run import ROOT, Data, generate, get_core, load_checkpoint, load_config, pick_routes
+from train.run import ROOT, Data, generate, get_core, load_checkpoint, load_config, route_weights
+
+
+def _load_core(data, cfg, seed, seed_dir):
+    """Load a finished core without retraining or fingerprint checks: inspection only."""
+    from model.net import Core
+    saved = torch.load(seed_dir / "core.pt", weights_only=False)
+    core = Core(len(data.itos), cfg["dim"], cfg["heads"], cfg["core_layers"], cfg["core_hidden"], cfg["max_len"])
+    core.load_state_dict(saved["model"])
+    core.eval()
+    return core
 
 
 def main():
@@ -27,7 +37,7 @@ def main():
     torch.set_num_threads(1)
     data = Data(cfg)
     seed_dir = Path(args.out) / args.scale / f"seed{args.seed}"
-    core, _ = get_core(data, cfg, args.seed, seed_dir)
+    core = _load_core(data, cfg, args.seed, seed_dir)
     arm = Arm(args.arm, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"])
     saved = load_checkpoint(seed_dir / args.arm / "ckpt")
     if saved is None:
@@ -36,11 +46,11 @@ def main():
     arm.eval()
 
     items = data.splits[args.exam]
-    routes, _ = pick_routes(arm, core, data, items, args.exam)
-    outputs, _ = generate(arm, core, data, items, routes, cfg)
+    weights = route_weights(arm, core, data, items, cfg["eval_batch"])
+    outputs, _ = generate(arm, core, data, items, weights, cfg)
     right, total, kinds, shown = Counter(), Counter(), Counter(), Counter()
     for item, out in zip(items, outputs):
-        ok, _, answer = check1.grade(out, item)
+        _, _, answer, ok = check1.grade(out, item)
         group = "unanswerable" if not item["answerable"] else item["task"]
         total[group] += 1
         right[group] += ok

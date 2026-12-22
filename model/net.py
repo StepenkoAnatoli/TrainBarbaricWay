@@ -97,9 +97,19 @@ class Arm(nn.Module):
         return 0 if self.route_field is None else self.routes.index(item[self.route_field])
 
     def logits(self, feats, route):
-        if route == "avg":
-            return torch.stack([m(feats) for m in self.mods]).mean(0)
+        """Output of one module, chosen by its index. Used in training with gold routes."""
         return self.mods[route](feats)
+
+    def mixed_logits(self, feats, weights):
+        """Test-time output: modules' logits mixed by the router's weights for each item.
+
+        weights has one row per item and one column per module. It comes from the
+        prompt alone, so the same input always gets the same mixture.
+        """
+        if len(self.mods) == 1:
+            return self.mods[0](feats)
+        stacked = torch.stack([m(feats) for m in self.mods], dim=1)  # items, modules, time, vocab
+        return (weights[:, :, None, None] * stacked).sum(1)
 
     def route_logits(self, feats, lengths):
         mask = (torch.arange(feats.shape[1], device=feats.device)[None] < lengths[:, None]).unsqueeze(-1)

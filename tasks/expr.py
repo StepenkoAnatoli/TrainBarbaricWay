@@ -11,10 +11,12 @@ Grammar:
     term := atom (("*" | "/") atom)*        "/" is floor division
     atom := number | name | "(" cond ")" | "-" atom
 
-Two rules that are easy to get wrong, fixed here on purpose:
+Rules that are easy to get wrong, fixed here on purpose:
 - Both branches of a conditional are evaluated, so an unknown name or a
   division by zero in the branch not taken is still an error.
 - A number with a leading zero is an error.
+- Every number, written or computed, must lie within plus or minus MAX_ABS.
+  Anything outside is an error, wherever it appears.
 """
 
 MAX_ABS = 10**12
@@ -23,6 +25,12 @@ RESERVED = {"if", "else", "out", "end", "run", "calc"}
 
 class ExprError(Exception):
     pass
+
+
+def _bound(value):
+    if abs(value) > MAX_ABS:
+        raise ExprError("value out of range")
+    return value
 
 
 def _number(run):
@@ -98,7 +106,7 @@ class _Parser:
         while self.peek() in ("+", "-"):
             op = self.take()
             right = self.term()
-            value = value + right if op == "+" else value - right
+            value = _bound(value + right if op == "+" else value - right)
         return value
 
     def term(self):
@@ -112,21 +120,20 @@ class _Parser:
                 if right == 0:
                     raise ExprError("division by zero")
                 value = value // right
-            if abs(value) > MAX_ABS:
-                raise ExprError("value too large")
+            _bound(value)
         return value
 
     def atom(self):
         tok = self.take()
         if isinstance(tok, int):
-            return tok
+            return _bound(tok)
         if tok == "(":
             value = self.cond()
             if self.take() != ")":
                 raise ExprError("expected )")
             return value
         if tok == "-":
-            return -self.atom()
+            return _bound(-self.atom())
         if tok in self.env:
             return self.env[tok]
         raise ExprError(f"unknown name {tok!r}")

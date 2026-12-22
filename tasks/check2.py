@@ -65,7 +65,17 @@ def _join(tokens):
     return out
 
 
+LIMIT = 10 ** 12  # same range as the interpreter, checked here independently
+
+
 def _eval(node, scope):
+    value = _eval_raw(node, scope)
+    if not -LIMIT <= value <= LIMIT:
+        raise ValueError("out of range")
+    return value
+
+
+def _eval_raw(node, scope):
     if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
         return node.value
     if isinstance(node, ast.Name):
@@ -85,52 +95,106 @@ def _eval(node, scope):
 
 def _run(tokens, facts):
     scope = dict(facts)
-    body = tokens[: tokens.index("end")]
-    text = " ".join(body)
-    parts = [p.split() for p in text.split(" ; ")]
+    text = " ".join(tokens)
+    if not text.endswith(" end") or text.count(" end") != 1:
+        raise ValueError("program must finish with a single end")
+    parts = [p.split() for p in text[: -len(" end")].split(" ; ")]
     for part in parts[:-1]:
-        if len(part) < 3 or part[1] != "=" or not part[0].isalpha():
+        if len(part) < 3 or part[1] != "=" or not re.fullmatch(r"[a-z]+", part[0]) or part[0] in NOT_NAMES:
             raise ValueError("bad statement")
         scope[part[0]] = _eval(ast.parse(_join(part[2:]), mode="eval").body, scope)
     last = parts[-1]
-    if last[0] != "out":
+    if not last or last[0] != "out" or len(last) < 2:
         raise ValueError("no out")
     return _eval(ast.parse(_join(last[1:]), mode="eval").body, scope)
 
 
-def read_answer(output, item):
-    toks = list(output)
-    if "<eos>" in toks:
-        toks = toks[: toks.index("<eos>")]
-    text = " ".join(toks)
-    if text.startswith("missing"):
-        return "missing " + (toks[1] if len(toks) > 1 else "")
-    if text.startswith("plan"):
-        return "plan " + " then ".join(t for t in toks[2:] if t != "then")
-    if text.startswith("run"):
+NOT_NAMES = {"if", "else", "out", "end", "run", "calc", "missing", "plan", "then", "work",
+             "answer", "is", "ok", "wrong"}
+NUMBER = re.compile(r"-?(0|[1-9][0-9]*)")
+
+
+def _digits(words):
+    """Integer written one digit per word, or None."""
+    text = "".join(words)
+    if not words or not NUMBER.fullmatch(text) or any(len(w) != 1 and w != "-" for w in words):
+        return None
+    if words.count("-") > (1 if words[0] == "-" else 0):
+        return None
+    return int(text)
+
+
+def _calc_ok(step, facts):
+    """`NAME = calc ( EXPR ) = VALUE`, with VALUE recomputed from EXPR."""
+    m = re.fullmatch(r"([a-z]+) = calc \( (.+) \) = ((?:- )?[0-9](?: [0-9])*)", step)
+    if not m or m.group(1) in NOT_NAMES:
+        return None
+    try:
+        expected = _eval(ast.parse(_join(m.group(2).split()), mode="eval").body, dict(facts))
+    except Exception:
+        return None
+    written = _digits(m.group(3).split())
+    if written is None or written != expected:
+        return None
+    return m.group(1), expected
+
+
+def _read_work(words, item):
+    text = " ".join(words)
+    m = re.fullmatch(r"work : (.+) ; answer (.+)", text)
+    if not m:
+        return "none", False
+    tail = m.group(2).split()
+    if tail in (["ok"], ["wrong"]):
+        answer = tail[0]
+    else:
+        value = _digits(tail)
+        answer = "none" if value is None else str(value)
+    steps = [_calc_ok(part, item["facts"]) for part in m.group(1).split(" ; ")]
+    if not steps or None in steps:
+        return answer, False
+    if item["task"] == "check":
+        name, value = steps[-1]
+        return answer, len(steps) >= 2 and name == "same" and answer == ("ok" if value == 1 else "wrong")
+    return answer, answer == str(steps[-1][1])
+
+
+def _read(output, item):
+    words = list(output)
+    if "<eos>" in words:
+        words = words[: words.index("<eos>")]
+    if not words:
+        return "none", False
+    if words[0] == "missing":
+        if len(words) == 2 and re.fullmatch(r"[a-z]+", words[1]) and words[1] not in NOT_NAMES:
+            return "missing " + words[1], True
+        return "none", False
+    if words[0] == "plan":
+        m = re.fullmatch(r"plan : ([a-z]+(?: then [a-z]+)*)", " ".join(words))
+        if not m or any(w in NOT_NAMES for w in m.group(1).split(" then ")):
+            return "none", False
+        return "plan " + m.group(1), True
+    if words[0] == "run":
+        if words[1:2] != [":"]:
+            return "error", False
         try:
-            value = _run(toks[2:], item["facts"])
+            value = _run(words[2:], item["facts"])
         except Exception:
-            return "error"
+            return "error", False
         if item["task"] == "check" and value in (0, 1):
-            return "ok" if value == 1 else "wrong"
-        return str(value)
-    if text.startswith("work") and "answer" in toks:
-        tail = text.rsplit("answer", 1)[1].split()
-        if tail[:1] in (["ok"], ["wrong"]):
-            return tail[0]
-        sign = -1 if tail[:1] == ["-"] else 1
-        run = []
-        for tok in tail[1:] if sign < 0 else tail:
-            if not tok.isdigit():
-                break
-            run.append(tok)
-        if not run or (len(run) > 1 and run[0] == "0"):
-            return "none"
-        return str(sign * int("".join(run)))
-    return "none"
+            return ("ok" if value == 1 else "wrong"), True
+        return str(value), True
+    if words[0] == "work":
+        return _read_work(words, item)
+    return "none", False
+
+
+def read_answer(output, item):
+    return _read(output, item)[0]
 
 
 def grade(output, item):
-    answer = read_answer(output, item)
-    return answer == truth(item), answer.startswith("missing"), answer
+    """Return (answer correct, declined, answer string, verified) for one output."""
+    answer, reasoning_ok = _read(output, item)
+    correct = answer == truth(item)
+    return correct, answer.startswith("missing"), answer, correct and reasoning_ok

@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 3, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 4, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -33,7 +33,7 @@ What "learning by compression" means here, concretely: arms M, A and B write out
 - The same frozen core model per seed (section 4).
 - The same pool of training problems. Only the form of the target answer and the way problems are split between modules differ.
 - The same number of trainable parameters outside the core: 3.0M in total per arm (M, T and C: 1 × 3.0M; A: 2 × 1.5M; B: 3 × 1.0M). Routers count inside this total.
-- The same GPU budget per run, measured in GPU-seconds on one fixed GPU model, within 2%.
+- The same compute budget per run, measured in estimated training operations, within 2%. Arms A and B run one module per example, so at equal compute they process more training tokens than M, T and C. A second set of runs at equal training tokens is reported beside it as exploratory (section 9). GPU-seconds are recorded for every run on one fixed GPU model, and the primary metric divides by them.
 - Every arm may call `calc(expression)`. Arms T and C use the same interpreter, limited to arithmetic, named values and simple conditions. It can compute nothing that a sequence of `calc` calls cannot.
 - The same briefing text at test time for an unseen profession (section 5).
 
@@ -84,22 +84,35 @@ Exams, all held out from training:
 |---|---|
 | Seen professions | New problems only |
 | Harder problems | Longer chains and larger values than training |
-| New rule combinations | Each rule was trained, but these rules never appeared together in one training problem |
+| New rule combinations | Each rule was trained, but this ordered composition never appeared in training |
 | Cross-profession challenges | One problem needs bookkeeping and inventory rules together |
 | Unseen professions | The whole profession, introduced only by a briefing |
 
-The generator holds a list of rule pairs that are reserved for the combination exam, and a test proves no training problem uses a reserved pair.
+The generator holds a list of ordered rule pairs (A, B) reserved for the combination exam. Reserved means:
+
+- No training prompt composes A into B, either as the chain to solve or as rule text in which B's formula reads A.
+- No distractor rule ever brings A and B into the same training prompt.
+- The reverse composition, B into A, is allowed in training. So A and B can appear in one training prompt that way, and the combination exam tests a new order of known rules, not rules never seen together. Banning both orders would leave no three-rule chains for the harder exam.
+
+Tests check all three against the full prompt text, not only the chain.
+
+Two problems are the same problem if they have the same rules to solve, the same relevant facts, the same task, the same missing value and the same proposed answer. Fact order, rule order and irrelevant facts do not count. No problem is shared between training, validation and any exam under that definition.
+
+Four of the six unseen-profession rules compute exactly what a training rule computes, under new names (payroll pay and pricing order match inventory cost, payroll crew matches inventory trips, pricing rebate matches bookkeeping vat). Two (overtime and quote) have structures no training rule has. Every unseen item is tagged renamed or novel by its rules, and the two groups are reported separately. A test proves the four twins compute the same thing.
 
 Unseen professions:
 
 - At test time every arm receives the same short briefing that states the new profession's rules in text.
 - At least 95% of the tokens in unseen-profession items must already appear in training text. A generator test enforces this, so the exam measures applying new rules and not guessing unknown words.
 
-Pool size: fixed after the Stage 0 pilot so that a full-data run makes between one and three passes. A low-data condition uses 10% of that pool.
+Pool size: fixed after the Stage 0 pilot so that a full-data run makes between one and three passes. A low-data condition uses 10% of that pool for module training only. The vocabulary and the core are built from the full pool in both conditions, so the low-data condition measures module-level data efficiency, not whole-model data efficiency.
 
 ## 6. Independent evaluation
 
 - Answers are verified by a checker program that computes the exact result. No model grades any answer.
+- Two scores per item. Answer correct: the final answer matches. Verified: the answer matches and the reasoning that produced it checks out. For a worked answer, every calculation shown must equal its expression and the final answer must be the last result. For a program, running it is the reasoning. A decline or a plan has no reasoning to check. Verified is the score used everywhere in this spec; the answer-only score is reported beside it.
+- Outputs must follow a declared grammar exactly (`missing NAME`, `plan : NAME then NAME`, `run : PROGRAM end`, `work : STEPS ; answer VALUE`). Anything else scores zero.
+- One arithmetic range for both checkers and the tools: every number, written or computed, lies within plus or minus 10^12, or the expression is an error.
 - A second checker, written separately, re-verifies a 5% sample to catch checker bugs. Any disagreement stops the experiment until it is explained.
 - Exam items come from random seeds and templates that training never uses.
 - Exam files are generated and their hashes written to the ledger before any training starts.
@@ -125,7 +138,7 @@ These hours are planning figures chosen for this spec, not measurements. The pil
 
 ## 8. What is measured
 
-Primary metric, verified capability gained per GPU-hour:
+Primary metric, verified capability gained per GPU-hour, using the verified score (section 6):
 
     (final score on the unseen-profession exam − starting score on the same exam)
     divided by
@@ -152,12 +165,15 @@ Secondary measures, reported for every arm with a confidence interval:
 | Cross-profession challenges | Score on the cross-profession exam |
 | Recognising uncertainty | Share of unanswerable items correctly declined; share of answerable items wrongly declined; confident-error rate (wrong answers given without declining) |
 | Knowledge retention | After the main run, train 10% longer on inventory only, then re-test bookkeeping. The drop is the forgetting. |
+| Renamed against novel rules | Unseen-exam score separately for items whose rules are renamed training rules and items with a structure no training rule has |
+| By task type | Every exam scored separately for solve, check, plan and unanswerable items. Plan targets are identical across arms, so plan items cannot show an advantage for rule-writing. |
+| Answer-only score | Final answer correct, without verifying the reasoning |
 | Inference cost | Tokens generated, parameters active, tool calls and milliseconds per answer, on the same GPU |
 | Data efficiency | Score in the 10% low-data condition |
 
 Training efficiency, recorded for every run:
 
-- Training tokens processed.
+- Training tokens processed, padded tokens processed, and supervised tokens (the tokens the loss is computed on). Supervised tokens differ between answer styles, so this shows how much supervision each arm receives. Tool replies are never supervised, but a later token that repeats a tool result (the next step's input, or the final answer) is: the model is taught to copy tool results.
 - Estimated floating-point operations, computed from the model config and the token count. This is an estimate, and the formula used is stored with the results.
 - GPU-seconds and GPU model.
 - Actual money: the provider's billed amount for the run, split into free credit used and cash paid, plus storage.
@@ -170,7 +186,7 @@ Validity gate, checked first, on validation data only: arm M must score at least
 
 ### The six pre-declared comparisons
 
-All on the unseen-profession exam, as the difference in gain per GPU-hour within each seed. For the 5-point margin, each arm's gain per GPU-hour is multiplied by the nominal budget of one run, which gives its gain in points at equal budget:
+All on the unseen-profession exam, in the equal-compute runs, as the difference in gain per GPU-hour within each seed. For the 5-point margin, each arm's gain per GPU-hour is multiplied by the nominal budget of one run, which gives its gain in points at equal budget:
 
 1. A against M
 2. B against M
@@ -188,11 +204,11 @@ One arm beats another only if all of these hold:
 3. Its seen-profession score is no more than 3.0 points lower on average.
 4. Its confident-error rate is no more than 2.0 points higher on average.
 
-Honest limits: ten seeds is still a small sample, and the interval assumes the per-seed differences are roughly bell-shaped. The 5-point margin is there so that a win is also large enough to matter. Everything outside these six comparisons, including every secondary measure and the low-data condition, is exploratory: it is reported with intervals and can suggest the next experiment, but it cannot declare a winner.
+Honest limits: ten seeds is still a small sample, and the interval assumes the per-seed differences are roughly bell-shaped. The 5-point margin is there so that a win is also large enough to matter. Everything outside these six comparisons, including the equal-token runs, every secondary measure and the low-data condition, is exploratory: it is reported with intervals and can suggest the next experiment, but it cannot declare a winner.
 
 Other fixed rules:
 
-- Arm A on an unseen profession has no matching specialist, and a cross-profession problem has two. On those two exams its fixed policy is an equal-weight combination of its two specialists. On every other exam its router chooses one specialist. The score of its best single specialist is reported as a diagnostic and does not count toward any decision.
+- Arms A and B combine their modules at test time by the router's weights, computed from the prompt alone. The same policy is used on every exam. The exam's name, the profession and the task type are never given to the router, because a user would not supply them. An unfamiliar profession therefore gets whatever mixture the router produces for it; nothing tells the arm the profession is new.
 - Compression at low data: arm C at 10% of the pool is compared with arm M at the full pool on three seeds. This is exploratory and is reported as a difference with its range.
 
 Decisions:
@@ -218,7 +234,8 @@ Rented GPUs can be taken away mid-run, so every run must survive that.
 
 - Save every 10 minutes and on a termination signal.
 - A checkpoint holds: module weights, optimiser and schedule state, step count, position in the data, all random-number states, and GPU-seconds used so far.
-- Write to a temporary file, then rename, so a kill during saving cannot leave a broken file. Keep the last two.
+- Every checkpoint, finished core, starting-score file and result file carries a fingerprint of the configuration, the data and vocabulary hashes, the seed, the arm and the code commit. A file whose fingerprint does not match the current run is refused, never resumed. Uncommitted edits do not change the commit, so the run must start from a clean checkout.
+- Write to a temporary file, then rename, so a kill during saving cannot leave a broken file. This applies to checkpoints, the finished core and every result file. Keep the last two checkpoints; if the newest cannot be read, resume from the previous one.
 - Copy checkpoints off the rented machine as they are written.
 - GPU-seconds count only time actually spent training, so an interrupted run is not penalised or favoured.
 - Resume test, in Stage 0: one run trained for 20 minutes without interruption, and one killed at 10 minutes and resumed. Their final validation losses must agree within 1%. Exact equality is not required, because GPU arithmetic is not guaranteed to repeat bit for bit.
@@ -270,7 +287,8 @@ Sources:
 - The generator defines the truth. Arms learn the generator's rules, not real business. Real-world data is a later stage.
 - Hidden leakage. The same author writes training and unseen professions, so shared structure can leak in. The 95% token rule, the reserved rule pairs and the separate checker reduce this and do not remove it.
 - Ten seeds. See section 9.
-- Arm A's unseen-profession policy is a design choice. A different policy could change A's score.
+- The router's mixing policy is a design choice. A different policy could change A's and B's scores.
+- Renamed rules. Four of the six unseen rules are training rules under new names. A high unseen score can come from recognising renamed structure; the novel-rule subscore is the stronger evidence.
 - The interpreter's language was designed by hand. If it is too convenient for these tasks, T and C both gain for the wrong reason. The language is fixed before the unseen professions are written, and the T control shows how much of any gain is the tool.
 
 ## 14. Work order
@@ -279,7 +297,8 @@ Each step has a check, and the next step starts only when the check passes.
 
 | Stage | Work | Where | Check |
 |---|---|---|---|
-| 0a | Task generator, exams and both checkers | CPU | The two checkers agree on 10,000 generated items; the 95% token test and the reserved-pair test pass |
+| 0a | Task generator, exams and both checkers | CPU | The two checkers agree on 10,000 generated items; the 95% token test and the reserved-pair tests pass |
+| 0a+ | The changes in section 18 | CPU | Each has a test, and the CPU smoke runs are repeated |
 | 0b | Core and module code, interpreter, checkpointing, ledger | CPU | Resume test in section 10 passes at tiny size; a ledger line is written for every run |
 | 0c | Pilot on the chosen GPU | GPU | Terms recorded; throughput measured; run lengths and pool size fixed; exam hashes recorded |
 | 1 | Train the ten cores | GPU | Validation loss recorded per seed in the ledger |
@@ -329,3 +348,30 @@ Revision 3, made after an independent review of revision 2.
 | The validity gate read exam results, so a recalibration could be shaped by them | The gate now uses a separate validation split, and no exam is run until it passes |
 | The primary metric was gain, but the win rule used final score | Gain per GPU-hour decides the winner; final score is reported beside it and used only for the guard conditions |
 | Arm A's policy on cross-profession problems was not stated | Equal-weight combination, as on unseen professions |
+
+Revision 4, made after an independent review of the CPU prototype.
+
+| Issue raised | Change |
+|---|---|
+| Arm A switched policy when an exam was labelled unseen or cross-profession | A and B mix modules by router weights from the prompt alone, on every exam |
+| Equal tokens is not equal compute for single-module-per-example arms | Main comparison at equal estimated operations; equal-token runs exploratory; padded and supervised tokens recorded |
+| "Calculator output is never trained on" was too broad | Section 8 states which tool-derived tokens are supervised |
+| Reserved rules could appear together through distractor rules | Reserved pairs defined in section 5; distractors can no longer bring them together; tests check the full prompt |
+| Deduplication compared prompt text, so reordered copies counted as new | Deduplication on the canonical problem |
+| Four unseen rules are renamed training rules | Renamed and novel subscores reported separately |
+| Both checkers credited a correct final answer after fabricated working | Verified score, which checks every calculation shown, is the score used throughout |
+| The checkers had different arithmetic limits | One range for both, implemented separately, with boundary tests |
+| Both checkers accepted malformed output | Exact grammar in both checkers, with tests on a fixed list of malformed outputs |
+| A run could resume after its settings or data changed | Fingerprints on every saved file; a mismatch is refused |
+| A damaged newest checkpoint stopped recovery | Falls back to the previous checkpoint |
+| The finished core was not written atomically | Atomic write; a damaged core file is retrained |
+| The low-data condition still built the core on the full pool | Stated as module-level data efficiency |
+| The smoke report overstated why unseen scores were zero | Corrected in the smoke report |
+
+## 18. Accepted changes not yet built
+
+These come from the same review and are accepted. They change what the exams measure, so they must be built and tested on CPU before any GPU run:
+
+1. Check items name the wrong step and its correct value, instead of answering only ok or wrong. As built, a check item can be guessed half the time.
+2. A renaming diagnostic: train and test on rules and facts with randomly drawn names from a held-out list. It separates failing to copy unfamiliar names from failing to apply a rule. This replaces the earlier idea of putting unseen-profession words into training answers, which would expose exam vocabulary.
+3. A development-transfer exam: a fifth profession used only to check, before any comparison, that the plain model beats the guessing floor on an unfamiliar profession. The final unseen exam is never used to redesign anything.

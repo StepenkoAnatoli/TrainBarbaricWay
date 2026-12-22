@@ -4,7 +4,7 @@ import random
 import pytest
 
 from tasks import check1, check2, gen
-from tasks.expr import ExprError, evaluate, run_program
+from tasks.expr import ExprError, digits, evaluate, run_program
 from train.run import calc_reply
 
 
@@ -28,12 +28,12 @@ def test_ten_thousand_items_and_both_checkers_agree_on_the_truth(data):
         assert check2.truth(item) == item["answer"], item["id"]
 
 
-def test_both_checkers_accept_every_correct_target(data):
+def test_both_checkers_verify_every_correct_target(data):
     for item in _all(data):
         for style in gen.STYLES:
             target = gen.target_for(item, style)[0]
-            assert check1.grade(target, item)[0], (item["id"], style)
-            assert check2.grade(target, item)[0], (item["id"], style)
+            a, b = check1.grade(target, item), check2.grade(target, item)
+            assert a == b and a[0] and a[3], (item["id"], style, a, b)
 
 
 def test_both_checkers_agree_on_damaged_outputs(data):
@@ -60,21 +60,69 @@ def test_both_checkers_agree_on_damaged_outputs(data):
     assert wrong > 1000  # the damage really did produce wrong answers
 
 
-def test_no_prompt_is_shared_between_training_validation_and_exams(data):
+def test_no_problem_is_shared_between_training_validation_and_exams(data):
+    """Checked on the canonical problem, so reordered or padded copies also count."""
     seen = {}
     for split, items in data.items():
         for item in items:
-            key = " ".join(item["prompt"])
+            key = gen.canonical(item)
             assert key not in seen, (split, seen.get(key))
             seen[key] = split
 
 
-def test_reserved_rule_pairs_never_appear_in_training(data):
+def test_reordered_facts_and_extra_facts_are_the_same_problem():
+    rng = random.Random(5)
+    item = gen.make_item(("balance",), "solve", rng, distract=False)
+    other = dict(item, facts=dict(reversed(list(item["facts"].items())), desks=7))
+    assert gen.canonical(item) == gen.canonical(other)
+
+
+def _rule_lines(item):
+    text = " ".join(item["prompt"][: item["prompt"].index("facts")])
+    return [line.split() for line in text.split(" . ") if " = " in line]
+
+
+def test_reserved_rule_pairs_are_never_composed_in_training(data):
     for split in ("train", "val", "seen", "harder"):
         for item in data[split]:
             assert not (_pairs(item["chain"]) & gen.RESERVED_PAIRS), item["id"]
+            for a, b in gen.RESERVED_PAIRS:
+                for line in _rule_lines(item):
+                    assert not (line[0] == b and a in line[2:]), (item["id"], line)
     for item in data["combo"]:
         assert tuple(item["chain"]) in gen.RESERVED_PAIRS
+
+
+def test_distractor_rules_never_bring_a_reserved_pair_together(data):
+    for split in ("train", "val", "seen", "harder"):
+        for item in data[split]:
+            shown = {line[0] for line in _rule_lines(item)}
+            if not gen.reserved_clash(item["chain"]):
+                assert not gen.reserved_clash(shown), (item["id"], shown)
+
+
+def test_unseen_items_are_tagged_renamed_or_novel(data):
+    for item in data["unseen"]:
+        expected = "renamed" if all(n in gen.TWINS for n in item["chain"]) else "novel"
+        assert item["structure"] == expected
+    tags = {i["structure"] for i in data["unseen"]}
+    assert tags == {"renamed", "novel"}
+    for split in ("train", "val", "seen", "harder", "combo", "cross"):
+        assert {i["structure"] for i in data[split]} == {None}
+
+
+def test_twin_rules_really_compute_the_same_thing():
+    rng = random.Random(9)
+    for unseen, trained in gen.TWINS.items():
+        a, b = gen.BY_NAME[unseen], gen.BY_NAME[trained]
+        for _ in range(200):
+            x = rng.randint(1, 99)
+            others = [rng.randint(2, 50) for _ in a.others]
+            env_a = {a.slot: x, **dict(zip(a.others, others))}
+            env_b = {b.slot: x, **dict(zip(b.others, others))}
+            fa = [a.slot if t == "X" else t for t in a.formula]
+            fb = [b.slot if t == "X" else t for t in b.formula]
+            assert evaluate(fa, env_a) == evaluate(fb, env_b), (unseen, trained)
 
 
 def test_training_uses_only_training_professions_one_at_a_time(data):
@@ -119,7 +167,13 @@ def test_about_one_in_five_items_is_unanswerable(data):
                 assert item["answer"].split()[1] not in item["facts"]
 
 
-def test_tool_output_is_exactly_what_is_masked_out_of_training(data):
+def test_tool_replies_are_masked_out_of_training(data):
+    """The calc tool's replies are not trained on.
+
+    Later tokens that repeat a tool result (the next step's input, or the final
+    answer) are trained on: the model learns to copy tool results. The ledger
+    records supervised tokens per arm so the amount of supervision is visible.
+    """
     for item in data["train"][:1500] + data["harder"][:200]:
         tokens, mask = gen.target_for(item, "worked")
         i = 0
@@ -135,6 +189,53 @@ def test_tool_output_is_exactly_what_is_masked_out_of_training(data):
         assert mask.count(0) == expected
         for style in ("numeric", "rules"):
             assert 0 not in gen.target_for(item, style)[1]
+
+
+def test_fabricated_reasoning_gets_no_verified_credit(data):
+    item = next(i for i in data["train"] if i["task"] == "solve" and i["answerable"])
+    answer = " ".join(digits(int(item["answer"])))
+    for fake in (f"work : x = calc ( 1 + 1 ) = 9 9 9 ; answer {answer}",
+                 f"work : x = calc ( 1 + 1 ) = 2 ; answer {answer}",
+                 f"work : answer {answer}"):
+        out = (fake + " <eos>").split()
+        a, b = check1.grade(out, item), check2.grade(out, item)
+        assert a == b, (fake, a, b)
+        assert not a[3], fake
+
+
+def test_both_checkers_share_one_arithmetic_range():
+    limit = "1 0 0 0 0 0 0 0 0 0 0 0 0"
+    item = {"task": "solve", "facts": {}, "answer": "1", "chain": ["balance"], "proposed": None}
+    cases = {
+        f"run : out {limit} end": "1000000000000",
+        f"run : out {limit} + 1 end": "error",
+        f"run : out - {limit} - 1 end": "error",
+        "run : a = 1 0 0 0 0 0 0 * 1 0 0 0 0 0 0 0 ; out a / 1 0 0 0 0 0 0 0 0 0 0 0 0 0 end": "error",
+        f"run : a = {limit} ; out a / {limit} end": "1",
+    }
+    for program, expected in cases.items():
+        out = (program + " <eos>").split()
+        assert check1.read_answer(out, item) == expected, program
+        assert check2.read_answer(out, item) == expected, program
+
+
+MALFORMED = [
+    "plan garbage balance", "plan : balance then", "plan : then", "plan :", "plan : balance balance",
+    "missing", "missing x y", "missing :", "run garbage out 1 end", "run : out 1 end end", "run : out 1",
+    "run :", "work : answer 3", "work garbage ; answer 3", "work : x = calc ( 1 ) = 1 answer 1",
+    "answer 3", "ok", "",
+]
+
+
+@pytest.mark.parametrize("text", MALFORMED)
+def test_malformed_outputs_are_rejected_by_both_checkers(text):
+    rng = random.Random(2)
+    for task in ("solve", "plan", "check"):
+        item = gen.make_item(("balance",), task, rng, distract=False)
+        out = (text + " <eos>").split() if text else ["<eos>"]
+        a, b = check1.grade(out, item), check2.grade(out, item)
+        assert a == b, (text, task, a, b)
+        assert not a[3], (text, task, a)
 
 
 def test_expression_evaluator():

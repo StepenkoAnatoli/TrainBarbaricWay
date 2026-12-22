@@ -33,8 +33,12 @@ def test_every_arm_trains_and_is_scored_on_every_exam(tiny_runs):
         assert r["train"]["tokens"] >= load_config("tiny")["arm_tokens"]
         for phase in ("start", "final"):
             for exam in ["val"] + gen.EXAMS:
-                assert 0 <= r[phase][exam]["score"] <= 100
-                assert r[phase][exam]["second_checked"] >= 1
+                stats = r[phase][exam]
+                assert 0 <= stats["score"] <= stats["answer_score"] <= 100
+                assert stats["second_checked"] >= 1
+                assert sum(g["n"] for k, g in stats["groups"].items() if k.startswith("task:")) == stats["n"]
+        unseen_groups = r["final"]["unseen"]["groups"]
+        assert "structure:renamed" in unseen_groups and "structure:novel" in unseen_groups
         assert [c["budget"] for c in r["curve"]] == [0.25, 0.5, 0.75]
         assert r["final"]["val_loss"] < r["start"]["val_loss"], name  # training did reduce the loss
 
@@ -94,3 +98,94 @@ def test_no_pretrained_weights_are_loaded_anywhere():
         text = path.read_text()
         for word in banned:
             assert word not in text, (path.name, word)
+
+
+def test_test_time_routing_reads_the_prompt_only():
+    """The same prompt gets the same route and output whatever exam it is filed under."""
+    import inspect as _inspect
+    import torch
+    from train.run import Data, evaluate_items, route_weights
+
+    assert "exam" not in _inspect.signature(route_weights).parameters
+    cfg = load_config("tiny")
+    data = Data(cfg)
+    torch.manual_seed(0)
+    from model.net import Core
+    core = Core(len(data.itos), cfg["dim"], cfg["heads"], cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]).eval()
+    for name in ("A", "B"):
+        arm = Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"]).eval()
+        items = data.splits["seen"][:6]
+        relabelled = [dict(i, split="unseen", prof="payroll", task="solve", structure="novel") for i in items]
+        assert torch.equal(route_weights(arm, core, data, items, 64), route_weights(arm, core, data, relabelled, 64))
+        a = evaluate_items(arm, core, data, items, cfg)["sample_output"]
+        b = evaluate_items(arm, core, data, [dict(items[0], split="cross")] + items[1:], cfg)["sample_output"]
+        assert a == b
+
+
+def test_resume_refuses_a_checkpoint_made_with_different_settings(tmp_path):
+    import torch
+    from train.run import Mismatch, train_loop
+
+    model = torch.nn.Linear(2, 1)
+    cfg = {"lr": 0.01, "warmup": 1, "ckpt_every": 1}
+
+    def step_fn(step):
+        loss = model(torch.ones(1, 2)).sum()
+        return loss, {"tokens": 1, "padded": 1, "supervised": 1, "ops": 1}
+
+    train_loop(model, step_fn, 3, cfg, tmp_path, fingerprint="first")
+    with pytest.raises(Mismatch):
+        train_loop(model, step_fn, 6, cfg, tmp_path, fingerprint="second")
+    state = train_loop(model, step_fn, 6, cfg, tmp_path, fingerprint="first")
+    assert state["resumes"] == 1 and state["tokens"] == 6
+
+
+def test_a_changed_config_is_not_silently_resumed(tiny_runs, tmp_path):
+    out, _ = tiny_runs
+    result = out / "tiny" / "seed0" / "M" / "result.json"
+    saved = json.loads(result.read_text())
+    tampered = dict(saved, fingerprint="something-else")
+    result.write_text(json.dumps(tampered))
+    try:
+        from train.run import Mismatch
+        with pytest.raises(Mismatch):
+            run_arm("M", 0, "tiny", out)
+    finally:
+        result.write_text(json.dumps(saved))
+
+
+def test_a_damaged_latest_checkpoint_falls_back_to_the_previous_one(tmp_path):
+    from train.run import load_checkpoint, save_checkpoint
+
+    save_checkpoint(tmp_path, {"n": 1})
+    save_checkpoint(tmp_path, {"n": 2})
+    (tmp_path / "latest.pt").write_bytes((tmp_path / "latest.pt").read_bytes()[:20])
+    assert load_checkpoint(tmp_path) == {"n": 1}
+    (tmp_path / "prev.pt").write_bytes(b"broken")
+    with pytest.raises(RuntimeError):
+        load_checkpoint(tmp_path)
+
+
+def test_a_damaged_core_file_is_retrained_not_trusted(tmp_path):
+    first = run_arm("T", 0, "tiny", tmp_path / "a")
+    core = tmp_path / "b" / "tiny" / "seed0" / "core.pt"
+    core.parent.mkdir(parents=True)
+    core.write_bytes(b"half a file")
+    second = run_arm("T", 0, "tiny", tmp_path / "b")
+    assert second["final"]["val_loss"] == first["final"]["val_loss"]
+
+
+def test_equal_compute_budget_gives_specialist_arms_more_tokens(tmp_path):
+    a = run_arm("A", 0, "tiny", tmp_path, budget_by="ops")
+    m = run_arm("M", 0, "tiny", tmp_path, budget_by="ops")
+    assert abs(a["train"]["est_operations"] - m["train"]["est_operations"]) / m["train"]["est_operations"] < 0.02
+    assert a["train"]["tokens"] > 1.2 * m["train"]["tokens"]
+    assert a["run_id"].endswith("-ops")
+
+
+def test_supervised_and_padded_tokens_are_recorded(tiny_runs):
+    _, runs = tiny_runs
+    for r in runs.values():
+        t = r["train"]
+        assert 0 < t["supervised_tokens"] < t["tokens"] <= t["padded_tokens"]
+    assert runs["C"]["train"]["supervised_tokens"] != runs["M"]["train"]["supervised_tokens"]

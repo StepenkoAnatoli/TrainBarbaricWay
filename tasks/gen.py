@@ -41,10 +41,26 @@ UNSEEN_PROFS = ["payroll", "pricing"]
 TASKS = ["solve", "check", "plan"]
 
 # Ordered pairs kept out of training and used only in the combination exam.
+# Reserved (A, B) means: no training prompt composes A into B, as a chain or as
+# rule text where B's formula reads A; and no training prompt shows A and B
+# together because of a distractor rule. The reverse composition (B into A) is
+# allowed in training, so the two rules can still appear in one prompt that way.
+# Banning both orders would leave no three-rule chains for the harder exam.
 RESERVED_PAIRS = {
     ("balance", "profit"), ("profit", "vat"),
     ("reorder", "trips"), ("trips", "cost"),
 }
+
+# Unseen rules whose arithmetic is the same as a training rule under new names.
+# The other unseen rules (overtime, quote) have structures no training rule has.
+TWINS = {"pay": "cost", "crew": "trips", "rebate": "vat", "order": "cost"}
+
+
+def reserved_clash(names):
+    """True if any two of these rule names form a reserved pair, in either order."""
+    names = set(names)
+    return any(a in names and b in names for a, b in RESERVED_PAIRS)
+
 
 SMALL = {"rate": (1, 50), "margin": (1, 50), "cut": (1, 50), "load": (2, 20), "team": (2, 20)}
 EXTRA_NOUNS = ["desks", "vans", "rooms", "days", "calls", "forms", "keys", "shelves", "tills", "bins"]
@@ -140,7 +156,8 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
     profs = sorted({BY_NAME[n].prof for n in chain})
     used = set(needed) | set(chain)
     if distract and rng.random() < 0.5:
-        spare = [t for t in by_prof(profs[0]) if t.name not in chain]
+        spare = [t for t in by_prof(profs[0])
+                 if t.name not in chain and not reserved_clash(set(chain) | {t.name})]
         if spare:
             t = rng.choice(spare)
             rule_lines.append([t.name, "="] + [t.slot if tok == "X" else tok for tok in t.formula])
@@ -183,8 +200,13 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
     else:
         answer = "plan " + " then ".join(chain)
 
+    structure = None
+    if all(BY_NAME[n].prof in UNSEEN_PROFS for n in chain):
+        structure = "renamed" if all(n in TWINS for n in chain) else "novel"
     return {
         "chain": list(chain),
+        "structure": structure,
+        "dropped": dropped,
         "prof": profs[0] if len(profs) == 1 else "cross",
         "task": task,
         "answerable": answerable,
@@ -290,8 +312,19 @@ def split_specs():
 EXAMS = ["seen", "harder", "combo", "cross", "unseen"]
 
 
+def canonical(item):
+    """What makes two problems the same problem, whatever the wording or order.
+
+    Rule order, fact order and irrelevant facts do not count: the same rules,
+    the same relevant facts, the same task and the same expected answer are
+    one problem.
+    """
+    relevant = sorted((k, v) for k, v in item["facts"].items() if k in needed_inputs(item["chain"]))
+    return (tuple(item["chain"]), item["task"], item["dropped"], tuple(relevant), item["proposed"])
+
+
 def build(split, count, seed, exclude=()):
-    """Generate `count` distinct items for a split, skipping prompts in `exclude`."""
+    """Generate `count` distinct problems for a split, skipping problems in `exclude`."""
     spec = split_specs()[split]
     taken = set(exclude)
     items, attempt = [], 0
@@ -301,7 +334,7 @@ def build(split, count, seed, exclude=()):
         if attempt > count * 50:
             raise RuntimeError(f"cannot build {count} distinct items for {split}")
         item = _sample(spec, rng)
-        key = " ".join(item["prompt"])
+        key = canonical(item)
         if key in taken:
             continue
         taken.add(key)
@@ -312,14 +345,14 @@ def build(split, count, seed, exclude=()):
 
 
 def build_all(seed, n_train, n_val, n_exam):
-    """Training pool, validation split and the five exams, with no shared prompts."""
+    """Training pool, validation split and the five exams, with no shared problems."""
     data = {"train": build("train", n_train, seed)}
-    seen = {" ".join(i["prompt"]) for i in data["train"]}
+    seen = {canonical(i) for i in data["train"]}
     data["val"] = build("val", n_val, seed, seen)
-    seen |= {" ".join(i["prompt"]) for i in data["val"]}
+    seen |= {canonical(i) for i in data["val"]}
     for exam in EXAMS:
         data[exam] = build(exam, n_exam, seed, seen)
-        seen |= {" ".join(i["prompt"]) for i in data[exam]}
+        seen |= {canonical(i) for i in data[exam]}
     return data
 
 
