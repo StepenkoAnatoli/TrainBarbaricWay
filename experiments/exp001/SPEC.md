@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 9, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 10, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -432,13 +432,20 @@ Revision 9: checklist items 1 to 3 built as designed in section 19, on the owner
 | Development-transfer profession (rentals), exam `dev_transfer`, and a second gate before the final exams | 19.3 |
 | Guessing floors measured for every split and reported beside every score | 19.3 |
 
+Revision 10: the answer to question 1 of section 19.4, built on the owner's instruction.
+
+| Issue found | Change |
+|---|---|
+| The smoke runs at `15cfa9d` showed arm C scoring on check items by always answering `wrong` and naming a step, without comparing anything | Check items are scored in pairs: the same problem with an entirely right proposal and with one error, credited only if both are answered correctly, on all three scores. Every fixed answer scores zero in every answer style (19.1). |
+| The share of correct proposals set the always-ok floor (question 2) | Fixed at one in two by construction, since each pair holds one of each. Question 2 is withdrawn. |
+
 ## 18. Checklist before the first GPU run
 
 No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 20 are requirements stated elsewhere in this spec or added by the reviews, listed here so that this one checklist is complete.
 
 Changes to what the exams measure, to be built and tested on CPU first:
 
-1. Check items name the wrong step and its correct value, instead of answering only ok or wrong (section 19.1). Built; awaiting review.
+1. Check items name the wrong step and its correct value, instead of answering only ok or wrong, and are scored in pairs (section 19.1). Built; awaiting review.
 2. A renaming diagnostic that separates failing to copy unfamiliar names from failing to apply a rule (section 19.2). Built as a development exam; awaiting review.
 3. A development-transfer exam and a second gate: a fifth profession used only to check, before any final exam is opened, that the plain model beats the guessing floor on an unfamiliar profession (section 19.3). Built; awaiting review. The final unseen exam is never used to redesign anything.
 
@@ -476,11 +483,12 @@ Today a check item asks "is profit 37?" and the answer is ok or wrong, so a coin
 Proposed:
 
 - The prompt shows a full proposed solution, one value per step: `proposed : vat 1 2 . profit 3 7 .`
-- In a quarter of items every value is right. In the rest, exactly one step's value is wrong by a small amount, and the later steps are recomputed from the wrong value, the way a real bookkeeping error carries forward.
+- Check items come in pairs: the same problem (rules, values, facts and question) twice, once with every value right and once with exactly one step's value wrong by a small amount. In the wrong copy the later steps are recomputed from the wrong value, the way a real bookkeeping error carries forward. The two copies are one problem for deduplication, so they always land in the same split.
+- A check item is credited only if its twin is answered correctly too, separately for each of the three scores. An item whose twin is missing gets no credit. This is applied after both checkers have graded each item, so the two checkers still grade single outputs and are compared on single outputs.
 - The correct answer is `ok`, or `wrong NAME VALUE`: the first wrong step and its correct value.
-- Guessing floor: always answering `ok` scores 25% on check items by answer, and 0% grounded, because grounded needs the steps worked out. Guessing a wrong step without computing it would need the exact value, so it scores close to zero.
+- Guessing floor: every fixed answer scores zero on check items, because it fails one copy of every pair. Always `ok` fails the wrong copy; always `wrong` with any step fails the right copy. A verdict that varies at random between `ok` and `wrong` can still get a pair right by chance, at most a quarter of pairs, so reports should give a chance baseline from each run's own verdict rates beside its pair score (not built yet).
 - Worked answers: compute each step with calc as today, then write `answer ok` or `answer wrong NAME VALUE`. Grounded means the steps follow the rules and the verdict matches the computed values against the proposal.
-- Programs: compute each step as today, then end with `out ok end` or `out wrong NAME end`. The interpreter supplies NAME's computed value. The model still has to decide which step is wrong; the interpreter only reports a value the program already computed. This keeps the decision with the model in every arm, while letting programs avoid copying a number they already hold. Whether this counts as an advantage for the program arms is the main question for review.
+- Programs: compute each step as today, then end with `out ok end` or `out wrong NAME end`. The interpreter supplies NAME's computed value. The model still has to decide which step is wrong; the interpreter only reports a value the program already computed. This keeps the decision with the model in every arm, while letting programs avoid copying a number they already hold. On its own this let programs guess (19.4, question 1); pair scoring removes that.
 
 ### 19.2 Renaming diagnostic (item 2)
 
@@ -502,10 +510,10 @@ Proposed:
 - Its words appear in training prompts only as irrelevant facts, as the unseen professions' words do.
 - A second validity gate, checked after the first and before any final exam is opened: arm M's grounded score on `dev_transfer` must beat its guessing floor by at least 5 points in at least 80% of the listed seeds. If it does not, the unseen exam cannot separate the arms at this scale, and the task design must change before any comparison.
 - The guessing floor of every exam is computed, not assumed (`tasks/floors.py`): the score of fixed strategies that compute nothing (plan the asked-for rule alone; answer `ok` on check items; decline naming the asked-for rule's first input), measured with checker 1. Every run records the floor of every split it is scored on, and every report shows it.
-- Measured floors (grounded) on the smoke data: 15 on validation, 28 on the development seen exam, 14 on development unseen, 16 on the renaming diagnostic, 9 on the transfer exam. They are far from zero, so every score in this experiment is read against its floor.
+- Measured floors (grounded) on the smoke data, with check items paired: 15 on validation, 26 on the development seen exam, 12 on development unseen, 15 on the renaming diagnostic, 11 on the transfer exam. They are far from zero, so every score in this experiment is read against its floor.
 
 ### 19.4 Questions for review
 
-1. Is the program arms' `out wrong NAME` form fair to the worked-answer arms, or should every arm write the correct value itself? Answered by the smoke runs at `15cfa9d`: it is not fair. Arm C scored on check items by always answering `wrong` with a step's name, which is right 75% of the time on one-step problems without comparing anything, and the grounding check could not see this (SMOKE.md section 4.3). Proposed fix, not built: score check items in pairs, one entirely right proposal and one with an error for the same problem, crediting the pair only if both are answered correctly. Every fixed answer then scores zero in every answer style.
-2. Is 25% correct proposals the right share, given that it sets the always-ok floor?
+1. Is the program arms' `out wrong NAME` form fair to the worked-answer arms, or should every arm write the correct value itself? Answered by the smoke runs at `15cfa9d`: it is not fair. Arm C scored on check items by always answering `wrong` with a step's name, which is right 75% of the time on one-step problems without comparing anything, and the grounding check could not see this (SMOKE.md section 4.3). Built in revision 10: check items are scored in pairs (19.1). Every fixed answer now scores zero in every answer style, which a test checks for always-ok and for the copy-the-rules-and-blame-a-step shortcut.
+2. Withdrawn: pairs fix the share of correct proposals at one in two.
 3. Should the second gate (19.3) block final exams, as proposed, or only be reported?
