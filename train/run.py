@@ -101,6 +101,20 @@ def pad(rows, value=0):
     return torch.tensor([r + [value] * (width - len(r)) for r in rows])
 
 
+def source_tensors(prompts, core):
+    """Copy-head source: padded prompt ids, a real-token mask and the prompt's frozen features.
+
+    The copy head may only point at the prompt, so the source is built from the
+    prompt tokens alone, never the target. Called under torch.no_grad or on the
+    frozen core, so the features carry no gradient to the core.
+    """
+    ids = pad(prompts)
+    mask = torch.zeros(ids.shape, dtype=torch.bool)
+    for i, p in enumerate(prompts):
+        mask[i, :len(p)] = True
+    return core.features(ids), ids, mask
+
+
 def encode_example(data, item, style, max_len):
     """Token ids and next-token labels. Labels are -100 where nothing is learned."""
     prompt = data.ids(item["prompt"])
@@ -344,6 +358,7 @@ def generate(arm, core, data, items, weights, cfg):
         chunk = list(range(start, min(start + cfg["eval_batch"], len(items))))
         seqs = [data.ids(items[i]["prompt"]) for i in chunk]
         plens = [len(s) for s in seqs]
+        src = source_tensors([seqs[k][:] for k in range(len(chunk))], core) if arm.copy else None
         forced = [[] for _ in chunk]
         live = [len(s) < cfg["max_len"] for s in seqs]
         for _ in range(cfg["max_new"]):
@@ -351,7 +366,13 @@ def generate(arm, core, data, items, weights, cfg):
                 break
             active = [k for k in range(len(chunk)) if live[k]]
             x = pad([seqs[k] for k in active])
-            logits = arm.mixed_logits(core.features(x), weights[[chunk[k] for k in active]])
+            feats = core.features(x)
+            mix = weights[[chunk[k] for k in active]]
+            if arm.copy:
+                sf, si, sm = src
+                logits = arm.mixed_scores(feats, mix, sf[active], si[active], sm[active])
+            else:
+                logits = arm.mixed_logits(feats, mix)
             for row, k in enumerate(active):
                 if forced[k]:
                     token = forced[k].pop(0)
@@ -443,14 +464,22 @@ def val_loss(arm, core, data, cfg):
         if ex is None:
             continue
         x = torch.tensor([ex["ids"]])
-        logits = arm.logits(core.features(x), arm.route_of(item))
-        total += float(F.cross_entropy(logits[0], torch.tensor(ex["labels"]), ignore_index=-100))
+        feats = core.features(x)
+        route = arm.route_of(item)
+        labels = torch.tensor(ex["labels"])
+        if arm.copy:
+            sf, si, sm = source_tensors([ex["ids"][:ex["plen"]]], core)
+            total += float(F.nll_loss(arm.scores(feats, route, sf, si, sm)[0], labels, ignore_index=-100))
+        else:
+            total += float(F.cross_entropy(arm.logits(feats, route)[0], labels, ignore_index=-100))
         n += 1
     return total / n
 
 
-def run_tag(name, pool_frac, budget_by):
+def run_tag(name, pool_frac, budget_by, copy=False):
     tag = name
+    if copy:
+        tag += "-copy"
     if pool_frac != 1.0:
         tag += f"-pool{pool_frac}"
     if budget_by != "tokens":
@@ -459,18 +488,28 @@ def run_tag(name, pool_frac, budget_by):
 
 
 def fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by, source=None):
-    """(core fingerprint, run fingerprint). Both include the source code's contents."""
+    """(core fingerprint, run fingerprint). Both include the source code's contents.
+
+    The core is shared by an arm's copy-on and copy-off twins, so the copy flag is
+    kept out of the core fingerprint; it still distinguishes the run fingerprint
+    (through cfg and the tag).
+    """
     source = source or source_hash()
-    core_fp = sha({"cfg": cfg, "data": data.hashes, "seed": seed, "source": source, "part": "core"})
+    core_cfg = {k: v for k, v in cfg.items() if k != "copy"}
+    core_fp = sha({"cfg": core_cfg, "data": data.hashes, "seed": seed, "source": source, "part": "core"})
     run_fp = sha({"cfg": cfg, "data": data.hashes, "seed": seed, "source": source, "arm": name,
                   "tag": tag, "pool_frac": pool_frac, "budget_by": budget_by})
     return core_fp, run_fp
 
 
 def new_arm(name, seed, data, cfg):
-    """The arm with its starting weights. Deterministic, so exam.py can rebuild it."""
+    """The arm with its starting weights. Deterministic, so exam.py can rebuild it.
+
+    Whether the arm carries a copy head is read from cfg["copy"] (default off), so
+    a saved run and exam.py rebuild the same arm from the same config.
+    """
     torch.manual_seed(seed * 1000 + sorted(ARMS).index(name))
-    return Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"])
+    return Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"], copy=cfg.get("copy", False))
 
 
 class LedgerDamaged(RuntimeError):
@@ -602,15 +641,18 @@ def gate_passed(result, cfg):
     return result["final"]["val"]["score"] >= cfg["gate_score"]
 
 
-def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="tokens", crash_before_ledger=False):
+def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="tokens", crash_before_ledger=False,
+            copy=None):
     if budget_by not in BUDGETS:
         raise ValueError(f"budget must be one of {BUDGETS}")
     cfg = load_config(scale)
+    if copy is not None:  # an explicit --copy on/off overrides the scale's own setting
+        cfg["copy"] = bool(copy)
     torch.use_deterministic_algorithms(True)
     torch.set_num_threads(1)  # one thread, so the same seed gives the same numbers on any CPU
     data = Data(cfg, pool_frac)
     seed_dir = Path(out) / scale / f"seed{seed}"
-    tag = run_tag(name, pool_frac, budget_by)
+    tag = run_tag(name, pool_frac, budget_by, cfg.get("copy", False))
     folder = seed_dir / tag
     ledger_path = Path(out) / scale / "ledger.jsonl"
     source = source_hash()
@@ -644,9 +686,14 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
         rows = rng.sample(pools[route], min(cfg["batch"], sizes[route]))
         x = pad([r["ids"] for r in rows])
         feats = core.features(x)
-        logits = arm.logits(feats, route)
-        loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), pad([r["labels"] for r in rows], -100).reshape(-1),
-                               ignore_index=-100)
+        targets = pad([r["labels"] for r in rows], -100).reshape(-1)
+        if arm.copy:
+            sf, si, sm = source_tensors([r["ids"][:r["plen"]] for r in rows], core)
+            logprobs = arm.scores(feats, route, sf, si, sm)
+            loss = F.nll_loss(logprobs.reshape(-1, logprobs.shape[-1]), targets, ignore_index=-100)
+        else:
+            logits = arm.logits(feats, route)
+            loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), targets, ignore_index=-100)
         if arm.router is not None:
             lengths = torch.tensor([r["plen"] for r in rows])
             loss = loss + F.cross_entropy(arm.route_logits(feats, lengths), torch.full((len(rows),), route))
@@ -679,7 +726,8 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
     gain = final["dev_unseen"]["score"] - start["dev_unseen"]["score"]
     result = {
         "run_id": f"{scale}-seed{seed}-{tag}", "arm": name, "seed": seed, "scale": scale,
-        "pool_frac": pool_frac, "budget_by": budget_by, "git_commit": git_commit(), "git_dirty": git_dirty(),
+        "pool_frac": pool_frac, "budget_by": budget_by, "copy": cfg.get("copy", False),
+        "git_commit": git_commit(), "git_dirty": git_dirty(),
         "source_hash": source, "config_hash": sha(cfg), "fingerprint": fingerprint, "data_hashes": data.hashes,
         "device": "cpu", "threads": torch.get_num_threads(), "provider": "local", "provider_terms": None,
         "billed_usd": {"free_credit": 0.0, "cash": 0.0},
@@ -715,14 +763,17 @@ def main():
     ap.add_argument("--pool-frac", type=float, default=1.0)
     ap.add_argument("--budget", choices=BUDGETS, default="tokens",
                     help="tokens: equal training tokens; ops: equal estimated operations")
+    ap.add_argument("--copy", choices=["on", "off", "config"], default="config",
+                    help="on/off force the pointer-generator copy head; config uses the scale's own setting")
     ap.add_argument("--sigterm-at-step", type=int, default=None, help="testing: send SIGTERM to self at this step")
     args = ap.parse_args()
     if args.scale == "full":
         raise SystemExit("The full scale needs a GPU and the owner's approval. It is not run from this command yet.")
+    copy = {"on": True, "off": False, "config": None}[args.copy]
     for name in (sorted(ARMS) if args.arm == "all" else [args.arm]):
         try:
             r = run_arm(name, args.seed, args.scale, args.out, args.pool_frac, args.sigterm_at_step,
-                        budget_by=args.budget)
+                        budget_by=args.budget, copy=copy)
         except Stopped as stop:
             print(f"{name}: {stop}; run the same command again to resume")
             raise SystemExit(143)

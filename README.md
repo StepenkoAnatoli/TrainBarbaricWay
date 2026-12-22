@@ -17,6 +17,8 @@ This repository is where unconventional training methods are tested. Aidal is th
 |---|---|
 | `experiments/exp001/SPEC.md` | The experiment: five ways to train a small model at an equal budget, with success and failure criteria fixed in advance |
 | `experiments/exp001/SMOKE.md` | What the CPU prototype measured, and what failed |
+| `experiments/exp002/SPEC.md` | EXP-002: does a built-in copy head let a from-scratch model name words it never trained to say, at an equal parameter budget? |
+| `experiments/exp002/SMOKE.md` | What the CPU pilot of the copy head measured: the mechanism works, the capability gain is small |
 | `tasks/` | Business task generator, the calc tool and program interpreter, and two independently written checkers |
 | `model/` | The core model, the modules and the five arms |
 | `train/` | Training loop with checkpoints and resume, evaluation, run ledger |
@@ -45,3 +47,5 @@ The `full` scale in `experiments/exp001/config.json` is the size the spec descri
 ## Status
 
 Specification at revision 7. CPU prototype built, reviewed independently four times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
+
+EXP-002 adds an optional built-in copy head (`--copy on`) and pilots it on CPU. The pilot shows the mechanism works — with the copy head a from-scratch model emits prompt-only words it could never emit before (0 of 150 → 28–71 of 150), at an equal parameter budget — while the verified-capability gain stays small and the validity gate is still unmet at CPU scale. See `experiments/exp002/`.

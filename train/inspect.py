@@ -34,6 +34,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--exam", default="dev_unseen")
     ap.add_argument("--budget", default="tokens", help="tokens or ops: which run to load")
+    ap.add_argument("--copy", choices=["on", "off", "config"], default="config",
+                    help="which run to load: on/off force the copy condition; config uses the scale's setting")
     ap.add_argument("--out", default=str(ROOT / "runs"))
     ap.add_argument("--show", type=int, default=4)
     args = ap.parse_args()
@@ -41,12 +43,13 @@ def main():
         raise SystemExit(f"{args.exam} is a sealed final exam. Inspect dev_{args.exam} instead.")
 
     cfg = load_config(args.scale)
+    copy = {"on": True, "off": False, "config": cfg.get("copy", False)}[args.copy]
     torch.set_num_threads(1)
     data = Data(cfg)
     seed_dir = Path(args.out) / args.scale / f"seed{args.seed}"
     core = _load_core(data, cfg, args.seed, seed_dir)
-    arm = Arm(args.arm, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"])
-    saved = load_checkpoint(seed_dir / run_tag(args.arm, 1.0, args.budget) / "ckpt")
+    arm = Arm(args.arm, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"], copy=copy)
+    saved = load_checkpoint(seed_dir / run_tag(args.arm, 1.0, args.budget, copy) / "ckpt")
     if saved is None:
         raise SystemExit("no finished run found; train it first")
     arm.load_state_dict(saved["model"])

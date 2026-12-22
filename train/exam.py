@@ -62,7 +62,7 @@ def _evidence(out, scale, budget_by, cfg, data, source):
     for seed_dir in sorted(base.glob("seed*")):
         seed = int(seed_dir.name[4:])
         for name in sorted(ARMS):
-            tag = run_tag(name, 1.0, budget_by)
+            tag = run_tag(name, 1.0, budget_by, cfg.get("copy", False))
             path = seed_dir / tag / "result.json"
             if not path.exists():
                 continue
