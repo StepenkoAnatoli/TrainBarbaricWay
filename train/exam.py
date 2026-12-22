@@ -4,7 +4,9 @@
     python -m train.exam --make-secret /path/outside/repo   # owner, once, before training
 
 The gate (spec section 9): arm M must reach `gate_score` on the validation
-split in at least 80% of the seeds listed in the config's `seeds`.
+split in at least 80% of the seeds listed in the config's `seeds`. A second
+gate (spec 19.3) then needs arm M to beat the guessing floor of the
+development-transfer exam by `transfer_margin` points in 80% of those seeds.
 
 No recorded score is trusted, and no folder is taken at its word:
 1. The run folder is inventoried. It may hold only the ledgers and one folder
@@ -42,7 +44,7 @@ from pathlib import Path
 import torch
 
 from model.net import ARMS
-from tasks import gen
+from tasks import floors, gen
 from train.run import (ROOT, Data, Mismatch, evaluate_split, fingerprints, get_core, load_checkpoint, load_config,
                        new_arm, register, repaired_ledger, run_tag, sha, source_hash, state_hash)
 
@@ -76,6 +78,21 @@ def gate(scores, cfg):
     return ok, (f"arm M reached {cfg['gate_score']} on validation in {passing} of {len(scores)} seeds "
                 f"(measured again from the saved models); the gate needs all {seeds} listed seeds "
                 f"with 80% of them passing.")
+
+
+def transfer_gate(scores, floor, cfg):
+    """(passed, explanation) for the second gate: arm M beats guessing on an unfamiliar profession.
+
+    Spec 19.3. `scores` are arm M's grounded dev_transfer scores, measured
+    again from the saved models; `floor` is the grounded guessing floor of
+    the same exam. The margin comes only from the config.
+    """
+    seeds = len(cfg["seeds"])
+    need = floor + cfg["transfer_margin"]
+    passing = sum(score >= need for score in scores)
+    ok = len(scores) == seeds and passing >= math.ceil(0.8 * seeds)
+    return ok, (f"arm M reached {need:g} (guessing floor {floor:g} plus {cfg['transfer_margin']}) on the "
+                f"development-transfer exam in {passing} of {len(scores)} seeds; the second gate needs 80%.")
 
 
 def _inventory(base, cfg):
@@ -167,7 +184,7 @@ def run_exams(scale, out, budget_by="ops", secret_file=None):
     source = source_hash()
     chosen = _evidence(out, scale, budget_by, cfg, data, source)
 
-    models, measured = {}, []
+    models, measured, transfer = {}, [], []
     for c in sorted(chosen, key=lambda c: (c["arm"], c["seed"])):
         result = c["result"]
         core, _ = get_core(data, cfg, c["seed"], c["folder"].parent, c["core_fp"])
@@ -186,9 +203,19 @@ def run_exams(scale, out, budget_by="ops", secret_file=None):
                 raise EvidenceMismatch(f"{result['run_id']} measures {score} on validation but records "
                                        f"{result['final']['val']['score']}")
             measured.append(score)
+            stats = evaluate_split(arm, core, data, "dev_transfer", cfg)
+            if stats["score"] != result["final"]["dev_transfer"]["score"]:
+                raise EvidenceMismatch(f"{result['run_id']} measures {stats['score']} on dev_transfer but records "
+                                       f"{result['final']['dev_transfer']['score']}")
+            transfer.append(stats["score"])
     ok, why = gate(measured, cfg)
     if not ok:
         raise GateClosed("Final exams stay sealed: " + why)
+    floor = floors.guessing_floor(data.splits["dev_transfer"])["grounded"]
+    ok, why_transfer = transfer_gate(transfer, floor, cfg)
+    if not ok:
+        raise GateClosed("Final exams stay sealed by the second gate: " + why_transfer)
+    why = why + " " + why_transfer
 
     secret = _load_secret(secret_file, cfg)
     finals = gen.build_final(cfg["data_seed"], cfg["n_exam"], data.splits, secret)

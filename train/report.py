@@ -21,6 +21,10 @@ def main(path):
     print("Grounded score on the development exams, percent:\n")
     print("| Run id | Budget | Validation | " + " | ".join(e[4:].capitalize() for e in EXAMS) + " | Unseen gain |")
     print("|---|---|---:|" + "---:|" * len(EXAMS) + "---:|")
+    floor = runs[0].get("floors")
+    if floor:
+        cells = " | ".join(f"{floor[e]['grounded']:.0f}" for e in EXAMS)
+        print(f"| *guessing floor* | | {floor['val']['grounded']:.0f} | {cells} | |")
     for r in runs:
         scores = " | ".join(f"{r['final'][e]['score']:.0f}" for e in EXAMS)
         print(f"| {r['run_id']} | {r.get('budget_by', 'tokens')} | {r['final']['val']['score']:.0f} | {scores} | "

@@ -35,10 +35,38 @@ TEMPLATES = [
     Template("quote", "pricing", "base", ["margin"], "X + X * margin / 1 0 0"),
     Template("rebate", "pricing", "listed", ["cut"], "X * cut / 1 0 0"),
     Template("order", "pricing", "each", ["count"], "X * count"),
+    # Development-transfer profession (spec 19.3): used only in the dev_transfer
+    # exam, never in training answers or in any final exam.
+    Template("lease", "rentals", "nights", ["fee"], "X * fee"),
+    Template("deposit", "rentals", "charge", ["share"], "X * share / 1 0 0"),
+    Template("split", "rentals", "takings", ["keep", "parts"], "( X - keep ) / parts"),
 ]
+
+# Renaming diagnostic (spec 19.2): made-up names that never appear in a
+# training answer. Each training rule gets a copy with every name replaced, so
+# dev_renamed tests copying new names with no new rule to learn.
+HELD_OUT_NAMES = {
+    "balance": "brell", "opening": "dask", "income": "quon", "expenses": "vemp",
+    "vat": "trosk", "sales": "plim", "rate": "gorv",
+    "profit": "zent", "revenue": "hulp", "costs": "fask",
+    "reorder": "mirb", "stock": "nolt", "goal": "prew",
+    "cost": "skad", "units": "tulm", "price": "vorp",
+    "trips": "wint", "boxes": "yast", "load": "blen",
+}
+
+
+def _renamed(t):
+    m = HELD_OUT_NAMES
+    formula = " ".join(m.get(tok, tok) for tok in t.formula)
+    return Template(m[t.name], "renamed", m[t.slot], [m[o] for o in t.others], formula)
+
+
+TEMPLATES += [_renamed(t) for t in list(TEMPLATES) if t.prof in ("bookkeeping", "inventory")]
 BY_NAME = {t.name: t for t in TEMPLATES}
 TRAIN_PROFS = ["bookkeeping", "inventory"]
 UNSEEN_PROFS = ["payroll", "pricing"]
+TRANSFER_PROFS = ["rentals"]
+RENAMED_PROF = "renamed"
 TASKS = ["solve", "check", "plan"]
 
 # Ordered pairs kept out of training and used only in the combination exam.
@@ -54,7 +82,10 @@ RESERVED_PAIRS = {
 
 # Unseen rules whose arithmetic is the same as a training rule under new names.
 # The other unseen rules (overtime, quote) have structures no training rule has.
-TWINS = {"pay": "cost", "crew": "trips", "rebate": "vat", "order": "cost"}
+TWINS = {"pay": "cost", "crew": "trips", "rebate": "vat", "order": "cost", "lease": "cost", "deposit": "vat"}
+# The share of check items whose proposed solution is entirely right. It is the
+# score of always answering "ok" on check items (spec 19.1).
+CHECK_ALL_RIGHT = 0.25
 
 
 def reserved_clash(names):
@@ -63,7 +94,8 @@ def reserved_clash(names):
     return any(a in names and b in names for a, b in RESERVED_PAIRS)
 
 
-SMALL = {"rate": (1, 50), "margin": (1, 50), "cut": (1, 50), "load": (2, 20), "team": (2, 20)}
+SMALL = {"rate": (1, 50), "margin": (1, 50), "cut": (1, 50), "load": (2, 20), "team": (2, 20),
+         "gorv": (1, 50), "blen": (2, 20), "share": (1, 50), "parts": (2, 20)}
 EXTRA_NOUNS = ["desks", "vans", "rooms", "days", "calls", "forms", "keys", "shelves", "tills", "bins"]
 
 
@@ -100,6 +132,21 @@ def cross_pairs():
     book = [t.name for t in by_prof("bookkeeping")]
     inv = [t.name for t in by_prof("inventory")]
     return [(a, b) for a in book for b in inv] + [(b, a) for a in book for b in inv]
+
+
+def renamed_chains():
+    """The training chains with every name replaced by its held-out name."""
+    singles = [(t.name,) for t in TEMPLATES if t.prof in TRAIN_PROFS]
+    return [tuple(HELD_OUT_NAMES[n] for n in chain) for chain in singles + train_pairs()]
+
+
+def profession_chains(profs):
+    chains = []
+    for prof in profs:
+        names = [t.name for t in by_prof(prof)]
+        chains += [(a,) for a in names]
+        chains += [(a, b) for a in names for b in names if a != b]
+    return chains
 
 
 def unseen_chains():
@@ -174,9 +221,21 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
     fact_names = list(shown)
     rng.shuffle(fact_names)
 
-    proposed = None
+    proposed, wrong_step = None, None
     if task == "check":
-        proposed = truth if rng.random() < 0.5 else truth + rng.choice([-1, 1]) * rng.randint(1, 9)
+        # A proposed solution, one value per step. In most items one step is off,
+        # and the steps after it are worked out from the wrong value.
+        shown_values = list(values)
+        if rng.random() >= CHECK_ALL_RIGHT:
+            wrong_step = rng.randrange(len(steps))
+            env2 = dict(inputs)
+            for j, (name, formula) in enumerate(steps):
+                value = evaluate(formula, env2)
+                if j == wrong_step:
+                    value += rng.choice([-1, 1]) * rng.randint(1, 9)
+                env2[name] = value
+                shown_values[j] = value
+        proposed = [[name, v] for (name, _), v in zip(steps, shown_values)]
 
     prompt = ["rules", ":"]
     for line in rule_lines:
@@ -184,11 +243,15 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
     prompt += ["facts", ":"]
     for name in fact_names:
         prompt += [name] + digits(shown[name]) + ["."]
+    if task == "check":
+        prompt += ["proposed", ":"]
+        for name, value in proposed:
+            prompt += [name] + digits(value) + ["."]
     prompt += ["ask", ":"]
     if task == "solve":
         prompt += [target]
     elif task == "check":
-        prompt += ["is", target] + digits(proposed)
+        prompt += ["check", target]
     else:
         prompt += ["plan", target]
     prompt += ["?", SEP]
@@ -198,12 +261,12 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
     elif task == "solve":
         answer = str(truth)
     elif task == "check":
-        answer = "ok" if proposed == truth else "wrong"
+        answer = "ok" if wrong_step is None else f"wrong {chain[wrong_step]} {values[wrong_step]}"
     else:
         answer = "plan " + " then ".join(chain)
 
     structure = None
-    if all(BY_NAME[n].prof in UNSEEN_PROFS for n in chain):
+    if all(BY_NAME[n].prof in UNSEEN_PROFS + TRANSFER_PROFS for n in chain):
         structure = "renamed" if all(n in TWINS for n in chain) else "novel"
     return {
         "chain": list(chain),
@@ -217,6 +280,7 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
         "facts": shown,
         "target": target,
         "proposed": proposed,
+        "wrong_step": wrong_step,
         "steps": [{"name": n, "formula": f, "value": v} for (n, f), v in zip(steps, values)],
         "answer": answer,
     }
@@ -269,10 +333,7 @@ def target_for(item, style):
             env[step["name"]] = step["value"]
         last = item["steps"][-1]["value"]
         if item["task"] == "check":
-            same = int(last == item["proposed"])
-            add(["same", "=", "calc", "("] + digits(last) + ["=="] + digits(item["proposed"]) + [")"])
-            add(["="] + digits(same), 0)
-            add([";", "answer", "ok" if same else "wrong"])
+            add(["answer"] + _verdict(item))
         else:
             add(["answer"] + digits(last))
     else:
@@ -282,12 +343,21 @@ def target_for(item, style):
             formula = step["formula"] if style == "rules" else _number_formula(step["formula"], env, made)
             add([step["name"], "="] + formula + [";"])
             made.add(step["name"])
-        add(["out", item["target"]])
         if item["task"] == "check":
-            add(["=="] + digits(item["proposed"]))
-        add(["end"])
+            k = item["wrong_step"]
+            add(["out"] + (["ok"] if k is None else ["wrong", item["chain"][k]]) + ["end"])
+        else:
+            add(["out", item["target"], "end"])
     add([EOS])
     return toks, mask
+
+
+def _verdict(item):
+    """Answer tokens of a check item: ok, or wrong NAME VALUE for the first wrong step."""
+    k = item["wrong_step"]
+    if k is None:
+        return ["ok"]
+    return ["wrong", item["chain"][k]] + digits(item["steps"][k]["value"])
 
 
 STYLES = ["worked", "numeric", "rules"]
@@ -311,10 +381,14 @@ def split_specs():
         "combo": {"chains": sorted(RESERVED_PAIRS), "hi": 99},
         "cross": {"chains": cross_pairs(), "hi": 99},
         "unseen": {"chains": unseen_chains(), "hi": 99},
+        "renamed": {"chains": renamed_chains(), "hi": 99},
+        "transfer": {"chains": profession_chains(TRANSFER_PROFS), "hi": 99},
     }
 
 
 EXAMS = ["seen", "harder", "combo", "cross", "unseen"]
+# Development-only diagnostics, with no final copy (spec 19.2 and 19.3).
+DIAGNOSTICS = ["renamed", "transfer"]
 # Development copies of every exam, drawn from their own random stream. They
 # are used while building and diagnosing. The final exams in EXAMS are sealed:
 # build_all never makes them. build_final draws them from a random stream keyed
@@ -322,7 +396,7 @@ EXAMS = ["seen", "harder", "combo", "cross", "unseen"]
 # secret nobody, including the people and agents building the experiment, can
 # produce the final exams. Only its SHA-256 hash is in the config, which fixes
 # the exams before training without revealing them.
-DEV_EXAMS = ["dev_" + e for e in EXAMS]
+DEV_EXAMS = ["dev_" + e for e in EXAMS + DIAGNOSTICS]
 
 
 def canonical(item):
@@ -372,7 +446,7 @@ def build_all(seed, n_train, n_val, n_exam):
     seen = {canonical(i) for i in data["train"]}
     data["val"] = build("val", n_val, seed, seen)
     seen |= {canonical(i) for i in data["val"]}
-    for exam in EXAMS:
+    for exam in EXAMS + DIAGNOSTICS:
         name = "dev_" + exam
         data[name] = build(exam, n_exam, seed, seen, name=name)
         seen |= {canonical(i) for i in data[name]}

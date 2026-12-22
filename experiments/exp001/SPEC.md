@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 8, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 9, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -423,15 +423,24 @@ Revision 8, made after a fifth independent review of the CPU prototype.
 | Mutation tests used only training items | Half the items now come from the three-rule development exam |
 | The checklist lacked the seed list, isolation tests, inventory tests and the owner's authorisation | Items 17 to 20 |
 
+Revision 9: checklist items 1 to 3 built as designed in section 19, on the owner's instruction, before review of the design.
+
+| Change | Where |
+|---|---|
+| Check items show a full proposed solution and are answered `ok` or `wrong NAME VALUE` | 19.1 |
+| Renaming diagnostic `dev_renamed`: the training rules under made-up names | 19.2 |
+| Development-transfer profession (rentals), exam `dev_transfer`, and a second gate before the final exams | 19.3 |
+| Guessing floors measured for every split and reported beside every score | 19.3 |
+
 ## 18. Checklist before the first GPU run
 
 No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 20 are requirements stated elsewhere in this spec or added by the reviews, listed here so that this one checklist is complete.
 
 Changes to what the exams measure, to be built and tested on CPU first:
 
-1. Check items name the wrong step and its correct value, instead of answering only ok or wrong. As built, a check item can be guessed half the time.
-2. A renaming diagnostic: train and test on rules and facts with randomly drawn names from a held-out list. It separates failing to copy unfamiliar names from failing to apply a rule. This replaces the earlier idea of putting unseen-profession words into training answers, which would expose exam vocabulary.
-3. A development-transfer exam: a fifth profession used only to check, before any comparison, that the plain model beats the guessing floor on an unfamiliar profession. The final unseen exam is never used to redesign anything.
+1. Check items name the wrong step and its correct value, instead of answering only ok or wrong (section 19.1). Built; awaiting review.
+2. A renaming diagnostic that separates failing to copy unfamiliar names from failing to apply a rule (section 19.2). Built as a development exam; awaiting review.
+3. A development-transfer exam and a second gate: a fifth profession used only to check, before any final exam is opened, that the plain model beats the guessing floor on an unfamiliar profession (section 19.3). Built; awaiting review. The final unseen exam is never used to redesign anything.
 
 Building work that does not change what is measured:
 
@@ -456,9 +465,9 @@ Requirements from elsewhere in this spec:
 19. The run-folder inventory tests pass: stray files and folders, unfinished runs, missing arms, ledger records without runs, and swapped weights all stop the gate.
 20. The owner has given written approval for the GPU pilot, naming the exact commit to run, and that commit is recorded in the ledger.
 
-## 19. Proposed design for checklist items 1 to 3 (not built)
+## 19. Design of checklist items 1 to 3 (built, awaiting review)
 
-Written after the sixth review, which found no blocker to starting this work. This section is a proposal for review; nothing here is implemented yet.
+Written after the sixth review, which found no blocker to starting this work, and built as written on the owner's instruction. The three questions in 19.4 are still open for review.
 
 ### 19.1 Check items that cannot be guessed (item 1)
 
@@ -469,7 +478,7 @@ Proposed:
 - The prompt shows a full proposed solution, one value per step: `proposed : vat 1 2 . profit 3 7 .`
 - In a quarter of items every value is right. In the rest, exactly one step's value is wrong by a small amount, and the later steps are recomputed from the wrong value, the way a real bookkeeping error carries forward.
 - The correct answer is `ok`, or `wrong NAME VALUE`: the first wrong step and its correct value.
-- Guessing floor: always answering `ok` scores 25% on check items. Guessing a wrong step without computing it would need the exact value, so it scores close to zero. Every report gives check-item scores beside this 25% floor.
+- Guessing floor: always answering `ok` scores 25% on check items by answer, and 0% grounded, because grounded needs the steps worked out. Guessing a wrong step without computing it would need the exact value, so it scores close to zero.
 - Worked answers: compute each step with calc as today, then write `answer ok` or `answer wrong NAME VALUE`. Grounded means the steps follow the rules and the verdict matches the computed values against the proposal.
 - Programs: compute each step as today, then end with `out ok end` or `out wrong NAME end`. The interpreter supplies NAME's computed value. The model still has to decide which step is wrong; the interpreter only reports a value the program already computed. This keeps the decision with the model in every arm, while letting programs avoid copying a number they already hold. Whether this counts as an advantage for the program arms is the main question for review.
 
@@ -492,7 +501,8 @@ Proposed:
 - A fifth profession, used only as a development exam (`dev_transfer`), never for any comparison and never in the final exams. Candidate: rentals, with three rules: two that are training rules under new names, and one with a structure no training rule has, mirroring the unseen professions' mix.
 - Its words appear in training prompts only as irrelevant facts, as the unseen professions' words do.
 - A second validity gate, checked after the first and before any final exam is opened: arm M's grounded score on `dev_transfer` must beat its guessing floor by at least 5 points in at least 80% of the listed seeds. If it does not, the unseen exam cannot separate the arms at this scale, and the task design must change before any comparison.
-- The guessing floor of every exam is computed, not assumed: the best score among fixed answer-blind strategies (always `ok`, always declining, always the first rule as the plan, and so on), measured with the same checkers.
+- The guessing floor of every exam is computed, not assumed (`tasks/floors.py`): the score of fixed strategies that compute nothing (plan the asked-for rule alone; answer `ok` on check items; decline naming the asked-for rule's first input), measured with checker 1. Every run records the floor of every split it is scored on, and every report shows it.
+- Measured floors (grounded) on the smoke data: 15 on validation, 28 on the development seen exam, 14 on development unseen, 16 on the renaming diagnostic, 9 on the transfer exam. They are far from zero, so every score in this experiment is read against its floor.
 
 ### 19.4 Questions for review
 

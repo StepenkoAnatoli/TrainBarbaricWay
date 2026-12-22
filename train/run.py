@@ -25,7 +25,7 @@ import torch
 import torch.nn.functional as F
 
 from model.net import ARMS, Arm, Core, count
-from tasks import check1, check2, gen
+from tasks import check1, check2, floors, gen
 from tasks.expr import ExprError, digits, evaluate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -707,6 +707,7 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
         "dev_unseen_gain_per_cpu_hour": round(gain / hours, 2) if hours else None,
         "checkpoint": str(folder / "ckpt" / "latest.pt"),
         "checkpoint_sha": state_hash(arm.state_dict()),
+        "floors": {e: floors.guessing_floor(data.splits[e]) for e in phases},
     }
     if name == "M":
         result["validity_gate_val_score"] = final["val"]["score"]

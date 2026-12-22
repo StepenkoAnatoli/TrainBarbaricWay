@@ -162,6 +162,9 @@ def evaluate(tokens, env=None):
 def run_program(tokens, env=None):
     """Run `name = expr ; ... ; out expr end` and return the out value.
 
+    For check items a program may instead end `out ok end`, returning "ok", or
+    `out wrong NAME end`, returning ("wrong", NAME, the value NAME holds).
+
     `tokens` is everything after "run :". Raises ExprError if the program is
     malformed or never reaches a complete `out ... end`.
     """
@@ -184,6 +187,13 @@ def run_program(tokens, env=None):
         if stmt[0] == "out":
             if index != len(statements) - 1:
                 raise ExprError("out must be last")
+            if stmt[1:] == ["ok"]:
+                return "ok"
+            if stmt[1:2] == ["wrong"]:
+                # A check verdict: the first wrong step, whose value the program computed.
+                if len(stmt) != 3 or not is_name(stmt[2]) or stmt[2] not in scope:
+                    raise ExprError("expected out wrong NAME with NAME computed")
+                return ("wrong", stmt[2], scope[stmt[2]])
             return evaluate(stmt[1:], scope)
         if len(stmt) < 3 or stmt[1] != "=":
             raise ExprError("expected name = expr")

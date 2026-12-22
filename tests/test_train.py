@@ -515,3 +515,21 @@ def test_a_secret_is_never_written_inside_the_repository(tmp_path):
     assert _gen.commitment((tmp_path / "s.txt").read_text().strip()) == commitment
     with pytest.raises(SystemExit):
         make_secret(tmp_path / "s.txt")  # never overwrites
+
+
+def test_the_second_gate_needs_arm_m_to_beat_guessing_on_the_transfer_exam():
+    from train.exam import transfer_gate
+    cfg = {"seeds": list(range(10)), "transfer_margin": 5}
+    assert transfer_gate([15] * 8 + [0] * 2, 10, cfg)[0]
+    assert not transfer_gate([15] * 7 + [0] * 3, 10, cfg)[0]
+    assert not transfer_gate([14.9] * 10, 10, cfg)[0]
+    assert not transfer_gate([15] * 9, 10, cfg)[0]  # every listed seed is needed
+    assert load_config("smoke")["transfer_margin"] == 5 == load_config("full")["transfer_margin"]
+
+
+def test_every_run_records_the_guessing_floor_of_what_it_was_scored_on(tiny_runs):
+    _, runs = tiny_runs
+    for r in runs.values():
+        assert set(r["floors"]) == {"val", *gen.DEV_EXAMS}
+        for f in r["floors"].values():
+            assert 0 <= f["grounded"] <= f["answer"] <= 100

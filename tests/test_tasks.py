@@ -26,7 +26,7 @@ def _pairs(chain):
 
 def test_ten_thousand_items_and_both_checkers_agree_on_the_truth(data):
     items = _all(data)
-    assert len(items) == 3400 + 600 + 2 * 5 * 300
+    assert len(items) == 3400 + 600 + 300 * len(gen.DEV_EXAMS) + 300 * len(gen.EXAMS)
     for item in items:
         assert check2.truth(item) == item["answer"], item["id"]
 
@@ -131,14 +131,15 @@ def test_distractor_rules_never_bring_a_reserved_pair_together(data):
 
 
 def test_unseen_items_are_tagged_renamed_or_novel(data):
-    for item in data["unseen"] + data["dev_unseen"]:
-        expected = "renamed" if all(n in gen.TWINS for n in item["chain"]) else "novel"
-        assert item["structure"] == expected
-    tags = {i["structure"] for i in data["unseen"]}
-    assert tags == {"renamed", "novel"}
+    tagged = ("unseen", "dev_unseen", "dev_transfer")
+    for split in tagged:
+        for item in data[split]:
+            expected = "renamed" if all(n in gen.TWINS for n in item["chain"]) else "novel"
+            assert item["structure"] == expected
+        assert {i["structure"] for i in data[split]} == {"renamed", "novel"}, split
     for split in data:
-        if not split.endswith("unseen"):
-            assert {i["structure"] for i in data[split]} == {None}
+        if split not in tagged:
+            assert {i["structure"] for i in data[split]} == {None}, split
 
 
 def test_twin_rules_really_compute_the_same_thing():
@@ -257,11 +258,126 @@ def test_shortcuts_to_the_right_answer_are_not_grounded(data):
         assert a[0] and not a[4], (text, a)
 
 
-def test_an_invalid_comparison_does_not_verify_a_check_item(data):
-    item = next(i for i in data["train"] if i["task"] == "check" and i["answerable"] and i["answer"] == "wrong")
-    out = "work : fake = calc ( 1 ) = 1 ; same = calc ( 7 ) = 7 ; answer wrong <eos>".split()
-    a, b = check1.grade(out, item), check2.grade(out, item)
-    assert a == b and a[0] and not a[3] and not a[4], (a, b)
+def _check_items(data, wrong=True, steps=2):
+    return [i for i in data["train"] if i["task"] == "check" and i["answerable"]
+            and (i["wrong_step"] is not None) == wrong and len(i["chain"]) == steps]
+
+
+def test_about_a_quarter_of_proposals_are_entirely_right(data):
+    checks = [i for split in data.values() for i in split if i["task"] == "check" and i["answerable"]]
+    share = sum(i["wrong_step"] is None for i in checks) / len(checks)
+    assert abs(share - gen.CHECK_ALL_RIGHT) < 0.04, share
+
+
+def test_a_proposal_has_one_first_error_that_carries_forward(data):
+    for item in [i for split in data.values() for i in split if i["task"] == "check"]:
+        truth = [step["value"] for step in item["steps"]]
+        shown = [value for _, value in item["proposed"]]
+        assert [name for name, _ in item["proposed"]] == item["chain"]
+        k = item["wrong_step"]
+        if k is None:
+            assert shown == truth
+            continue
+        assert shown[:k] == truth[:k] and shown[k] != truth[k]
+        # later steps are worked out from the wrong value, by the stated rules
+        env = dict(item["inputs"])
+        for j, (name, formula) in enumerate(gen.instantiate(item["chain"])):
+            env[name] = shown[j] if j <= k else evaluate(formula, env)
+            assert env[name] == shown[j]
+
+
+def test_check_answers_that_should_not_score(data):
+    item = _check_items(data)[0]
+    k = item["wrong_step"]
+    name, value = item["chain"][k], item["steps"][k]["value"]
+    other = item["chain"][1 - k]
+    v = " ".join(digits(value))
+    rules = gen.target_for(item, "rules")[0]
+    worked = gen.target_for(item, "worked")[0]
+    cases = {
+        # right verdict, fabricated working: correct but not grounded
+        "fabricated": (f"work : fake = calc ( {v} ) = {v} ; answer wrong {name} {v}", True, False),
+        "bare program": (f"run : {name} = {v} ; out wrong {name} end", True, False),
+        # wrong verdicts
+        "says ok": (" ".join(worked[: worked.index("answer") + 1]) + " ok", False, False),
+        "names the other step": (" ".join(worked[: worked.index("answer") + 1]) + f" wrong {other} "
+                                 + " ".join(digits(item["steps"][1 - k]["value"])), False, False),
+        "right step, proposed value": (" ".join(worked[: worked.index("answer") + 1]) + f" wrong {name} "
+                                       + " ".join(digits(dict(item["proposed"])[name])), False, False),
+        "program names a fact": (" ".join(rules[: rules.index("out")]) + " out wrong "
+                                 + gen.BY_NAME[item["chain"][0]].others[0] + " end", False, False),
+        "program names the other step": (" ".join(rules[: rules.index("out")]) + f" out wrong {other} end",
+                                         False, False),
+        "program says ok": (" ".join(rules[: rules.index("out")]) + " out ok end", False, False),
+    }
+    for label, (text, correct, grounded) in cases.items():
+        out = text.split() + ["<eos>"]
+        a, b = check1.grade(out, item), check2.grade(out, item)
+        assert a == b, (label, text, a, b)
+        assert a[0] == correct and a[4] == grounded, (label, text, a)
+
+
+def test_a_correct_proposal_is_answered_ok(data):
+    item = _check_items(data, wrong=False)[0]
+    for style in gen.STYLES:
+        out = gen.target_for(item, style)[0]
+        assert out[-3:-1] == ["ok", "end"] or out[-2] == "ok", " ".join(out)
+        a, b = check1.grade(out, item), check2.grade(out, item)
+        assert a == b and a[4]
+
+
+def test_the_interpreter_returns_check_verdicts():
+    assert run_program("a = 1 ; out ok end".split()) == "ok"
+    assert run_program("a = 1 + 2 ; out wrong a end".split()) == ("wrong", "a", 3)
+    for bad in ("out wrong b end", "a = 1 ; out wrong end", "a = 1 ; out wrong a a end"):
+        with pytest.raises(ExprError):
+            run_program(bad.split())
+
+
+def test_renamed_rules_compute_exactly_what_their_originals_compute():
+    rng = random.Random(8)
+    names = {v: k for k, v in gen.HELD_OUT_NAMES.items()}
+    renamed = [t for t in gen.TEMPLATES if t.prof == gen.RENAMED_PROF]
+    assert len(renamed) == 6
+    for t in renamed:
+        old = gen.BY_NAME[names[t.name]]
+        assert [names.get(tok, tok) for tok in t.formula] == old.formula
+        for _ in range(100):
+            env = {t.slot: rng.randint(1, 99), **{o: rng.randint(2, 50) for o in t.others}}
+            old_env = {names[k]: v for k, v in env.items()}
+            fa = [t.slot if tok == "X" else tok for tok in t.formula]
+            fb = [old.slot if tok == "X" else tok for tok in old.formula]
+            assert evaluate(fa, env) == evaluate(fb, old_env)
+
+
+def test_held_out_and_transfer_rules_never_appear_as_rules_or_answers_in_training(data):
+    hidden = {t.name for t in gen.TEMPLATES if t.prof in gen.UNSEEN_PROFS + gen.TRANSFER_PROFS + [gen.RENAMED_PROF]}
+    hidden_words = {w for t in gen.TEMPLATES if t.prof in gen.TRANSFER_PROFS + [gen.RENAMED_PROF]
+                    for w in [t.name, t.slot] + t.others}
+    for item in data["train"] + data["val"]:
+        rules = item["prompt"][: item["prompt"].index("facts")]
+        heads = {rules[i - 1] for i, tok in enumerate(rules) if tok == "=" and i}
+        assert not (heads & hidden), item["id"]
+        for style in gen.STYLES:
+            assert not (set(gen.target_for(item, style)[0]) & hidden_words), (item["id"], style)
+
+
+def test_diagnostic_exam_words_are_known_from_training(data):
+    vocab = set(gen.vocabulary(data["train"]))
+    for split in ("dev_renamed", "dev_transfer"):
+        tokens = [tok for item in data[split] for tok in item["prompt"]]
+        assert sum(tok in vocab for tok in tokens) / len(tokens) >= 0.95, split
+
+
+def test_guessing_floors_are_measured_and_match_their_definition(data):
+    from tasks import floors
+    for split in ("val", "dev_seen", "dev_unseen", "dev_transfer"):
+        f = floors.guessing_floor(data[split])
+        assert 0 < f["grounded"] <= f["answer"] < 50, (split, f)
+    checks = [i for i in data["dev_seen"] if i["task"] == "check" and i["answerable"]]
+    always_ok = floors.guessing_floor(checks)
+    right = 100 * sum(i["wrong_step"] is None for i in checks) / len(checks)
+    assert abs(always_ok["answer"] - right) < 0.01 and always_ok["grounded"] == 0
 
 
 def test_mixed_name_and_value_spellings_of_the_rules_are_grounded(data):

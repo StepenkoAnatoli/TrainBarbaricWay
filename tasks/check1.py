@@ -6,22 +6,25 @@ grading does not depend on which arm produced the output.
 Three judgements come out of grading, each including the one before:
 - answer correct: the final answer matches.
 - consistent: the arithmetic shown checks out. For worked answers every calc
-  result equals its expression and the answer is the last result; for a
-  check item the last step is a comparison whose result is 0 or 1. For
-  programs, the program runs.
+  result equals its expression, and the answer follows from the results: the
+  last result for a solve item, or for a check item the verdict that comparing
+  each result with the proposed value gives. For programs, the program runs.
 - grounded: the reasoning follows the problem's own rules. There is one step
   per rule to apply, in order, named after the rule, and each step's
   expression is that rule's formula with every input written either as its
-  name or as its value. For a check item the comparison is the last result
-  against the proposed value. A decline or a plan has no reasoning to check,
-  so for those grounded means correct.
+  name or as its value. A check program ends `out ok` or `out wrong NAME` with
+  NAME one of the steps. A decline or a plan has no reasoning to check, so for
+  those grounded means correct.
+
+A check item's answer is `ok`, or `wrong NAME VALUE`: the first wrong step of
+the proposed solution and that step's correct value.
 
 Output grammar. Anything else reads as "none" (or "error" for a program).
 Every output must end with <eos>; an output that never ends is not an answer.
     missing NAME <eos>
     plan : NAME ( then NAME )* <eos>
-    run : PROGRAM end <eos>
-    work : STEP ( ; STEP )* ; answer VALUE <eos>
+    run : PROGRAM end <eos>          PROGRAM ends `out EXPR`, `out ok` or `out wrong NAME`
+    work : STEP ( ; STEP )* ; answer VALUE <eos>   VALUE is a number, `ok` or `wrong NAME NUMBER`
 """
 from .expr import ExprError, digits, evaluate, is_name, run_program
 from .gen import EOS, instantiate
@@ -84,8 +87,10 @@ def _read_run(toks, item):
         value = run_program(toks[2:], item["facts"])
     except ExprError:
         return "error"
-    if item["task"] == "check":
-        return {1: "ok", 0: "wrong"}.get(value, str(value))
+    if value == "ok":
+        return "ok"
+    if isinstance(value, tuple):
+        return f"wrong {value[1]} {value[2]}"
     return str(value)
 
 
@@ -123,10 +128,24 @@ def _work_steps(toks):
 
 
 def _work_answer(tail):
-    if tail in (["ok"], ["wrong"]):
-        return tail[0]
+    if tail == ["ok"]:
+        return "ok"
+    if tail[:1] == ["wrong"]:
+        value = _number(tail[2:])
+        if len(tail) < 3 or not is_name(tail[1]) or value is None:
+            return "none"
+        return f"wrong {tail[1]} {value}"
     value = _number(tail)
     return "none" if value is None else str(value)
+
+
+def _verdict_from(results, proposed):
+    """The check verdict that comparing computed results with the proposal gives."""
+    shown = {name: value for name, value in proposed}
+    for name, value in results:
+        if name in shown and shown[name] != value:
+            return f"wrong {name} {value}"
+    return "ok"
 
 
 def _work_consistent(steps, answer, item):
@@ -136,11 +155,9 @@ def _work_consistent(steps, answer, item):
                 return False
         except ExprError:
             return False
-    last_name, _, last = steps[-1]
     if item["task"] == "check":
-        return len(steps) >= 2 and last_name == "same" and last in (0, 1) \
-            and answer == ("ok" if last == 1 else "wrong")
-    return answer == str(last)
+        return answer == _verdict_from([(name, written) for name, _, written in steps], item["proposed"])
+    return answer == str(steps[-1][2])
 
 
 def _read(output, item):
@@ -199,25 +216,20 @@ def _grounded(structure, item):
     for step in item["steps"]:
         values[step["name"]] = step["value"]
     target = item["target"]
-    check = item["task"] == "check"
-    proposed = digits(item["proposed"]) if check else []
     if kind == "work":
-        if len(body) != len(expected) + int(check):
+        if len(body) != len(expected):
             return False
-        for (name, expr, _), (want, formula) in zip(body, expected):
-            if name != want or not _matches(expr, formula, values):
-                return False
-        if check:
-            name, expr, _ = body[-1]
-            return name == "same" and _matches(expr, [target, "=="] + proposed, values)
-        return True
+        return all(name == want and _matches(expr, formula, values)
+                   for (name, expr, _), (want, formula) in zip(body, expected))
     statements, out = body
     if len(statements) != len(expected):
         return False
     for (name, expr), (want, formula) in zip(statements, expected):
         if name != want or not _matches(expr, formula, values):
             return False
-    return _matches(out, [target] + (["=="] + proposed if check else []), values)
+    if item["task"] == "check":
+        return out == ["ok"] or (len(out) == 2 and out[0] == "wrong" and out[1] in item["chain"])
+    return _matches(out, [target], values)
 
 
 def read_answer(output, item):

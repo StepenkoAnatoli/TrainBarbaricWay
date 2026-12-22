@@ -23,10 +23,37 @@ RULES = {
     "quote": ("base", ["margin"], lambda x, margin: x + x * margin // 100),
     "rebate": ("listed", ["cut"], lambda x, cut: x * cut // 100),
     "order": ("each", ["count"], lambda x, count: x * count),
+    "lease": ("nights", ["fee"], lambda x, fee: x * fee),
+    "deposit": ("charge", ["share"], lambda x, share: x * share // 100),
+    "split": ("takings", ["keep", "parts"], lambda x, keep, parts: (x - keep) // parts),
 }
+
+# The renaming diagnostic's rules: each training rule under made-up names,
+# typed again here rather than taken from the generator.
+_RENAMED = {
+    "brell": ("balance", "dask", ["quon", "vemp"]), "trosk": ("vat", "plim", ["gorv"]),
+    "zent": ("profit", "hulp", ["fask"]), "mirb": ("reorder", "nolt", ["prew"]),
+    "skad": ("cost", "tulm", ["vorp"]), "wint": ("trips", "yast", ["blen"]),
+}
+for _new, (_old, _slot, _others) in _RENAMED.items():
+    RULES[_new] = (_slot, _others, RULES[_old][2])
 
 _BIN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.FloorDiv: operator.floordiv}
 _CMP = {ast.Lt: operator.lt, ast.Gt: operator.gt, ast.Eq: operator.eq}
+
+
+def _proposal(item):
+    """The proposed solution as the prompt shows it: [(name, value)]."""
+    words = item["prompt"]
+    if "proposed" not in words:
+        return []
+    body = " ".join(words[words.index("proposed") + 2: words.index("ask")])
+    pairs = []
+    for part in body.split(" . "):
+        part = part.strip(" .").split()
+        if part:
+            pairs.append((part[0], _digits(part[1:])))
+    return pairs
 
 
 def truth(item):
@@ -43,14 +70,25 @@ def truth(item):
             if other not in facts:
                 return f"missing {other}"
     value = facts[RULES[chain[0]][0]]
+    computed = []
     for name in chain:
         _, others, fn = RULES[name]
         value = fn(value, *[facts[o] for o in others])
+        computed.append((name, value))
     if item["task"] == "solve":
         return str(value)
     if item["task"] == "check":
-        return "ok" if value == item["proposed"] else "wrong"
+        return _first_wrong(computed, _proposal(item))
     return "plan " + " then ".join(chain)
+
+
+def _first_wrong(computed, proposal):
+    """ok, or `wrong NAME VALUE` for the first step whose proposed value differs."""
+    shown = dict(proposal)
+    for name, value in computed:
+        if name in shown and shown[name] != value:
+            return f"wrong {name} {value}"
+    return "ok"
 
 
 def _join(tokens):
@@ -107,6 +145,12 @@ def _run(tokens, facts):
     last = parts[-1]
     if not last or last[0] != "out" or len(last) < 2:
         raise ValueError("no out")
+    if last == ["out", "ok"]:
+        return "ok"
+    if last[1] == "wrong":
+        if len(last) != 3 or last[2] not in scope or not re.fullmatch(r"[a-z]+", last[2]) or last[2] in NOT_NAMES:
+            raise ValueError("bad verdict")
+        return ("wrong", last[2], scope[last[2]])
     return _eval(ast.parse(_join(last[1:]), mode="eval").body, scope)
 
 
@@ -160,8 +204,12 @@ def _read_work(words, item):
         m = STEP.fullmatch(part)
         if not m or m.group(1) in NOT_NAMES or _digits(m.group(3).split()) is None:
             return "none", False
-    if tail in (["ok"], ["wrong"]):
-        answer = tail[0]
+    if tail == ["ok"]:
+        answer = "ok"
+    elif tail[:1] == ["wrong"]:
+        value = _digits(tail[2:]) if len(tail) >= 3 else None
+        ok_name = len(tail) >= 3 and re.fullmatch(r"[a-z]+", tail[1]) and tail[1] not in NOT_NAMES
+        answer = f"wrong {tail[1]} {value}" if ok_name and value is not None else "none"
     else:
         value = _digits(tail)
         answer = "none" if value is None else str(value)
@@ -169,9 +217,7 @@ def _read_work(words, item):
     if not steps or None in steps:
         return answer, False
     if item["task"] == "check":
-        name, value = steps[-1]
-        return answer, len(steps) >= 2 and name == "same" and value in (0, 1) \
-            and answer == ("ok" if value == 1 else "wrong")
+        return answer, answer == _first_wrong(steps, _proposal(item))
     return answer, answer == str(steps[-1][1])
 
 
@@ -198,8 +244,10 @@ def _read(output, item):
             value = _run(words[2:], item["facts"])
         except Exception:
             return "error", False
-        if item["task"] == "check" and value in (0, 1):
-            return ("ok" if value == 1 else "wrong"), True
+        if value == "ok":
+            return "ok", True
+        if isinstance(value, tuple):
+            return f"wrong {value[1]} {value[2]}", True
         return str(value), True
     if words[0] == "work":
         return _read_work(words, item)
@@ -251,19 +299,14 @@ def _grounded(output, item):
         value = fn(value, *[values[o] for o in others])
         values[name] = value
     target = chain[-1]
-    tail = " == " + _spell(item["proposed"]) if item["task"] == "check" else ""
     if words[0] == "work":
         raw, _ = _work_parts(words)
-        want = len(chain) + (1 if item["task"] == "check" else 0)
-        if len(raw) != want:
+        if len(raw) != len(chain):
             return False
         for name, part in zip(chain, raw):
             m = re.fullmatch(r"([a-z]+) = calc \( (.+) \) = .+", part)
             if not m or m.group(1) != name or m.group(2) not in _spellings(rules[name], values):
                 return False
-        if item["task"] == "check":
-            m = re.fullmatch(r"same = calc \( (.+) \) = .+", raw[-1])
-            return bool(m) and m.group(1) in {s + tail for s in _spellings([target], values)}
         return True
     if words[0] == "run":
         parts = " ".join(words[2:])[: -len(" end")].split(" ; ")
@@ -273,7 +316,9 @@ def _grounded(output, item):
             left, _, right = part.partition(" = ")
             if left != name or right not in _spellings(rules[name], values):
                 return False
-        return parts[-1] in {"out " + s + tail for s in _spellings([target], values)}
+        if item["task"] == "check":
+            return parts[-1] == "out ok" or parts[-1] in {"out wrong " + n for n in chain}
+        return parts[-1] in {"out " + s for s in _spellings([target], values)}
     return False
 
 
