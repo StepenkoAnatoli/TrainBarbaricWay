@@ -30,10 +30,11 @@ CPU only. Python 3.11 or later.
     pip install torch --index-url https://download.pytorch.org/whl/cpu
     pip install pytest
 
-    python -m pytest tests -q                       # about 3 minutes
+    python -m pytest tests -q                       # about 6 minutes
     python -m train.run --scale smoke --arm all --budget ops   # equal compute, the spec's main comparison
     python -m train.run --scale smoke --arm all                # equal training tokens
     python -m train.report runs/smoke/ledger.jsonl
+    python -m train.exam --scale smoke --budget ops            # final exams: refuses until the validity gate passes
 
 A run that is stopped resumes from its last checkpoint when the same command is run again.
 
@@ -41,4 +42,4 @@ The `full` scale in `experiments/exp001/config.json` is the size the spec descri
 
 ## Status
 
-Specification at revision 4. CPU prototype built, independently reviewed, fixed and smoke-tested again. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
+Specification at revision 5. CPU prototype built, reviewed independently twice, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
