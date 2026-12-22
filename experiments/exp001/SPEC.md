@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 7, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 8, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -121,7 +121,7 @@ Pool size: fixed after the Stage 0 pilot so that a full-data run makes between o
 - One arithmetic range for both checkers and the tools: every number, written or computed, lies within plus or minus 10^12, or the expression is an error.
 - A second checker, written separately, re-verifies a 5% sample to catch checker bugs. Any disagreement stops the experiment until it is explained.
 - Exam items come from random seeds and templates that training never uses.
-- The development exams are generated with the training data, and their hashes are in every run's ledger record. The final exams are not generated at all until the validity gate has passed. They are fixed in advance all the same: they come from the generator's code and the data seed, and both are part of every run's fingerprint, so they cannot change between training and testing. Their hashes are recorded in the exam ledger when they are first generated.
+- The development exams are generated with the training data, and their hashes are in every run's ledger record. The final exams are not generated at all until the validity gate has passed, and they cannot be generated without a secret that only the owner holds, outside the repository. They are drawn from a random stream keyed by that secret, so without it no code, person or agent can produce them, and a wrong secret gives unrelated exams. Before any training, the owner creates the secret (`python -m train.exam --make-secret PATH`) and puts only its SHA-256 hash in the config as `final_commitment`. The config is part of every run's fingerprint, so the final exams are fixed before training without being revealed. Their content hashes are recorded in the exam ledger when they are first generated.
 - Every exam exists twice: a development copy and a final copy, drawn separately and sharing no problem instance. Training, diagnosis and the GPU pilot use only the validation split and the development copies. The final copies are sealed: the training data loader never builds them, and only a separate command builds and opens them, after the validity gate (section 9) has passed. Their starting scores are measured at that point by rebuilding each arm's untrained starting weights.
 - Settings are tuned only on the validation split. The development exams are for checking that the pipeline works and are never used to choose between arms. The final exams are run once per finished model and are never used for tuning or redesign.
 
@@ -189,7 +189,7 @@ Training efficiency, recorded for every run:
 
 Fixed here, before any run.
 
-Validity gate, checked first, on validation data only, and decided on scores measured again from the saved models rather than on any recorded number: arm M must score at least 60% on the seen-profession validation split in at least 8 of 10 seeds. The validation split is separate from every exam. No exam is run for any arm until the gate has passed, so a failed gate cannot leak exam results into a recalibration. If the gate fails, the setup is too hard or too small to show anything. One recalibration is allowed (model size, pool size, task difficulty, run length), judged on the same validation split, and all runs are then repeated from the start.
+Validity gate, checked first, on validation data only, over exactly the seeds listed in the config (`seeds`, fixed before training), and decided on scores measured again from the saved models rather than on any recorded number. Before measuring, the run folder is inventoried: anything not produced by the training command for a listed seed, such as a copied seed folder, an unfinished run or a stray file, stops the gate, every listed seed must have all five arms, and every checkpoint's weights must hash to the value recorded in its result: arm M must score at least 60% on the seen-profession validation split in at least 8 of 10 seeds. The validation split is separate from every exam. No exam is run for any arm until the gate has passed, so a failed gate cannot leak exam results into a recalibration. If the gate fails, the setup is too hard or too small to show anything. One recalibration is allowed (model size, pool size, task difficulty, run length), judged on the same validation split, and all runs are then repeated from the start.
 
 ### The six pre-declared comparisons
 
@@ -411,9 +411,21 @@ Revision 7, made after a fourth independent review of the CPU prototype.
 | Grounding tests only showed that the two checkers agree | A mutation test whose expected answer comes from how each change was made, not from either checker |
 | The checklist missed the Stage 0b ledger check, the 60-hour cap and same-GPU runs | Items 14 to 16 |
 
+Revision 8, made after a fifth independent review of the CPU prototype.
+
+| Issue raised | Change |
+|---|---|
+| Final exams could be generated by calling the generator directly | Final exams are drawn from a stream keyed by an owner-held secret outside the repository; only its hash is in the config. Without the secret they cannot be produced. |
+| A copied seed folder (`seed00`) counted as another seed | The gate uses the config's fixed seed list. The run folder is inventoried, and anything unexpected stops the gate. |
+| The disk scan was not a complete inventory | Every entry must be a ledger, a listed seed folder, a core or a correctly named finished run. Every listed seed needs all five arms. Ledger records without a run on disk stop the gate. |
+| Checkpoint weights were not bound to their result | Each result records a hash of the final weights, checked before measuring |
+| The smoke report's comparison with an earlier ledger was ambiguous | It names the commit that holds that ledger |
+| Mutation tests used only training items | Half the items now come from the three-rule development exam |
+| The checklist lacked the seed list, isolation tests, inventory tests and the owner's authorisation | Items 17 to 20 |
+
 ## 18. Checklist before the first GPU run
 
-No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 16 are requirements stated elsewhere in this spec, listed here so that this one checklist is complete.
+No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 20 are requirements stated elsewhere in this spec or added by the reviews, listed here so that this one checklist is complete.
 
 Changes to what the exams measure, to be built and tested on CPU first:
 
@@ -439,3 +451,7 @@ Requirements from elsewhere in this spec:
 14. Stage 0b ledger check: every finished CPU test run has exactly one matching ledger record, and the duplicate, interrupted-write and forged-record tests pass (section 14).
 15. The 60 GPU-hour hard cap (section 7) is tracked across everything: pilot, core training, comparison runs, evaluation, final exams and retention. Free credits count against it just as paid hours do. Work stops when the cap is reached.
 16. The GPU model is recorded in every run's ledger record, and a run made on any model other than the frozen pilot GPU is left out of every comparison (section 12).
+17. The config's seed list for the `full` scale is fixed, and the tests that a copied or unlisted seed folder stops the gate pass.
+18. The owner has created the final-exam secret outside the repository and put its commitment in the `full` config before any training. Nobody else has seen the secret. The tests that the final exams cannot be produced without it pass.
+19. The run-folder inventory tests pass: stray files and folders, unfinished runs, missing arms, ledger records without runs, and swapped weights all stop the gate.
+20. The owner has given written approval for the GPU pilot, naming the exact commit to run, and that commit is recorded in the ledger.

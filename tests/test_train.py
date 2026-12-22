@@ -232,10 +232,19 @@ def test_a_crash_between_result_and_ledger_is_repaired(tmp_path):
 
 @pytest.fixture(scope="module")
 def strict_run(tmp_path_factory):
-    """One arm M run under a pass mark no model can reach."""
+    """All five arms, under a pass mark no model can reach."""
     out = tmp_path_factory.mktemp("strict")
-    run_arm("M", 0, "tiny_strict", out)
+    for name in sorted(ARMS):
+        run_arm(name, 0, "tiny_strict", out)
     return out
+
+
+@pytest.fixture()
+def secret_file(tmp_path):
+    from conftest import TEST_SECRET
+    path = tmp_path / "secret.txt"
+    path.write_text(TEST_SECRET)
+    return path
 
 
 def test_final_exams_stay_sealed_until_the_gate_passes(strict_run, tmp_path):
@@ -296,7 +305,7 @@ def test_the_gate_threshold_cannot_be_overridden_in_code():
     import inspect as _inspect
     from train.exam import gate, run_exams
     assert list(_inspect.signature(gate).parameters) == ["scores", "cfg"]
-    assert list(_inspect.signature(run_exams).parameters) == ["scale", "out", "budget_by"]
+    assert list(_inspect.signature(run_exams).parameters) == ["scale", "out", "budget_by", "secret_file"]
 
 
 def test_training_never_evaluates_a_final_exam(tmp_path, monkeypatch):
@@ -367,14 +376,14 @@ def test_a_complete_record_that_only_lost_its_newline_is_kept(tmp_path):
     assert not (tmp_path / "ledger.jsonl.partial").exists()
 
 
-def test_final_exams_open_once_the_gate_passes(tiny_runs):
+def test_final_exams_open_once_the_gate_passes(tiny_runs, secret_file):
     from train.exam import run_exams
     out, runs = tiny_runs
-    results = run_exams("tiny", out, budget_by="tokens")  # the tiny gate is set to 0
+    results = run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)  # the tiny gate is set to 0
     assert sorted(r["arm"] for r in results) == sorted(runs)
     for r in results:
         assert set(r["final"]) == set(gen.EXAMS) and set(r["start"]) == set(gen.EXAMS)
-    again = run_exams("tiny", out, budget_by="tokens")
+    again = run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)
     lines = (out / "tiny" / "exam_ledger.jsonl").read_text().splitlines()
     assert len(lines) == len(runs)
     assert [r["final"]["unseen"]["score"] for r in again] == [r["final"]["unseen"]["score"] for r in results]
@@ -382,7 +391,7 @@ def test_final_exams_open_once_the_gate_passes(tiny_runs):
 
 def test_the_gate_needs_enough_seeds():
     from train.exam import gate
-    cfg = {"gate_score": 60, "gate_seeds": 10}
+    cfg = {"gate_score": 60, "seeds": list(range(10))}
     assert not gate([70] * 9, cfg)[0]
     assert gate([70] * 8 + [50] * 2, cfg)[0]
     assert not gate([70] * 7 + [50] * 3, cfg)[0]
@@ -408,3 +417,100 @@ def test_operation_estimate_counts_padding_attention_and_router():
     lone = Arm("A", 100, cfg["dim"], cfg["heads"], cfg["module_params"])
     lone.router = None
     assert step_ops(core, routed, 8, 40) > step_ops(core, lone, 8, 40)  # the router is counted
+
+
+def _copy(src, dst):
+    import shutil
+    shutil.copytree(src, dst)
+    return dst
+
+
+def test_a_copied_seed_folder_is_not_counted_as_another_seed(tiny_runs, tmp_path, secret_file):
+    import shutil
+    from train.exam import EvidenceMismatch, run_exams
+    out = _copy(tiny_runs[0], tmp_path / "alias")
+    shutil.copytree(out / "tiny" / "seed0", out / "tiny" / "seed00")
+    with pytest.raises(EvidenceMismatch, match="seed00"):
+        run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)
+
+
+@pytest.mark.parametrize("change", ["stray file", "stray folder", "unfinished run", "oddly named run", "unlisted seed"])
+def test_anything_unexpected_in_the_run_folder_stops_the_exams(tiny_runs, tmp_path, secret_file, change):
+    from train.exam import EvidenceMismatch, run_exams
+    out = _copy(tiny_runs[0], tmp_path / "inv")
+    seed = out / "tiny" / "seed0"
+    if change == "stray file":
+        (out / "tiny" / "notes.txt").write_text("x")
+    elif change == "stray folder":
+        (seed / "backup").mkdir()
+    elif change == "unfinished run":
+        (seed / "M-pool0.5").mkdir()
+    elif change == "oddly named run":
+        _copy(seed / "M", seed / "M-pool1.0")
+    else:
+        _copy(seed, out / "tiny" / "seed1")
+    with pytest.raises(EvidenceMismatch):
+        run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)
+
+
+def test_a_missing_arm_stops_the_exams(tiny_runs, tmp_path, secret_file):
+    import shutil
+    from train.exam import GateClosed, run_exams
+    out = _copy(tiny_runs[0], tmp_path / "missing")
+    shutil.rmtree(out / "tiny" / "seed0" / "B")
+    lines = [l for l in (out / "tiny" / "ledger.jsonl").read_text().splitlines() if '"tiny-seed0-B"' not in l]
+    (out / "tiny" / "ledger.jsonl").write_text("\n".join(lines) + "\n")
+    with pytest.raises(GateClosed, match="all five"):
+        run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)
+
+
+def test_a_ledger_record_with_no_run_on_disk_stops_the_exams(tiny_runs, tmp_path, secret_file):
+    import shutil
+    from train.exam import EvidenceMismatch, run_exams
+    out = _copy(tiny_runs[0], tmp_path / "extra")
+    shutil.rmtree(out / "tiny" / "seed0" / "B")
+    with pytest.raises(EvidenceMismatch):
+        run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)
+
+
+def test_swapped_weights_under_the_same_fingerprint_are_caught(tiny_runs, tmp_path, secret_file):
+    import torch
+    from train.exam import EvidenceMismatch, run_exams
+    from train.run import load_checkpoint
+    out = _copy(tiny_runs[0], tmp_path / "swap")
+    ckpt = out / "tiny" / "seed0" / "T" / "ckpt"
+    saved = load_checkpoint(ckpt)
+    saved["model"] = {k: v + 0.01 for k, v in saved["model"].items()}  # different weights, same fingerprint field
+    torch.save(saved, ckpt / "latest.pt")
+    with pytest.raises(EvidenceMismatch, match="weights"):
+        run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)
+
+
+def test_the_secret_is_needed_after_the_gate_and_must_match(tiny_runs, tmp_path):
+    from train.exam import SecretRefused, run_exams
+    out = _copy(tiny_runs[0], tmp_path / "secret")
+    for leftover in (out / "tiny").glob("exam_ledger.jsonl*"):  # from an earlier test that opened the exams
+        leftover.unlink()
+    with pytest.raises(SecretRefused):
+        run_exams("tiny", out, budget_by="tokens")
+    wrong = tmp_path / "wrong.txt"
+    wrong.write_text("y" * 64)
+    with pytest.raises(SecretRefused, match="commitment"):
+        run_exams("tiny", out, budget_by="tokens", secret_file=wrong)
+    assert not (out / "tiny" / "exam_ledger.jsonl").exists()
+
+
+def test_smoke_has_no_final_exams_to_open():
+    assert load_config("smoke")["final_commitment"] is None
+    assert load_config("full")["final_commitment"] is None  # the owner sets this before any real training
+
+
+def test_a_secret_is_never_written_inside_the_repository(tmp_path):
+    from train.exam import make_secret
+    with pytest.raises(SystemExit):
+        make_secret(ROOT / "secret.txt")
+    commitment = make_secret(tmp_path / "s.txt")
+    from tasks import gen as _gen
+    assert _gen.commitment((tmp_path / "s.txt").read_text().strip()) == commitment
+    with pytest.raises(SystemExit):
+        make_secret(tmp_path / "s.txt")  # never overwrites

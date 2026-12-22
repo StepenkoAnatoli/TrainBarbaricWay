@@ -58,6 +58,17 @@ def source_hash(root=ROOT):
     return digest.hexdigest()[:16]
 
 
+def state_hash(state_dict):
+    """SHA-256 of a model's weights, independent of how the file was written."""
+    digest = hashlib.sha256()
+    for key in sorted(state_dict):
+        tensor = state_dict[key].detach().cpu().contiguous()
+        digest.update(key.encode())
+        digest.update(str(tuple(tensor.shape)).encode())
+        digest.update(tensor.numpy().tobytes())
+    return digest.hexdigest()
+
+
 def git_dirty():
     try:
         out = subprocess.run(["git", "status", "--porcelain", "--", *SOURCE_DIRS, "experiments/exp001/config.json"],
@@ -695,6 +706,7 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
         "dev_unseen_gain_points": round(gain, 2),
         "dev_unseen_gain_per_cpu_hour": round(gain / hours, 2) if hours else None,
         "checkpoint": str(folder / "ckpt" / "latest.pt"),
+        "checkpoint_sha": state_hash(arm.state_dict()),
     }
     if name == "M":
         result["validity_gate_val_score"] = final["val"]["score"]
