@@ -387,6 +387,33 @@ def _pct(part, whole):
     return round(100 * part / whole, 2) if whole else None
 
 
+def paired(items, grades):
+    """Apply pair scoring to check items (spec 19.1).
+
+    A check item keeps its credit only if its twin, the same problem with the
+    other proposal, is also answered correctly at the same level. A check item
+    whose twin is not in `items` gets no credit. Other items are unchanged.
+    Each grade is (correct, declined, answer, consistent, grounded).
+    """
+    by_pair = {}
+    for index, item in enumerate(items):
+        if item.get("pair"):
+            by_pair.setdefault(item["pair"], []).append(index)
+    out = list(grades)
+    for index, item in enumerate(items):
+        if not item.get("pair"):
+            continue
+        twins = [j for j in by_pair[item["pair"]] if j != index]
+        correct, declined, answer, consistent, grounded = grades[index]
+        if len(twins) != 1:
+            correct = consistent = grounded = False
+        else:
+            other = grades[twins[0]]
+            correct, consistent, grounded = correct and other[0], consistent and other[3], grounded and other[4]
+        out[index] = (correct, declined, answer, consistent, grounded)
+    return out
+
+
 def evaluate_items(arm, core, data, items, cfg):
     """Score items with checker 1 and re-verify every twentieth with checker 2.
 
@@ -401,14 +428,18 @@ def evaluate_items(arm, core, data, items, cfg):
     stats = {"n": len(items), "grounded": 0, "consistent": 0, "answer_correct": 0, "unanswerable": 0,
              "declined_right": 0, "wrongly_declined": 0, "confident_errors": 0, "second_checked": 0}
     groups = {}
+    grades = []
     for index, (item, out) in enumerate(zip(items, outputs)):
         graded = check1.grade(out, item)
-        ok, declined, answer, consistent, grounded = graded
         if index % 20 == 0:
             again = check2.grade(out, item)
             stats["second_checked"] += 1
             if graded != again:
                 raise RuntimeError(f"checkers disagree on {item['id']}: {graded} vs {again}")
+        grades.append(graded)
+    grades = paired(items, grades)
+    for item, out, graded in zip(items, outputs, grades):
+        ok, declined, answer, consistent, grounded = graded
         stats["grounded"] += grounded
         stats["consistent"] += consistent
         stats["answer_correct"] += ok

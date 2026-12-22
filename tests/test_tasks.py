@@ -69,8 +69,9 @@ def test_no_problem_is_shared_between_training_validation_and_exams(data):
     for split, items in data.items():
         for item in items:
             key = gen.canonical(item)
-            assert key not in seen, (split, seen.get(key))
-            seen[key] = split
+            owner = (split, item["pair"] or item["id"])  # the two twins of a check pair are one problem
+            assert seen.get(key, owner) == owner, (split, seen.get(key))
+            seen[key] = owner
 
 
 def test_reordered_facts_and_extra_facts_are_the_same_problem():
@@ -263,10 +264,61 @@ def _check_items(data, wrong=True, steps=2):
             and (i["wrong_step"] is not None) == wrong and len(i["chain"]) == steps]
 
 
-def test_about_a_quarter_of_proposals_are_entirely_right(data):
-    checks = [i for split in data.values() for i in split if i["task"] == "check" and i["answerable"]]
-    share = sum(i["wrong_step"] is None for i in checks) / len(checks)
-    assert abs(share - gen.CHECK_ALL_RIGHT) < 0.04, share
+def test_check_items_come_in_pairs_that_differ_only_in_the_proposal(data):
+    for split, items in data.items():
+        pairs = {}
+        for item in items:
+            if item["task"] == "check":
+                assert item["pair"], item["id"]
+                pairs.setdefault(item["pair"], []).append(item)
+            else:
+                assert item["pair"] is None
+        for pair in pairs.values():
+            assert len(pair) == 2, (split, pair[0]["pair"])
+            right, wrong = sorted(pair, key=lambda i: i["wrong_step"] is not None)
+            assert right["wrong_step"] is None and wrong["wrong_step"] is not None
+            a, b = right["prompt"], wrong["prompt"]
+            assert a[: a.index("proposed")] == b[: b.index("proposed")] and a[a.index("ask"):] == b[b.index("ask"):]
+            assert gen.canonical(right) == gen.canonical(wrong)
+
+
+def test_check_items_are_still_about_three_in_ten(data):
+    share = sum(i["task"] == "check" for i in data["train"]) / len(data["train"])
+    assert 0.26 < share < 0.36, share
+
+
+def _rules_before_out(item):
+    tokens = gen.target_for(item, "rules")[0]
+    return " ".join(tokens[: tokens.index("out")])
+
+
+def test_fixed_check_answers_score_nothing_once_paired(data):
+    from train.run import paired
+    items = [i for i in data["dev_seen"] if i["task"] == "check" and i["answerable"]]
+    assert items
+    strategies = {
+        "always ok, program": lambda i: "run : out ok end",
+        "always ok, worked": lambda i: "work : x = calc ( 1 ) = 1 ; answer ok",
+        # the shortcut arm C found: copy the rules, then name the last step as wrong
+        "copy rules, blame last step": lambda i: _rules_before_out(i) + f" out wrong {i['target']} end",
+        "copy rules, blame first step": lambda i: _rules_before_out(i) + f" out wrong {i['chain'][0]} end",
+    }
+    for label, make in strategies.items():
+        outs = [(make(i) + " <eos>").split() for i in items]
+        raw = [check1.grade(o, i) for o, i in zip(outs, items)]
+        assert raw == [check2.grade(o, i) for o, i in zip(outs, items)]
+        scored = paired(items, raw)
+        assert sum(g[0] for g in scored) == 0, label
+        if label.startswith("copy"):
+            assert sum(g[4] for g in raw) > 0, label  # unpaired, the shortcut would have scored
+
+
+def test_a_check_item_without_its_twin_gets_no_credit(data):
+    from train.run import paired
+    item = next(i for i in data["dev_seen"] if i["task"] == "check" and i["answerable"])
+    target = gen.target_for(item, "worked")[0]
+    alone = paired([item], [check1.grade(target, item)])
+    assert alone[0][0] is False and alone[0][4] is False
 
 
 def test_a_proposal_has_one_first_error_that_carries_forward(data):
@@ -375,9 +427,7 @@ def test_guessing_floors_are_measured_and_match_their_definition(data):
         f = floors.guessing_floor(data[split])
         assert 0 < f["grounded"] <= f["answer"] < 50, (split, f)
     checks = [i for i in data["dev_seen"] if i["task"] == "check" and i["answerable"]]
-    always_ok = floors.guessing_floor(checks)
-    right = 100 * sum(i["wrong_step"] is None for i in checks) / len(checks)
-    assert abs(always_ok["answer"] - right) < 0.01 and always_ok["grounded"] == 0
+    assert floors.guessing_floor(checks) == {"grounded": 0.0, "answer": 0.0}  # pairs defeat always-ok
 
 
 def test_mixed_name_and_value_spellings_of_the_rules_are_grounded(data):
@@ -471,7 +521,8 @@ def test_every_pair_of_splits_shares_no_instance(data):
             shared = keys[names[x]] & keys[names[y]]
             assert not shared, (names[x], names[y], len(shared))
     for split, items in data.items():
-        assert len(keys[split]) == len(items), split  # no repeats inside a split either
+        groups = {item["pair"] or item["id"] for item in items}
+        assert len(keys[split]) == len(groups), split  # no repeats inside a split, apart from twins
 
 
 def test_the_normal_data_builder_never_makes_a_final_exam():

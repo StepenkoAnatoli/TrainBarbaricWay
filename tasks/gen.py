@@ -83,9 +83,12 @@ RESERVED_PAIRS = {
 # Unseen rules whose arithmetic is the same as a training rule under new names.
 # The other unseen rules (overtime, quote) have structures no training rule has.
 TWINS = {"pay": "cost", "crew": "trips", "rebate": "vat", "order": "cost", "lease": "cost", "deposit": "vat"}
-# The share of check items whose proposed solution is entirely right. It is the
-# score of always answering "ok" on check items (spec 19.1).
-CHECK_ALL_RIGHT = 0.25
+# Check items come in pairs (spec 19.1): the same problem twice, once with an
+# entirely right proposal and once with one error, scored only if both are
+# answered correctly. A fixed answer such as always "ok" or always "wrong" then
+# scores nothing, in every answer style. A lone check item, made only outside
+# the dataset builder, is entirely right with this probability.
+CHECK_ALL_RIGHT = 0.5
 
 
 def reserved_clash(names):
@@ -182,8 +185,12 @@ def needed_inputs(chain):
     return names
 
 
-def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
-    """Build one problem. Returns a dict with the prompt and the true answer."""
+def make_item(chain, task, rng, hi=99, answerable=True, distract=True, variant=None):
+    """Build one problem. Returns a dict with the prompt and the true answer.
+
+    For a check item, `variant` "right" or "wrong" forces the proposal to be
+    entirely right or to hold one error; None picks at random.
+    """
     chain = tuple(chain)
     steps = instantiate(chain)
     needed = needed_inputs(chain)
@@ -226,7 +233,8 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True):
         # A proposed solution, one value per step. In most items one step is off,
         # and the steps after it are worked out from the wrong value.
         shown_values = list(values)
-        if rng.random() >= CHECK_ALL_RIGHT:
+        wrong = variant == "wrong" if variant else rng.random() >= CHECK_ALL_RIGHT
+        if wrong:
             wrong_step = rng.randrange(len(steps))
             env2 = dict(inputs)
             for j, (name, formula) in enumerate(steps):
@@ -364,10 +372,19 @@ STYLES = ["worked", "numeric", "rules"]
 
 
 def _sample(spec, rng):
-    task = rng.choices(TASKS, weights=[4, 3, 3])[0]
+    """One item, or for a check task a pair that differs only in the proposal."""
+    # A check task adds two items, so half the weight keeps check items at
+    # about three in ten, as before pairing.
+    task = rng.choices(TASKS, weights=[4, 1.5, 3])[0]
     answerable = rng.random() >= 0.2
     chain = rng.choice(spec["chains"])
-    return make_item(chain, task, rng, hi=spec["hi"], answerable=answerable)
+    if task != "check":
+        return [make_item(chain, task, rng, hi=spec["hi"], answerable=answerable)]
+    state = rng.getstate()
+    right = make_item(chain, task, rng, hi=spec["hi"], answerable=answerable, variant="right")
+    rng.setstate(state)  # the proposal is the last random choice, so everything else is shared
+    wrong = make_item(chain, task, rng, hi=spec["hi"], answerable=answerable, variant="wrong")
+    return [right, wrong]
 
 
 def split_specs():
@@ -426,14 +443,17 @@ def build(split, count, seed, exclude=(), name=None, stream=None):
         attempt += 1
         if attempt > count * 50:
             raise RuntimeError(f"cannot build {count} distinct items for {split}")
-        item = _sample(spec, rng)
-        key = canonical(item)
-        if key in taken:
+        group = _sample(spec, rng)
+        key = canonical(group[0])
+        if key in taken or len(items) + len(group) > count:
             continue
         taken.add(key)
-        item["id"] = f"{name}-{seed}-{len(items)}"
-        item["split"] = name
-        items.append(item)
+        pair = f"{name}-{seed}-pair{len(items)}" if len(group) == 2 else None
+        for item in group:
+            item["id"] = f"{name}-{seed}-{len(items)}"
+            item["split"] = name
+            item["pair"] = pair
+            items.append(item)
     return items
 
 
