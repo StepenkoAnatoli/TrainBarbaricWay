@@ -137,6 +137,20 @@ def test_copy_leaves_the_core_fingerprint_unchanged_but_splits_the_run():
     assert run_off != run_on     # but the two runs never collide
 
 
+def test_exam_inventory_parses_and_round_trips_copy_tags():
+    """train.exam's folder-name parser understands the -copy suffix run_tag writes."""
+    from train.exam import TAG
+    from train.run import run_tag
+    for arm in ("M", "B"):
+        for copy in (False, True):
+            for pool, budget in [(1.0, "tokens"), (0.5, "ops")]:
+                name = run_tag(arm, pool, budget, copy)
+                m = TAG.fullmatch(name)
+                assert m and m["arm"] == arm and bool(m["copy"]) == copy, name
+                assert (float(m["pool"]) if m["pool"] else 1.0) == pool, name
+                assert (m["budget"] or "tokens") == budget, name
+
+
 def test_copy_on_reuses_the_existing_core_rather_than_retraining(tmp_path):
     out = tmp_path / "runs"
     run_arm("M", 0, "tiny", out, copy=False)

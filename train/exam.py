@@ -136,9 +136,10 @@ def _evidence(out, scale, budget_by, cfg, data, source):
         if sha(matches[0]) != sha(c["result"]):
             raise EvidenceMismatch(f"the ledger record for {c['result']['run_id']} differs from its result.json")
     known = {c["result"]["run_id"] for c in checked}
+    declared = cfg.get("copy", False)
     for record in ledger:
         if record.get("run_id", "").startswith(f"{scale}-") and record.get("source_hash") == source \
-                and record.get("run_id") not in known:
+                and record.get("copy", False) == declared and record.get("run_id") not in known:
             raise EvidenceMismatch(f"the ledger lists {record.get('run_id')} but no such run is on disk")
 
     chosen = [c for c in checked if c["budget"] == budget_by and c["pool"] == 1.0]

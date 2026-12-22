@@ -11,10 +11,11 @@ gate at this CPU scale, so the copy head is promising but not yet proven useful.
 
 Measured on 22 December 2026 from 20 runs: five arms (M, T, C, A, B) × two
 conditions (copy off, copy on) × two seeds (0, 1), `--budget tokens`, on the
-revised EXP-001 prototype (base commit `e319b6d`, with this branch's uncommitted
-copy change; every run records its exact `source_hash`). All 20 are in
-`runs/exp002/ledger.jsonl`. **Cost: `billed_usd` = 0 on every run (CPU, local, no
-GPU, no network, no paid API).** Per-run wall time 77–200 s on one thread.
+EXP-001 rev-8 prototype (merged at base `487ee36`, with this branch's copy change
+on top). Every run records its exact `source_hash` and a `checkpoint_sha` of its
+weights. All 20 are in `runs/exp002/ledger.jsonl`. **Cost: `billed_usd` = 0 on
+every run (CPU, local, no GPU, no network, no paid API).** Per-run wall time
+76–195 s on one thread.
 
 ## 1. Setup held equal (checks, not claims)
 
@@ -43,19 +44,17 @@ produce such a word; a working copy head can.
 |---|---|---|
 | M | 0 / 0 | 28 / 43 |
 | T | 0 / 0 | 59 / 1 |
-| C | 0 / 0 | *(see note)* |
+| C | 0 / 0 | 22 / 14 |
 | A | 0 / 0 | 34 / 71 |
 | B | 0 / 0 | 45 / 31 |
 
 Copy-off names a prompt-only word in **0 of 150** items for every arm and every
 seed — as expected, a vocabulary head trained only on seen-profession answers
-literally cannot write an unseen-profession word. Copy-on names one in **28–71**
-items (the one outlier is arm T, seed 1, which names just 1; its copy head barely
-opened — see section 3). This is the direct evidence that the copy head does the
-one thing EXP-001 found missing (`experiments/exp001/SMOKE.md` section 5.3).
-(Arm C uses the program-style answer, so its copyable-word probe is reported with
-the others in `copy_probe`; it shows the same 0 → positive pattern where it emits
-words.)
+literally cannot write an unseen-profession word. Copy-on names one in **14–71**
+items for nine of the ten arm-seeds (the lone outlier is arm T, seed 1, which
+names just 1; its copy head barely opened — see section 3). This is the direct
+evidence that the copy head does the one thing EXP-001 found missing
+(`experiments/exp001/SMOKE.md` section 5.3).
 
 ## 3. Capability: does it raise verified (grounded) score on unseen professions? (a little)
 
@@ -93,7 +92,7 @@ of architectures is claimed from these numbers.
 ## 5. What this does and does not establish
 
 - **Establishes:** the from-scratch model, given the copy head, emits prompt-only
-  words it could never emit before (0 → 28–71 of 150), at equal parameter budget,
+  words it could never emit before (0 → 14–71 of 150), at equal parameter budget,
   on a shared frozen core, deterministically, for $0. The naming gap EXP-001
   identified is closed by the mechanism.
 - **Does not establish:** that the copy head improves end-to-end verified
