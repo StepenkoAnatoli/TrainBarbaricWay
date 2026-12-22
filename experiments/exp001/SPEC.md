@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 2, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 3, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -133,7 +133,14 @@ Primary metric, verified capability gained per GPU-hour:
 
 The unseen-profession score is the average over the two unseen professions. The starting score is measured, not assumed: before any module training, each arm's untrained modules are attached to the frozen core and run through every exam. It will not be zero. A model that declines every question already gets the unanswerable fifth right.
 
-Because budgets are equal, arms are also compared directly on final score. The metric is reported at 25%, 50%, 75% and 100% of the budget, to show which arm learns fastest. Core training cost is shared by all arms and reported separately.
+Two numbers are reported for every arm and seed, and they are not the same thing:
+
+- Gain per GPU-hour, as defined above. This decides the winner (section 9).
+- Final score on each exam. This is what a user of the model would experience. It is always reported beside the gain, and it is used for the two guard conditions in section 9, but it does not decide the winner.
+
+They can disagree, because arms can start from different scores. If the arm with the best gain is not the arm with the best final score, the write-up must say so in its first paragraph.
+
+The metric is reported at 25%, 50%, 75% and 100% of the budget, to show which arm learns fastest. Core training cost is shared by all arms and reported separately.
 
 Secondary measures, reported for every arm with a confidence interval:
 
@@ -159,32 +166,33 @@ Training efficiency, recorded for every run:
 
 Fixed here, before any run.
 
-Validity gate, checked first: arm M must score at least 60% on the seen-profession exam in at least 8 of 10 seeds. If it does not, the setup is too hard or too small to show anything, and no arm comparison is read. One recalibration is allowed (model size, pool size, task difficulty, run length), using seen-profession validation data only.
+Validity gate, checked first, on validation data only: arm M must score at least 60% on the seen-profession validation split in at least 8 of 10 seeds. The validation split is separate from every exam. No exam is run for any arm until the gate has passed, so a failed gate cannot leak exam results into a recalibration. If the gate fails, the setup is too hard or too small to show anything. One recalibration is allowed (model size, pool size, task difficulty, run length), judged on the same validation split, and all runs are then repeated from the start.
 
-### The five pre-declared comparisons
+### The six pre-declared comparisons
 
-All on the unseen-profession exam, as the difference in final score within each seed:
+All on the unseen-profession exam, as the difference in gain per GPU-hour within each seed. For the 5-point margin, each arm's gain per GPU-hour is multiplied by the nominal budget of one run, which gives its gain in points at equal budget:
 
 1. A against M
 2. B against M
 3. C against M
 4. B against A (abilities against professions)
 5. C against T (rule-writing against the interpreter alone)
+6. T against M (the interpreter alone against the plain model)
 
-Because five comparisons are made, each uses a 99% confidence interval, which keeps the chance of any false win across the family at about 5%. The interval is computed over the ten per-seed differences, with a bootstrap interval reported beside it as a check. Plain 95% intervals and the count of seeds won are reported too, for reading only.
+Because six comparisons are made, each uses a 99.17% confidence interval (0.05 divided by six on the error side), which keeps the chance of any false win across the family at no more than about 5%. The interval is computed over the ten per-seed differences, with a bootstrap interval reported beside it as a check. Plain 95% intervals and the count of seeds won are reported too, for reading only.
 
 One arm beats another only if all of these hold:
 
 1. The average difference is at least 5.0 points.
-2. The lower end of the 99% interval is above zero.
+2. The lower end of the 99.17% interval is above zero.
 3. Its seen-profession score is no more than 3.0 points lower on average.
 4. Its confident-error rate is no more than 2.0 points higher on average.
 
-Honest limits: ten seeds is still a small sample, and the interval assumes the per-seed differences are roughly bell-shaped. The 5-point margin is there so that a win is also large enough to matter. Everything outside these five comparisons, including every secondary measure and the low-data condition, is exploratory: it is reported with intervals and can suggest the next experiment, but it cannot declare a winner.
+Honest limits: ten seeds is still a small sample, and the interval assumes the per-seed differences are roughly bell-shaped. The 5-point margin is there so that a win is also large enough to matter. Everything outside these six comparisons, including every secondary measure and the low-data condition, is exploratory: it is reported with intervals and can suggest the next experiment, but it cannot declare a winner.
 
 Other fixed rules:
 
-- Arm A on an unseen profession has no matching specialist. Its fixed policy is an equal-weight combination of its two specialists. The score of its best single specialist is reported as a diagnostic and does not count toward any decision.
+- Arm A on an unseen profession has no matching specialist, and a cross-profession problem has two. On those two exams its fixed policy is an equal-weight combination of its two specialists. On every other exam its router chooses one specialist. The score of its best single specialist is reported as a diagnostic and does not count toward any decision.
 - Compression at low data: arm C at 10% of the pool is compared with arm M at the full pool on three seeds. This is exploratory and is reported as a difference with its range.
 
 Decisions:
@@ -192,7 +200,9 @@ Decisions:
 | Result | Action |
 |---|---|
 | C beats M and C beats T | Rule-writing is supported. Adopt C for Stage 2. |
-| C beats M but does not beat T | The interpreter helps; rule-writing is not shown to. Adopt the plain model with the interpreter (T) for Stage 2. |
+| C beats M but does not beat T, and T beats M | The interpreter helps; rule-writing is not shown to. Adopt the plain model with the interpreter (T) for Stage 2. |
+| C beats M but does not beat T, and T does not beat M | Adopt C for Stage 2, and state that the experiment could not separate rule-writing from the interpreter. T is never adopted without beating M. |
+| T beats M and C does not | Adopt T for Stage 2. |
 | A or B beats M | Adopt it for Stage 2. If both do, comparison 4 decides; if that is not a win either way, take the lower inference cost. |
 | Several of the above | Take the highest unseen-profession score. If within 2.0 points, take the lower inference cost, then the simpler design. |
 | Nothing beats M | Keep one plain model plus coded tools. Record the negative result. Spend nothing more on architecture until a new written hypothesis exists. |
@@ -298,9 +308,9 @@ Recorded 22 December 2026:
 
 Still open: the owner's reading of Modal's no-fee limitations before the first GPU run (section 12).
 
-## 17. Changes in revision 2
+## 17. Changes
 
-Made after an independent review of revision 1.
+Revision 2, made after an independent review of revision 1.
 
 | Issue raised | Change |
 |---|---|
@@ -310,3 +320,12 @@ Made after an independent review of revision 1.
 | Starting score assumed to be zero | Starting score measured for every arm, seed and exam |
 | Only unseen professions tested generalisation | Added new-rule-combination and cross-profession exams |
 | Efficiency recorded only as GPU-seconds | Tokens, estimated operations, GPU-seconds and billed money recorded per run |
+
+Revision 3, made after an independent review of revision 2.
+
+| Issue raised | Change |
+|---|---|
+| Arm T could be adopted without being shown to beat M | T against M added as a sixth comparison; T is adopted only if it beats M; intervals widened from 99% to 99.17% for six comparisons |
+| The validity gate read exam results, so a recalibration could be shaped by them | The gate now uses a separate validation split, and no exam is run until it passes |
+| The primary metric was gain, but the win rule used final score | Gain per GPU-hour decides the winner; final score is reported beside it and used only for the guard conditions |
+| Arm A's policy on cross-profession problems was not stated | Equal-weight combination, as on unseen professions |
