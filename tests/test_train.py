@@ -487,11 +487,12 @@ def test_swapped_weights_under_the_same_fingerprint_are_caught(tiny_runs, tmp_pa
 
 
 def test_the_secret_is_needed_after_the_gate_and_must_match(tiny_runs, tmp_path):
+    """The tiny gate is 0, so the gate passes and the secret is the only thing left in the way."""
     from train.exam import SecretRefused, run_exams
     out = _copy(tiny_runs[0], tmp_path / "secret")
     for leftover in (out / "tiny").glob("exam_ledger.jsonl*"):  # from an earlier test that opened the exams
         leftover.unlink()
-    with pytest.raises(SecretRefused):
+    with pytest.raises(SecretRefused, match="the gate passed"):
         run_exams("tiny", out, budget_by="tokens")
     wrong = tmp_path / "wrong.txt"
     wrong.write_text("y" * 64)

@@ -36,7 +36,7 @@ CPU only. Python 3.11 or later.
     python -m train.report runs/smoke/ledger.jsonl
     python -m train.exam --scale smoke --budget ops            # final exams: refuses until the validity gate passes
 
-The final exams of a real experiment are drawn from a secret only the owner holds. Before any training, the owner runs `python -m train.exam --make-secret PATH` with a path outside the repository, and puts the printed commitment in the config. Nobody else should ever see that file.
+The final exams of a real experiment are drawn from a secret only the owner holds. Before any training, the owner runs `python -m train.exam --make-secret PATH` with a path outside the repository, and puts the printed commitment in the config. Nobody else should ever see that file. Calling the generator with any other secret produces different, unrelated exams; it never produces the committed ones.
 
 A run that is stopped resumes from its last checkpoint when the same command is run again.
 
