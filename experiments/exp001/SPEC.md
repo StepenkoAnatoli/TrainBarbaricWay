@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 4, same day (changes listed in section 17).
+Written: 22 December 2026. Revision 5, same day (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -33,7 +33,7 @@ What "learning by compression" means here, concretely: arms M, A and B write out
 - The same frozen core model per seed (section 4).
 - The same pool of training problems. Only the form of the target answer and the way problems are split between modules differ.
 - The same number of trainable parameters outside the core: 3.0M in total per arm (M, T and C: 1 × 3.0M; A: 2 × 1.5M; B: 3 × 1.0M). Routers count inside this total.
-- The same compute budget per run, measured in estimated training operations, within 2%. Arms A and B run one module per example, so at equal compute they process more training tokens than M, T and C. A second set of runs at equal training tokens is reported beside it as exploratory (section 9). GPU-seconds are recorded for every run on one fixed GPU model, and the primary metric divides by them.
+- The same compute budget per run, measured in estimated training operations on the padded batches actually processed, including attention and the router, within 2% (formula stored with each run). Arms A and B run one module per example, so at equal compute they process more training tokens than M, T and C. A second set of runs at equal training tokens is reported beside it as exploratory (section 9). GPU-seconds are recorded for every run on one fixed GPU model, and the primary metric divides by them. The estimate is an approximation: in the GPU pilot, if measured seconds per run differ by more than 10% between arms at equal estimated operations, the budgets are recalibrated on measured time before any comparison.
 - Every arm may call `calc(expression)`. Arms T and C use the same interpreter, limited to arithmetic, named values and simple conditions. It can compute nothing that a sequence of `calc` calls cannot.
 - The same briefing text at test time for an unseen profession (section 5).
 
@@ -96,7 +96,7 @@ The generator holds a list of ordered rule pairs (A, B) reserved for the combina
 
 Tests check all three against the full prompt text, not only the chain.
 
-Two problems are the same problem if they have the same rules to solve, the same relevant facts, the same task, the same missing value and the same proposed answer. Fact order, rule order and irrelevant facts do not count. No problem is shared between training, validation and any exam under that definition.
+Two items are the same problem instance if they apply the same rules to the same input values. Task type, the proposed value of a check item, which input is withheld, fact order, rule order and irrelevant facts do not count. So a solve item and a check item on the same rules and values are one instance. No instance is shared between training, validation and any exam.
 
 Four of the six unseen-profession rules compute exactly what a training rule computes, under new names (payroll pay and pricing order match inventory cost, payroll crew matches inventory trips, pricing rebate matches bookkeeping vat). Two (overtime and quote) have structures no training rule has. Every unseen item is tagged renamed or novel by its rules, and the two groups are reported separately. A test proves the four twins compute the same thing.
 
@@ -110,13 +110,20 @@ Pool size: fixed after the Stage 0 pilot so that a full-data run makes between o
 ## 6. Independent evaluation
 
 - Answers are verified by a checker program that computes the exact result. No model grades any answer.
-- Two scores per item. Answer correct: the final answer matches. Verified: the answer matches and the reasoning that produced it checks out. For a worked answer, every calculation shown must equal its expression and the final answer must be the last result. For a program, running it is the reasoning. A decline or a plan has no reasoning to check. Verified is the score used everywhere in this spec; the answer-only score is reported beside it.
-- Outputs must follow a declared grammar exactly (`missing NAME`, `plan : NAME then NAME`, `run : PROGRAM end`, `work : STEPS ; answer VALUE`). Anything else scores zero.
+- Three scores per item, each including the one before:
+  - Answer correct: the final answer matches.
+  - Consistent: the arithmetic shown checks out. Every calculation in a worked answer equals its expression and the answer is the last result; for a check item the last step is a comparison whose result is 0 or 1. A program must run.
+  - Grounded: the reasoning follows the problem's own rules. There is exactly one step per rule to apply, in order, named after the rule, and each step's expression is that rule's formula with every input written either as its name or as its value. For a check item, the comparison is the last result against the proposed value. A decline or a plan has no reasoning to check, so for those grounded means correct.
+- Grounded is the score used everywhere in this spec ("verified" in earlier revisions); the other two are reported beside it. A correct constant such as `run : out 4 2 end`, or a calculation that reaches the answer without using the rules, is correct but not grounded.
+- Grounded is strict on purpose: an equivalent but rearranged formula (inputs in another order, say) is not grounded. The training targets use the stated form, so every arm is taught the form it is graded on.
+- Outputs must follow a declared grammar exactly (`missing NAME`, `plan : NAME then NAME`, `run : PROGRAM end`, `work : STEPS ; answer VALUE`) and end with the end-of-output token. An output that never ends, or any malformed step, scores zero.
+- One list of reserved words (`if else out end run calc missing plan then work answer is ok wrong`) that can never be names. A name is lowercase letters only. Both checkers hold this list separately, and a test checks they match.
 - One arithmetic range for both checkers and the tools: every number, written or computed, lies within plus or minus 10^12, or the expression is an error.
 - A second checker, written separately, re-verifies a 5% sample to catch checker bugs. Any disagreement stops the experiment until it is explained.
 - Exam items come from random seeds and templates that training never uses.
 - Exam files are generated and their hashes written to the ledger before any training starts.
-- Settings are tuned only on a validation split of the training professions. The other exams are run once per finished model and are never used for tuning.
+- Every exam exists twice: a development copy and a final copy, drawn separately and sharing no problem instance. Training, diagnosis and the GPU pilot use only the validation split and the development copies. The final copies are sealed: they are opened only by a separate command, after the validity gate (section 9) has passed, and the code refuses to open them before that. Their starting scores are measured at that point by rebuilding each arm's untrained starting weights.
+- Settings are tuned only on the validation split. The development exams are for checking that the pipeline works and are never used to choose between arms. The final exams are run once per finished model and are never used for tuning or redesign.
 
 ## 7. Seeds, runs and budget
 
@@ -138,7 +145,7 @@ These hours are planning figures chosen for this spec, not measurements. The pil
 
 ## 8. What is measured
 
-Primary metric, verified capability gained per GPU-hour, using the verified score (section 6):
+Primary metric, verified capability gained per GPU-hour, using the grounded score (section 6) on the final exams:
 
     (final score on the unseen-profession exam − starting score on the same exam)
     divided by
@@ -234,7 +241,7 @@ Rented GPUs can be taken away mid-run, so every run must survive that.
 
 - Save every 10 minutes and on a termination signal.
 - A checkpoint holds: module weights, optimiser and schedule state, step count, position in the data, all random-number states, and GPU-seconds used so far.
-- Every checkpoint, finished core, starting-score file and result file carries a fingerprint of the configuration, the data and vocabulary hashes, the seed, the arm and the code commit. A file whose fingerprint does not match the current run is refused, never resumed. Uncommitted edits do not change the commit, so the run must start from a clean checkout.
+- Every checkpoint, finished core, starting-score file and result file carries a fingerprint of the configuration, the data and vocabulary hashes, the seed, the arm and a hash of the contents of every source file that can change training or grading. A file whose fingerprint does not match the current run is refused, never resumed. An uncommitted edit changes the hash, so it is refused too. The git commit and whether the tree was clean are recorded beside it.
 - Write to a temporary file, then rename, so a kill during saving cannot leave a broken file. This applies to checkpoints, the finished core and every result file. Keep the last two checkpoints; if the newest cannot be read, resume from the previous one.
 - Copy checkpoints off the rented machine as they are written.
 - GPU-seconds count only time actually spent training, so an interrupted run is not penalised or favoured.
@@ -242,7 +249,7 @@ Rented GPUs can be taken away mid-run, so every run must survive that.
 
 ## 11. Run ledger
 
-One line per run in `experiments/exp001/ledger.jsonl`: run id, arm, seed, git commit, config hash, data hash, exam hashes, GPU model, provider, the provider terms URL and the date they were read, training tokens, estimated operations, GPU-seconds, billed amount (free credit and cash separately), checkpoint location, starting scores and final scores on every exam.
+One line per run in `experiments/exp001/ledger.jsonl`, written once per run id and fingerprint. If a run is killed after its result is saved but before its ledger line is written, running the same command again adds the missing line, and never a second copy. Final-exam results go to a separate exam ledger the same way. Each line holds: run id, arm, seed, git commit, config hash, data hash, exam hashes, GPU model, provider, the provider terms URL and the date they were read, training tokens, estimated operations, GPU-seconds, billed amount (free credit and cash separately), checkpoint location, starting scores and final scores on every exam.
 
 Every number in the results write-up must cite a run id from this ledger. Anything inferred and not measured is marked as inferred.
 
@@ -368,10 +375,31 @@ Revision 4, made after an independent review of the CPU prototype.
 | The low-data condition still built the core on the full pool | Stated as module-level data efficiency |
 | The smoke report overstated why unseen scores were zero | Corrected in the smoke report |
 
+Revision 5, made after a second independent review of the CPU prototype.
+
+| Issue raised | Change |
+|---|---|
+| A correct constant, or arithmetic that ignored the rules, still verified | Three scores: answer, consistent, grounded. Grounded requires one step per rule, in order, following each rule's formula. Both checkers implement it differently. |
+| A check item verified with a "comparison" that compared nothing | Grounded requires comparing the last result with the proposed value; consistent requires a 0 or 1 result |
+| The fingerprint missed uncommitted source edits | Fingerprint from the contents of every source file and the config |
+| A crash after the result file could drop the ledger line for good | Ledger written once per run id and fingerprint, repaired on rerun |
+| Final exams were evaluated during training, before the gate | Development and final copies of every exam; final copies sealed until the gate passes, enforced in code |
+| The checkers disagreed on reserved words | One reserved-word list, held separately by both checkers, with a test |
+| Outputs without an end were accepted | The end-of-output token is required |
+| The operation estimate ignored padding, attention and the router | Estimate on padded batches with attention and router terms; GPU-time recalibration rule in section 2 |
+| A solve item and an exam check item could share rules and values | Instances are defined without task type |
+| The smoke report overstated what verified credit shows | Corrected in the smoke report |
+
 ## 18. Accepted changes not yet built
 
-These come from the same review and are accepted. They change what the exams measure, so they must be built and tested on CPU before any GPU run:
+These come from the reviews and are accepted. They change what the exams measure, so they must be built and tested on CPU before any GPU run:
 
 1. Check items name the wrong step and its correct value, instead of answering only ok or wrong. As built, a check item can be guessed half the time.
 2. A renaming diagnostic: train and test on rules and facts with randomly drawn names from a held-out list. It separates failing to copy unfamiliar names from failing to apply a rule. This replaces the earlier idea of putting unseen-profession words into training answers, which would expose exam vocabulary.
 3. A development-transfer exam: a fifth profession used only to check, before any comparison, that the plain model beats the guessing floor on an unfamiliar profession. The final unseen exam is never used to redesign anything.
+
+Also required before any GPU run, from the second review. These need no change to what is measured, only building:
+
+4. Retention runs and the cross-seed statistics of section 9 (intervals, the six comparisons).
+5. Time-based checkpoints on the GPU machine, copied off it as they are written, with the resume test repeated on the GPU.
+6. A reproducibility check on the chosen GPU, since GPU arithmetic may not repeat bit for bit.
