@@ -2,26 +2,148 @@
 
 Date: 22 December 2026. CPU only, no GPU, no paid compute, no pretrained weights.
 
-This is a smoke test. It proves that the generator, the checkers, all five arms, checkpointing and the ledgers work end to end. It is not a comparison of architectures, and nothing below should be read as one: the validity gate failed, there are two seeds, and the models are about 0.2M parameters against the spec's 11M.
+This is a smoke test. It proves that the generator, the checkers, all five arms, the exams, the gates, checkpointing and the ledgers work end to end. It is not a comparison of architectures: the validity gate failed, there are two seeds, and the models are about 0.2M parameters against the spec's 11M.
 
-This is the third version of this report, with addenda after the third, fourth and fifth reviews (sections 8 to 10). The prototype has had five independent reviews, of `98b9257`, `9acc76e`, `64a058b`, `ad191a5` and `e319b6d`; section 2 lists the second review's findings and what changed. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at commit `340ed5e` from a clean tree (the ledger records `git_dirty: false` and source hash `d4a52d6a553fed2d` for all 20 runs), with:
+This is the fourth version of this report. It covers the exam redesign of spec section 19 (checklist items 1 to 3), built at `15cfa9d`. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at that commit from a clean tree (the ledger records `git_dirty: false` and source hash `ef3114e5bca04d7d` for all 20 runs), with:
 
     python -m train.run --scale smoke --arm all --seed 0 --budget ops
     python -m train.run --scale smoke --arm all --seed 1 --budget ops
     python -m train.run --scale smoke --arm all --seed 0
     python -m train.run --scale smoke --arm all --seed 1
 
-The tables are printed by `python -m train.report experiments/exp001/smoke/ledger.jsonl`. Examples of model output in section 5 come from reloading the saved models; they are not in the ledger.
+Tables are printed by `python -m train.report experiments/exp001/smoke/ledger.jsonl`. The breakdowns of model output in section 4 come from reloading the saved models; they are not in the ledger.
 
-All scores here are on the validation split and the **development** copies of the exams. The final exams were never built: `python -m train.exam --scale smoke --budget ops` inventoried the run folder, checked every checkpoint's weights against its result, measured arm M's validation score again from both saved models, found it matched the recorded 20 and 25, and refused with "arm M reached 60 on validation in 0 of 2 seeds".
+The final exams were never built. `python -m train.exam --scale smoke` refused at both budgets: arm M reached 60 on validation in 0 of 2 seeds, measured again from the saved models. The smoke scale has no final-exam secret in any case.
 
 ## 1. Tests
 
-`python -m pytest tests -q` gave `68 passed in 349.35s` on 2 CPU cores at commit `6fe4784`, `79 passed in 257.62s` after the round-3 changes in section 8, `89 passed in 251.33s` at `1206945` after the round-4 changes in section 9, and `103 passed in 336.30s` at `340ed5e` after the round-5 changes in section 10.
+`python -m pytest tests -q` gives `113 passed in 564.75s` on 2 CPU cores, at `15cfa9d`.
 
-Each round-2 finding that can be shown on the reviewed commit `9acc76e` was reproduced there before any change: the bare-constant program and the fabricated one-step calculation both got verified credit, the invalid comparison verified a check item, the checkers split on `answer` as a name, an output without `<eos>` was accepted, and 7 seen-exam items reused a training item's rules and values under another task. Running the new test file against `9acc76e` fails 34 of 44 tests, but most of those fail on the new data layout and the new five-part grade rather than on the bugs, so that run is not offered as evidence.
+## 2. What the redesign changed
 
-## 2. Second review of `9acc76e`: findings and fixes
+| Item | Built |
+|---|---|
+| Check items (spec 19.1) | The prompt shows a full proposed solution, one value per step. A quarter are entirely right; the rest have one wrong step, with later steps worked out from it. The answer is `ok` or `wrong NAME VALUE`. Worked answers write the value; programs end `out ok` or `out wrong NAME` and the interpreter supplies the value. |
+| Renaming diagnostic (19.2) | `dev_renamed`: the six training rules with every name replaced by a made-up one. The made-up names appear in training prompts only as irrelevant facts. |
+| Transfer profession (19.3) | `dev_transfer`: a fifth profession, rentals, with two renamed-structure rules and one new structure, and a second gate before any final exam. |
+| Guessing floors (19.3) | Every split's floor measured from fixed strategies that compute nothing, recorded with every run and printed in every report. |
+
+## 3. Results
+
+### 3.1 Equal compute, grounded score, percent
+
+Exam columns are development copies. The first row is each exam's guessing floor.
+
+| Run id | Budget | Validation | Seen | Harder | Combo | Cross | Unseen | Renamed | Transfer | Unseen gain |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| *guessing floor* | | 15 | 28 | 6 | 5 | 5 | 14 | 16 | 9 | |
+| smoke-seed0-A-ops | ops | 27 | 44 | 1 | 6 | 3 | 0 | 0 | 0 | +0 |
+| smoke-seed1-A-ops | ops | 31 | 47 | 2 | 4 | 2 | 0 | 0 | 0 | +0 |
+| smoke-seed0-B-ops | ops | 18 | 20 | 0 | 8 | 1 | 0 | 0 | 0 | +0 |
+| smoke-seed1-B-ops | ops | 18 | 19 | 2 | 8 | 3 | 0 | 0 | 0 | +0 |
+| smoke-seed0-C-ops | ops | 75 | 86 | 4 | 3 | 6 | 0 | 0 | 0 | +0 |
+| smoke-seed1-C-ops | ops | 74 | 77 | 1 | 8 | 6 | 0 | 0 | 0 | +0 |
+| smoke-seed0-M-ops | ops | 28 | 46 | 0 | 8 | 7 | 0 | 0 | 0 | +0 |
+| smoke-seed1-M-ops | ops | 27 | 45 | 1 | 6 | 7 | 0 | 0 | 0 | +0 |
+| smoke-seed0-T-ops | ops | 26 | 46 | 4 | 6 | 4 | 0 | 0 | 0 | +0 |
+| smoke-seed1-T-ops | ops | 28 | 49 | 0 | 4 | 4 | 0 | 0 | 0 | +0 |
+
+### 3.2 Equal training tokens (exploratory), grounded score, percent
+
+| Run id | Budget | Validation | Seen | Harder | Combo | Cross | Unseen | Renamed | Transfer | Unseen gain |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| *guessing floor* | | 15 | 28 | 6 | 5 | 5 | 14 | 16 | 9 | |
+| smoke-seed0-A | tokens | 26 | 42 | 1 | 7 | 3 | 0 | 0 | 0 | +0 |
+| smoke-seed1-A | tokens | 27 | 41 | 1 | 5 | 1 | 0 | 0 | 0 | +0 |
+| smoke-seed0-B | tokens | 9 | 8 | 0 | 2 | 1 | 0 | 0 | 0 | +0 |
+| smoke-seed1-B | tokens | 21 | 31 | 2 | 7 | 5 | 0 | 0 | 0 | +0 |
+| smoke-seed0-C | tokens | 77 | 84 | 3 | 7 | 6 | 0 | 0 | 0 | +0 |
+| smoke-seed1-C | tokens | 73 | 84 | 1 | 11 | 7 | 0 | 0 | 0 | +0 |
+| smoke-seed0-M | tokens | 29 | 46 | 3 | 6 | 5 | 0 | 0 | 0 | +0 |
+| smoke-seed1-M | tokens | 29 | 44 | 1 | 6 | 6 | 0 | 0 | 0 | +0 |
+| smoke-seed0-T | tokens | 31 | 49 | 5 | 7 | 5 | 0 | 0 | 0 | +0 |
+| smoke-seed1-T | tokens | 26 | 47 | 0 | 4 | 5 | 0 | 0 | 0 | +0 |
+
+### 3.3 Cost and behaviour, equal compute
+
+| Run id | Training tokens | Supervised tokens | Padded tokens | Est. operations | Training seconds | Confident errors, dev unseen | Tool calls per answer | Router accuracy, validation |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| smoke-seed0-A-ops | 4,847,313 | 1,407,345 | 7,976,992 | 5.00e+12 | 124 | 47 | 0.23 | 100 |
+| smoke-seed1-A-ops | 4,838,171 | 1,404,533 | 7,977,568 | 5.00e+12 | 125 | 51 | 0.20 | 100 |
+| smoke-seed0-B-ops | 7,272,424 | 2,102,021 | 10,155,232 | 5.00e+12 | 154 | 48 | 0.23 | 81 |
+| smoke-seed1-B-ops | 7,273,316 | 2,107,468 | 10,157,952 | 5.00e+12 | 164 | 44 | 0.23 | 81 |
+| smoke-seed0-C-ops | 3,320,698 | 796,479 | 5,185,248 | 5.00e+12 | 121 | 53 | 0.00 | n/a |
+| smoke-seed1-C-ops | 3,331,919 | 798,635 | 5,188,544 | 5.00e+12 | 112 | 61 | 0.00 | n/a |
+| smoke-seed0-M-ops | 3,050,949 | 882,857 | 5,065,184 | 5.00e+12 | 130 | 40 | 0.11 | n/a |
+| smoke-seed1-M-ops | 3,053,119 | 884,157 | 5,065,024 | 5.00e+12 | 129 | 52 | 0.30 | n/a |
+| smoke-seed0-T-ops | 3,257,499 | 853,852 | 5,160,160 | 5.00e+12 | 120 | 31 | 0.00 | n/a |
+| smoke-seed1-T-ops | 3,262,412 | 857,812 | 5,160,000 | 5.00e+12 | 102 | 61 | 0.00 | n/a |
+
+At equal estimated operations, measured training seconds ranged from 102 to 164 in these runs, a spread of about 61%, against 23% to 34% in earlier sets. The cause of the larger spread is not established. In every set of runs, equal estimated operations have not meant equal real time. The spec's rule to recalibrate on measured GPU time stands.
+
+Money spent: $0. The four commands took roughly 70 minutes on 2 CPU cores, two at a time. That was watched, not logged.
+
+## 4. Findings
+
+### 4.1 Guessing floors are far from zero
+
+Fixed strategies that compute nothing score 15% (grounded) on validation, 28% on the development seen exam, 14% on development unseen, 16% on the renaming diagnostic and 9% on the transfer exam. All of it comes from two of the strategies: plan items with a one-rule chain, where naming the asked-for rule is the whole answer, and declines that name the asked-for rule's first input. The blind check strategy (always `ok`) scores nothing grounded.
+
+Read against these floors:
+
+- Arm M's 44 to 46 on the development seen exam is about 16 to 18 points above guessing, not 45.
+- Every arm's 0 on development unseen, renamed and transfer is below guessing: the models are not merely failing, they are writing answers that a blind strategy would beat.
+- Earlier versions of this report gave scores without floors. Those scores were above zero but not necessarily above guessing.
+
+### 4.2 The renaming diagnostic points to names, not rules
+
+Every arm scores 0 on `dev_renamed`, whose rules are exactly the training rules under made-up names. Reloading arms C and M (seed 0, equal compute):
+
+- Two thirds of C's answers and three quarters of M's are declines that name a training-profession input the problem never mentions, such as `missing rate` or `missing sales` for a problem about `trosk` and `plim`.
+- C's failures: 67 declines, 16 malformed, 12 program errors, 5 wrong values. M's: 75 declines, 21 malformed, 4 wrong values.
+
+So at this size the models cannot use a name they were never trained to write, even when the rule itself is one they know. That explains the zero on the unseen exam at least in part, before any question of applying new rules. This is the reading spec 19.2 was designed to give. It also means the unseen exam cannot separate the arms until name handling is fixed. Spec 19.2 already names the candidate fix for EXP-002: training some items under randomly drawn names.
+
+### 4.3 Arm C's check-item scores are guessing: a flaw in the design
+
+Only arm C answers any check item correctly: 36 to 55% of check items on validation and the development seen exam, against 0 for every other arm, including T, which uses the same program form. Reloading C's models and breaking down its 57 answerable check items per seed:
+
+- It answers `ok` almost never: 0 times in seed 0, 3 times in seed 1.
+- On one-step problems it always answers `wrong` naming the only step. That is right whenever the proposal has an error, which is 75% of the time, and it needs no comparison. 19 of 19 such items in each seed.
+- On two-step problems it names both steps often whichever is wrong. There is some signal in seed 0: when the first step was wrong it named it 9 times out of 11. In seed 1, 5 out of 10.
+
+The grounding check credits this, because a program's `out wrong NAME` carries no value that the model had to work out; the interpreter supplies it. This answers open question 1 of spec 19.4 in the negative: the program form gives the program arms a shortcut on check items. Worked-answer arms must write the correct value, and scored 0 on check items.
+
+Arm C's lead on validation (73 to 77, against 27 to 29 for M) and on development seen (77 to 86) is therefore partly guessing on check items. Its plan and solve scores are unaffected; they are in the ledger by task type.
+
+Proposed fix, not built: score check items in pairs. Each problem appears twice in an exam, once with an entirely right proposal and once with an error, and the pair scores only if both are answered correctly. Every fixed answer then scores 0 (always `wrong` fails the right one, always `ok` fails the faulty one), in every answer style, so the only way to score is to compare.
+
+### 4.4 The second gate would have stayed shut too
+
+No arm reaches its transfer floor of 9 plus the 5-point margin: every arm scores 0 on `dev_transfer`. The first gate refused before the second was reached.
+
+## 5. Where the prototype still differs from the spec
+
+| Spec | Prototype | Why |
+|---|---|---|
+| Checkpoint every 10 minutes | Every fixed number of steps, and on SIGTERM | Deterministic and testable. A time trigger is needed for the GPU run (spec section 18). |
+| Plan answers verified by executing them | Compared with the one valid order | Every chain is linear, so there is exactly one valid plan. |
+| Checkpoints copied off the machine | Kept locally | No rented machine is in use yet. |
+| Second checker on a 5% sample | Every twentieth item | Same rate, fixed positions. |
+| Primary metric per GPU-hour | Per CPU-hour, on development exams | No GPU yet, and the final exams are sealed. |
+
+## 6. Not verified
+
+- Nothing has run on a GPU.
+- The `full` config has never been trained, and its budgets are placeholders.
+- The low-data condition, retention runs and cross-seed statistics are not built or run.
+- The paired check scoring proposed in 4.3 is not built.
+
+## 7. Review history
+
+Five independent reviews were made of earlier versions of the prototype, of `98b9257`, `9acc76e`, `64a058b`, `ad191a5` and `e319b6d`. The sixth, of `f01b1e7`, found no blocker to building the redesign. The first review's findings are summarised in spec section 17. The others are below, as they were written at the time; scores quoted in them are from the runs of their day, not from section 3.
+
+### Second review of `9acc76e`: findings and fixes
 
 | Finding | Reproduced here | Change |
 |---|---|---|
@@ -42,132 +164,7 @@ The second review's list of what must exist before a GPU run is in spec section 
 
 While fixing these, the damaged-output test found one more disagreement: for a worked answer with a malformed step, checker 1 scored the whole output as malformed while checker 2 still read the final answer. The spec says anything outside the grammar scores zero, so checker 2 was changed to check every step's shape first.
 
-## 3. Smoke results
-
-Sizes: core 95,582 parameters, about 120,000 trainable parameters per arm, 6,000 training problems, 100 items per exam, one CPU thread.
-
-### 3.1 Equal compute (the spec's main comparison), grounded score, percent
-
-| Run id | Validation | Seen | Harder | Combo | Cross | Unseen |
-|---|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A-ops | 24 | 42 | 0 | 5 | 1 | 0 |
-| smoke-seed1-A-ops | 31 | 47 | 5 | 7 | 1 | 0 |
-| smoke-seed0-B-ops | 15 | 18 | 3 | 5 | 3 | 0 |
-| smoke-seed1-B-ops | 20 | 24 | 0 | 7 | 4 | 0 |
-| smoke-seed0-C-ops | 62 | 76 | 2 | 5 | 2 | 0 |
-| smoke-seed1-C-ops | 64 | 69 | 1 | 7 | 7 | 0 |
-| smoke-seed0-M-ops | 20 | 46 | 1 | 5 | 3 | 0 |
-| smoke-seed1-M-ops | 25 | 36 | 3 | 6 | 3 | 0 |
-| smoke-seed0-T-ops | 29 | 51 | 2 | 3 | 3 | 0 |
-| smoke-seed1-T-ops | 31 | 43 | 2 | 8 | 3 | 0 |
-
-Exam columns are the development copies. At equal estimated operations, the arms processed between 3.0M (M) and 7.3M (B) training tokens.
-
-### 3.2 Equal training tokens (exploratory), grounded score, percent
-
-| Run id | Validation | Seen | Harder | Combo | Cross | Unseen |
-|---|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A | 17 | 32 | 0 | 1 | 1 | 0 |
-| smoke-seed1-A | 28 | 37 | 5 | 5 | 2 | 0 |
-| smoke-seed0-B | 12 | 14 | 3 | 3 | 4 | 0 |
-| smoke-seed1-B | 13 | 12 | 0 | 8 | 5 | 0 |
-| smoke-seed0-C | 57 | 74 | 0 | 3 | 4 | 0 |
-| smoke-seed1-C | 63 | 69 | 0 | 8 | 4 | 0 |
-| smoke-seed0-M | 18 | 45 | 0 | 4 | 4 | 0 |
-| smoke-seed1-M | 29 | 41 | 4 | 10 | 2 | 0 |
-| smoke-seed0-T | 30 | 50 | 1 | 4 | 3 | 0 |
-| smoke-seed1-T | 28 | 43 | 0 | 7 | 2 | 0 |
-
-### 3.3 Grounded, consistent and answer-only, equal compute, percent
-
-| Run id | Validation: grounded / consistent / answer | Dev seen: grounded / consistent / answer |
-|---|---:|---:|
-| smoke-seed0-A-ops | 24 / 26 / 27 | 42 / 43 / 43 |
-| smoke-seed1-A-ops | 31 / 33 / 38 | 47 / 48 / 50 |
-| smoke-seed0-B-ops | 15 / 17 / 18 | 18 / 19 / 20 |
-| smoke-seed1-B-ops | 20 / 20 / 22 | 24 / 24 / 26 |
-| smoke-seed0-C-ops | 62 / 75 / 75 | 76 / 87 / 87 |
-| smoke-seed1-C-ops | 64 / 76 / 76 | 69 / 81 / 81 |
-| smoke-seed0-M-ops | 20 / 21 / 25 | 46 / 47 / 49 |
-| smoke-seed1-M-ops | 25 / 26 / 27 | 36 / 38 / 39 |
-| smoke-seed0-T-ops | 29 / 37 / 37 | 51 / 58 / 58 |
-| smoke-seed1-T-ops | 31 / 39 / 39 | 43 / 51 / 51 |
-
-### 3.4 Cost and behaviour, equal compute
-
-| Run id | Training tokens | Supervised tokens | Padded tokens | Est. operations | Training seconds | Confident errors, dev unseen | Tool calls per answer | Router accuracy, validation |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A-ops | 4,759,722 | 1,532,348 | 7,938,080 | 5.00e+12 | 119 | 58 | 0.20 | 100 |
-| smoke-seed1-A-ops | 4,747,083 | 1,525,911 | 7,938,400 | 5.00e+12 | 105 | 64 | 0.26 | 100 |
-| smoke-seed0-B-ops | 7,263,527 | 2,321,861 | 10,128,000 | 5.00e+12 | 111 | 59 | 0.70 | 77 |
-| smoke-seed1-B-ops | 7,263,377 | 2,326,082 | 10,130,080 | 5.00e+12 | 118 | 61 | 0.31 | 74 |
-| smoke-seed0-C-ops | 3,445,217 | 885,761 | 5,220,128 | 5.00e+12 | 113 | 62 | 0.00 | n/a |
-| smoke-seed1-C-ops | 3,457,519 | 887,393 | 5,222,464 | 5.00e+12 | 118 | 76 | 0.00 | n/a |
-| smoke-seed0-M-ops | 3,004,810 | 963,291 | 5,050,720 | 5.00e+12 | 115 | 61 | 0.50 | n/a |
-| smoke-seed1-M-ops | 3,006,719 | 964,136 | 5,049,888 | 5.00e+12 | 111 | 70 | 0.53 | n/a |
-| smoke-seed0-T-ops | 3,366,726 | 939,852 | 5,190,784 | 5.00e+12 | 140 | 60 | 0.00 | n/a |
-| smoke-seed1-T-ops | 3,370,984 | 944,544 | 5,192,000 | 5.00e+12 | 121 | 73 | 0.00 | n/a |
-
-A confident error is a wrong answer given without declining. At equal estimated operations, measured training seconds ranged from 105 to 140, a spread of about 34% (88 to 108 at `1206945`, and 125 to 159 at `6fe4784`, with identical work each time): the estimate is not yet equal real compute, which is what the spec's GPU recalibration rule is for.
-
-Money spent: $0. The four commands took roughly 50 minutes of wall-clock time on 2 CPU cores, two at a time. That figure was watched, not logged.
-
-## 4. Validity gate
-
-Failed. Arm M scored 20 and 25 (grounded) on the validation split at equal compute, against the required 60. No arm comparison may be read from these runs, and the final exams stay sealed.
-
-## 5. Findings
-
-### 5.1 Worked-answer arms lose little between the scores
-
-For M, A and B, grounded is within 0 to 7 points of the answer-only score. Most of their correct answers now come with working that follows the rules. That is a change from the previous report, where 3 to 22 points separated the two scores; the earlier gap came largely from guessed ok/wrong check items, and the instance-level deduplication and stricter grammar changed what the models were trained and tested on, so the two reports are not directly comparable.
-
-### 5.2 The program arms were guessing too, in a different way
-
-At equal compute, arm C loses 11 to 13 points between consistent and grounded, and T loses 7 to 8. Looking at the validation outputs (seed 0, equal compute), all 13 of C's consistent-but-ungrounded answers are check items. C copies the rules correctly and then compares the result with a number of its own instead of the proposed value:
-
-    asked: is profit -37 ?
-    wrote: run : vat = sales * rate / 1 0 0 ; profit = vat - costs ; out profit == - 1 end
-
-When the true answer is "wrong", comparing with almost any made-up number also gives "wrong", so the program scored by accident. T does the same, and also writes wrong input values. This is the asymmetry the review pointed to: the earlier verified score let program arms collect check items this way. The grounded score removes that credit from every arm alike.
-
-### 5.3 No arm solved anything in an unseen profession
-
-Across all twenty runs, no development unseen item was answered with grounded reasoning. Five runs got between one and three unseen answers right by answer alone, and none of those survive the grounded check. The previous report's three unseen "successes" do not hold up either.
-
-### 5.4 Why the unseen exam fails: still a likely cause, not a proven one
-
-The likely cause is unchanged: unseen-profession words never appear in any training answer, so no arm is rewarded for writing them. Two other explanations are still not ruled out: the models may not apply a rule they are shown even with familiar names, and plan answers are the same for every arm. The renaming diagnostic in spec section 18 is designed to separate these.
-
-### 5.5 An early signal that is still not a result
-
-Arm C scored highest on the development seen exam in all four of its runs (76, 69, 74 and 69, grounded), against 36 to 46 for M. With a failed validity gate and toy sizes, this supports nothing. It is recorded so nobody rediscovers it and mistakes it for a finding.
-
-### 5.6 Arm B's router is still weak
-
-Arm B's router picks the right task module 61 to 77% of the time on validation; arm A's picks the right profession every time. This may explain much of B's low score.
-
-## 6. Where the prototype still differs from the spec
-
-| Spec | Prototype | Why |
-|---|---|---|
-| Checkpoint every 10 minutes | Checkpoint every fixed number of steps, and on SIGTERM | Deterministic and testable. A time trigger is needed for the GPU run (spec section 18). |
-| Check items name the wrong step | Check items answer only ok or wrong | Accepted change, not yet built (spec section 18). |
-| Plan answers verified by executing them | Compared with the one valid order | Every chain is linear, so there is exactly one valid plan. |
-| Checkpoints copied off the machine | Kept locally | No rented machine is in use yet. |
-| Second checker on a 5% sample | Every twentieth item | Same rate, fixed positions. |
-| Primary metric per GPU-hour | Per CPU-hour, on development exams, in the training ledger | No GPU yet, and the final exams are sealed. |
-
-## 7. Not verified
-
-- Nothing has run on a GPU. Speed, memory and reproducibility there are unknown.
-- The `full` scale config has never been trained, and its operation budget is a placeholder.
-- The low-data condition has not been run.
-- Retention runs and cross-seed statistics are not built.
-- The final-exam command has run only at the tiny test scale, where the gate is set to zero.
-- The three accepted exam changes in spec section 18 are not built, so the unseen exam cannot yet separate the arms.
-
-## 8. Addendum: third review of `64a058b`
+### Third review of `64a058b`
 
 The third review confirmed the 20 ledger records against this report's tables and raised four findings. Its production source changes touched only `train/run.py` (ledger writing) and `train/exam.py` (the gate). The runs were later repeated at `1206945` for section 9; see there.
 
@@ -181,7 +178,7 @@ The third review confirmed the 20 ledger records against this report's tables an
 
 A test also now confirms that training asks only for the validation split and development exams, by recording every exam it evaluates. Another checks that every pair of splits, and every split internally, shares no problem instance.
 
-## 9. Addendum: fourth review of `ad191a5`
+### Fourth review of `ad191a5`
 
 All 20 smoke runs were repeated at `1206945`, because the fourth review's fixes change how the development exams are drawn: they are no longer drawn interleaved with the final exams. In practice the training pool, the validation split and all five development exams came out byte-identical to the earlier runs (same content hashes), and every score, token count, operation count and loss is identical to the earlier runs. Only the measured training seconds differ.
 
@@ -199,7 +196,7 @@ To be exact about which earlier runs: they are the 20 runs made at `6fe4784`, wh
 
 The gate can still be bypassed by someone who edits the code. That changes the source fingerprint, so every run would have to be trained again under the edited code.
 
-## 10. Addendum: fifth review of `e319b6d`
+### Fifth review of `e319b6d`
 
 All 20 smoke runs were repeated at `340ed5e`, because the config changed (a seed list and a final-exam commitment), and the config is part of every fingerprint. The training pool, validation split and development exams are again byte-identical, and every score, token count, operation count and loss matches the runs made at `6fe4784` (ledger committed in `c051212`) and at `1206945`. Only the measured seconds differ. `python -m train.exam` refused at both budgets.
 
@@ -213,3 +210,4 @@ All 20 smoke runs were repeated at `340ed5e`, because the config changed (a seed
 | R5-06 P3 Mutation coverage used only training items | Yes | 300 items from training and 300 from the three-rule development exam, per style. |
 
 What the gate still cannot stop: someone who holds the secret and also edits the code or the recorded files. Editing code changes the source fingerprint, so every run would have to be trained again. Without the secret, nothing in this repository can produce the final exams.
+

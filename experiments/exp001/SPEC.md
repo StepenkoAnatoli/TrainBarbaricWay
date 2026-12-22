@@ -506,6 +506,6 @@ Proposed:
 
 ### 19.4 Questions for review
 
-1. Is the program arms' `out wrong NAME` form fair to the worked-answer arms, or should every arm write the correct value itself?
+1. Is the program arms' `out wrong NAME` form fair to the worked-answer arms, or should every arm write the correct value itself? Answered by the smoke runs at `15cfa9d`: it is not fair. Arm C scored on check items by always answering `wrong` with a step's name, which is right 75% of the time on one-step problems without comparing anything, and the grounding check could not see this (SMOKE.md section 4.3). Proposed fix, not built: score check items in pairs, one entirely right proposal and one with an error for the same problem, crediting the pair only if both are answered correctly. Every fixed answer then scores zero in every answer style.
 2. Is 25% correct proposals the right share, given that it sets the always-ok floor?
 3. Should the second gate (19.3) block final exams, as proposed, or only be reported?
