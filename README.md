@@ -15,11 +15,11 @@ This repository is where unconventional training methods are tested. Aidal is th
 
 | Path | What it is |
 |---|---|
-| `experiments/exp001/SPEC.md` | The experiment: five ways to train a small model at an equal budget, with success and failure criteria fixed in advance |
+| `experiments/exp001/SPEC.md` | The experiment: six ways to train a small model at an equal budget, with success and failure criteria fixed in advance |
 | `experiments/exp001/SMOKE.md` | What the CPU prototype measured, and what failed |
 | `tasks/` | Business task generator, the calc tool and program interpreter, and two independently written checkers |
-| `model/` | The core model, the modules and the five arms |
-| `train/` | Training loop with checkpoints and resume, evaluation, run ledger |
+| `model/` | The core model, the modules with their copy heads, and the six arms |
+| `train/` | Training loop with checkpoints and resume (`run.py`, `common.py`), generation and scoring (`evaluate.py`), the run ledger (`records.py`) |
 | `tests/` | Leakage, rule-combination, checker-agreement, resume and reproducibility tests |
 | `docs/METHODS.md` | Other unconventional training methods found in a literature search, as leads for later experiments |
 
@@ -30,15 +30,18 @@ CPU only. Python 3.11 or later.
     pip install torch --index-url https://download.pytorch.org/whl/cpu
     pip install pytest
 
-    python -m pytest tests -q                       # about 6 minutes
+    python -m pytest tests -q                       # about 30 minutes on 2 CPU cores
     python -m train.run --scale smoke --arm all --budget ops   # equal compute, the spec's main comparison
     python -m train.run --scale smoke --arm all                # equal training tokens
     python -m train.report runs/smoke/ledger.jsonl
+    python -m train.run --scale smoke --rescore                # after a change to grading code only: score again, no retraining
     python -m train.exam --scale smoke --budget ops            # final exams: refuses until the validity gate passes
 
 The final exams of a real experiment are drawn from a secret only the owner holds. Before any training, the owner runs `python -m train.exam --make-secret PATH` with a path outside the repository, and puts the printed commitment in the config. Nobody else should ever see that file. Calling the generator with any other secret produces different, unrelated exams; it never produces the committed ones.
 
 A run that is stopped resumes from its last checkpoint when the same command is run again.
+
+A checkpoint is tied to the training code and settings; its scores to the grading code and settings (spec 20.7). A change to grading code alone (the checkers, the floors, `train/evaluate.py`, or the evaluation settings) needs only `--rescore`; any other change to `tasks/`, `model/`, `train/run.py`, `train/common.py` or the training settings needs the runs trained again.
 
 Runs on Linux or macOS. Keep the `runs/` folder on a local disk of the machine doing the training: the ledger's locking protects processes on one machine, not several machines sharing a network folder.
 
@@ -46,4 +49,4 @@ The `full` scale in `experiments/exp001/config.json` is the size the spec descri
 
 ## Status
 
-Specification at revision 13, with the exam redesign of section 19 built and answerable check items scored in validated pairs. CPU prototype built, reviewed independently ten times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
+Specification at revision 14: the redesign of section 20 (rules in words in two forms, random training names with a copy head, check programs that show their values, a core trained on answers, arm E, explicit optimiser settings, split fingerprints) is built on the `exp001-redesign` branch. CPU prototype built, reviewed independently ten times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
