@@ -815,3 +815,73 @@ def test_malformed_pairs_get_no_credit(data, case):
     scored = paired(items, grades)
     checks = [g for i, g in zip(items, scored) if i["task"] == "check" or i.get("pair")]
     assert not any(g[0] or g[3] or g[4] for g in checks), case
+
+
+# Ninth review: validation recomputes answers and binds stored fields to the prompt.
+
+def _set_proposed(item, step, value):
+    """A copy of a check item whose proposal shows `value` at `step`, in both the stored list and the prompt."""
+    item = copy.deepcopy(item)
+    item["proposed"][step][1] = value
+    prompt = item["prompt"]
+    head, tail = prompt[: prompt.index("proposed") + 2], prompt[prompt.index("ask"):]
+    body = []
+    for name, v in item["proposed"]:
+        body += [name] + digits(v) + ["."]
+    item["prompt"] = head + body + tail
+    return item
+
+
+def test_a_fabricated_right_proposal_is_rejected(data):
+    # The review's reproduction: the "right" proposal gets a different wrong value at the
+    # wrong step, in its stored list and its prompt, and the wrong twin's answer is changed
+    # to name that fabricated value. Neither proposal is then correct.
+    from train.run import pair_problems
+    right, wrong = _valid_pair(data)
+    k = wrong["wrong_step"]
+    true_value = right["proposed"][k][1]
+    fake = next(v for v in range(true_value + 1, true_value + 30) if v != wrong["proposed"][k][1])
+    bad_right = _set_proposed(right, k, fake)
+    bad_wrong = dict(wrong, answer=f"wrong {right['proposed'][k][0]} {fake}")
+    problems = pair_problems([bad_right, bad_wrong])
+    assert set(problems) == {0, 1}, problems
+    assert _credit_given([bad_right, bad_wrong]) == [False, False]
+
+
+def _credit_given(items):
+    from train.run import paired
+    return [g[4] for g in paired(items, [(True, False, i["answer"], True, True) for i in items])]
+
+
+MISMATCHED = {
+    "stored proposal changed, prompt not": lambda r, w: [dict(r, proposed=[[n, v + 1] for n, v in r["proposed"]]), w],
+    "prompt proposal changed, stored not": lambda r, w: [dict(r, prompt=_set_proposed(r, 0, r["proposed"][0][1] + 1)["prompt"]), w],
+    "stored facts changed, prompt not": lambda r, w: [dict(r, facts={k: v + 1 for k, v in r["facts"].items()}), w],
+    "answer not the recomputed one": lambda r, w: [r, dict(w, answer="wrong " + w["chain"][0] + " 123456")],
+}
+
+
+@pytest.mark.parametrize("case", sorted(MISMATCHED))
+def test_stored_fields_must_match_the_prompt(data, case):
+    from train.run import pair_problems
+    right, wrong = _valid_pair(data)
+    items = MISMATCHED[case](right, wrong)
+    assert pair_problems(items), case
+    assert not any(_credit_given(items)), case
+
+
+@pytest.mark.parametrize("bad_id", ["", 0, 7, False, ["p"]])
+def test_pair_ids_must_be_none_or_a_nonempty_string(data, bad_id):
+    from train.run import pair_problems
+    single = next(i for i in data["dev_seen"] if i["task"] == "check" and not i["answerable"])
+    assert pair_problems([single]) == {}
+    item = dict(single, pair=bad_id)
+    assert pair_problems([item]), bad_id
+    assert _credit_given([item]) == [False]
+
+
+def test_evaluation_stops_on_an_invalid_pair_before_any_model_work(data):
+    from train.run import evaluate_items
+    right, wrong = _valid_pair(data)
+    with pytest.raises(RuntimeError, match="invalid check pairs"):
+        evaluate_items(None, None, None, [right, copy.deepcopy(right)], cfg={"eval_batch": 8})

@@ -393,16 +393,42 @@ def _around_proposal(item):
     return prompt[: prompt.index("proposed")], prompt[prompt.index("ask"):]
 
 
+def _shown_facts(item):
+    """The facts as the prompt shows them: {name: value}."""
+    prompt = item["prompt"]
+    body = prompt[prompt.index("facts") + 2: prompt.index("proposed" if "proposed" in prompt else "ask")]
+    facts, name, number = {}, None, ""
+    for token in body:
+        if token == ".":
+            facts[name] = int(number)
+            name, number = None, ""
+        elif name is None:
+            name = token
+        else:
+            number += token
+    return facts
+
+
 def _pair_problem(a, b):
     """Why items a and b are not a valid check pair, or None if they are.
 
     A valid pair is the same problem twice, in the same split, once with an
     entirely right proposal answered `ok` and once with the first wrong step
-    named, with its value taken from the right proposal.
+    named, with its value taken from the right proposal. Each member's answer
+    is recomputed from its own prompt by checker 2, and its stored proposal
+    and facts must be the ones its prompt shows, so a fabricated proposal or
+    answer is caught even when both members are changed together.
     """
     for item in (a, b):
         if item["task"] != "check" or not item["answerable"]:
             return "pair member is not an answerable check item"
+    for item in (a, b):
+        if [tuple(x) for x in item["proposed"]] != check2._proposal(item):
+            return "stored proposal differs from the one the prompt shows"
+        if item["facts"] != _shown_facts(item):
+            return "stored facts differ from the ones the prompt shows"
+        if check2.truth(item) != item["answer"]:
+            return "answer is not the one recomputed from the prompt"
     if a["split"] != b["split"]:
         return "pair spans two splits"
     if gen.canonical(a) != gen.canonical(b) or a["chain"] != b["chain"] or a["dropped"] != b["dropped"]:
@@ -436,13 +462,16 @@ def pair_problems(items):
     """
     by_pair = {}
     for index, item in enumerate(items):
-        if item.get("pair"):
+        if isinstance(item.get("pair"), str) and item["pair"]:
             by_pair.setdefault(item["pair"], []).append(index)
     problems = {}
     for index, item in enumerate(items):
         is_check = item["task"] == "check" and item["answerable"]
         pair = item.get("pair")
-        if not pair:
+        if pair is not None and (not isinstance(pair, str) or not pair):
+            problems[index] = f"pair id must be None or a non-empty string, not {pair!r}"
+            continue
+        if pair is None:
             if is_check:
                 problems[index] = "answerable check item without a pair id"
             continue
@@ -457,6 +486,14 @@ def pair_problems(items):
     return problems
 
 
+def check_pairs(items):
+    """Stop if any item's pair structure is invalid (pair_problems)."""
+    problems = pair_problems(items)
+    if problems:
+        index, reason = next(iter(problems.items()))
+        raise RuntimeError(f"invalid check pairs, e.g. {items[index]['id']}: {reason} ({len(problems)} items)")
+
+
 def paired(items, grades):
     """Apply pair scoring to check items (spec 19.1).
 
@@ -469,11 +506,11 @@ def paired(items, grades):
     problems = pair_problems(items)
     index_of = {}
     for index, item in enumerate(items):
-        if item.get("pair"):
+        if index not in problems and item.get("pair") is not None:
             index_of.setdefault(item["pair"], []).append(index)
     out = list(grades)
     for index, item in enumerate(items):
-        if not item.get("pair") and index not in problems:
+        if item.get("pair") is None and index not in problems:
             continue
         correct, declined, answer, consistent, grounded = grades[index]
         if index in problems:
@@ -492,6 +529,7 @@ def evaluate_items(arm, core, data, items, cfg):
     problem's rules. consistent_score and answer_score are reported beside it.
     A confident error is a wrong answer given without declining.
     """
+    check_pairs(items)  # before any model work
     began = time.perf_counter()
     weights = route_weights(arm, core, data, items, cfg["eval_batch"])
     outputs, calls = generate(arm, core, data, items, weights, cfg)
@@ -508,10 +546,6 @@ def evaluate_items(arm, core, data, items, cfg):
             if graded != again:
                 raise RuntimeError(f"checkers disagree on {item['id']}: {graded} vs {again}")
         grades.append(graded)
-    problems = pair_problems(items)
-    if problems:
-        index, reason = next(iter(problems.items()))
-        raise RuntimeError(f"invalid check pairs, e.g. {items[index]['id']}: {reason} ({len(problems)} items)")
     grades = paired(items, grades)
     for item, out, graded in zip(items, outputs, grades):
         ok, declined, answer, consistent, grounded = graded
