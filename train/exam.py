@@ -13,8 +13,10 @@ No recorded score is trusted, and no folder is taken at its word:
    per listed seed, named exactly `seed<N>`. Each seed folder may hold only
    its core and run folders with recognised names. Anything else, such as a
    copied `seed00`, a half-finished run or a stray file, stops everything.
-2. Every finished run must match the current settings and source code, and
-   every listed seed must have all five arms for the budget being examined.
+2. Every finished run must match the current training settings and code, and
+   be scored under the current evaluation code and settings (spec 20.7; after
+   an evaluation-only change, `python -m train.run --rescore` first). Every
+   listed seed must have all six arms for the budget being examined.
 3. The ledger must hold exactly one identical record for each finished run,
    and no current record without a run on disk.
 4. Every checkpoint's weights must hash to the value in its result.
@@ -45,8 +47,9 @@ import torch
 
 from model.net import ARMS
 from tasks import floors, gen
-from train.run import (ROOT, Data, Mismatch, evaluate_split, fingerprints, get_core, load_checkpoint, load_config,
-                       new_arm, register, repaired_ledger, run_tag, sha, source_hash, state_hash)
+from train.run import (ROOT, Data, Mismatch, eval_fingerprint, evaluate_split, fingerprints, get_core,
+                       load_checkpoint, load_config, new_arm, register, repaired_ledger, run_tag, sha,
+                       state_hash, train_source_hash)
 
 TAG = re.compile(r"(?P<arm>[A-Z])(?:-pool(?P<pool>[0-9.]+))?(?:-(?P<budget>ops))?")
 TOP_LEVEL_FILES = {"ledger.jsonl", "ledger.jsonl.lock", "ledger.jsonl.partial",
@@ -136,6 +139,9 @@ def _evidence(out, scale, budget_by, cfg, data, source):
         if result.get("fingerprint") != run_fp or result.get("run_id") != expected_id \
                 or result.get("arm") != run["arm"] or result.get("seed") != run["seed"]:
             raise Mismatch(f"{run['folder']} was made with other settings, data or code. Retrain it or move it away.")
+        if result.get("eval_fingerprint") != eval_fingerprint(run_fp, cfg):
+            raise Mismatch(f"{run['folder']} was scored with other evaluation code or settings. "
+                           f"Run `python -m train.run --scale {scale} --rescore` first.")
         current.add(run_fp)
         checked.append(dict(run, result=result, core_fp=core_fp, run_fp=run_fp))
     ids = [c["result"]["run_id"] for c in checked]
@@ -144,14 +150,15 @@ def _evidence(out, scale, budget_by, cfg, data, source):
 
     ledger = repaired_ledger(base / "ledger.jsonl")
     for c in checked:
-        matches = [r for r in ledger if r.get("fingerprint") == c["run_fp"]]
+        matches = [r for r in ledger if r.get("fingerprint") == c["run_fp"]
+                   and r.get("eval_fingerprint") == c["result"]["eval_fingerprint"]]
         if len(matches) != 1:
             raise EvidenceMismatch(f"the ledger holds {len(matches)} records for {c['result']['run_id']}, not one")
         if sha(matches[0]) != sha(c["result"]):
             raise EvidenceMismatch(f"the ledger record for {c['result']['run_id']} differs from its result.json")
     known = {c["result"]["run_id"] for c in checked}
     for record in ledger:
-        if record.get("run_id", "").startswith(f"{scale}-") and record.get("source_hash") == source \
+        if record.get("run_id", "").startswith(f"{scale}-") and record.get("train_hash") == source \
                 and record.get("run_id") not in known:
             raise EvidenceMismatch(f"the ledger lists {record.get('run_id')} but no such run is on disk")
 
@@ -159,7 +166,7 @@ def _evidence(out, scale, budget_by, cfg, data, source):
     for seed in cfg["seeds"]:
         arms = sorted(c["arm"] for c in chosen if c["seed"] == seed)
         if arms != sorted(ARMS):
-            raise GateClosed(f"seed {seed} has arms {arms} at budget {budget_by}; every listed seed needs all five")
+            raise GateClosed(f"seed {seed} has arms {arms} at budget {budget_by}; every listed seed needs all six")
     return chosen
 
 
@@ -181,7 +188,7 @@ def run_exams(scale, out, budget_by="ops", secret_file=None):
     data = Data(cfg)
     if set(gen.EXAMS) & set(data.splits):
         raise RuntimeError("the training data loader holds a final exam; the seal is broken")
-    source = source_hash()
+    source = train_source_hash()
     chosen = _evidence(out, scale, budget_by, cfg, data, source)
 
     models, measured, transfer = {}, [], []
@@ -230,11 +237,15 @@ def run_exams(scale, out, budget_by="ops", secret_file=None):
         untrained = new_arm(c["arm"], c["seed"], data, cfg).eval()
         start = {e: evaluate_split(untrained, core, data, e, cfg) for e in gen.EXAMS}
         hours = result["train"]["seconds"] / 3600
-        gain = final["unseen"]["score"] - start["unseen"]["score"]
-        record = {"run_id": result["run_id"], "fingerprint": c["run_fp"], "arm": c["arm"], "seed": c["seed"],
+        # The primary metric uses the reordered rule form (spec 20.3); the same-order gain is reported beside it.
+        gains = {f: round(final["unseen"]["score_by_form"][f] - start["unseen"]["score_by_form"][f], 2)
+                 for f in gen.FORMS}
+        record = {"run_id": result["run_id"], "fingerprint": c["run_fp"],
+                  "eval_fingerprint": result["eval_fingerprint"], "arm": c["arm"], "seed": c["seed"],
                   "budget_by": budget_by, "gate": why, "final_exam_hashes": final_hashes,
-                  "start": start, "final": final, "unseen_gain_points": round(gain, 2),
-                  "unseen_gain_per_hour": round(gain / hours, 2) if hours else None}
+                  "start": start, "final": final, "unseen_gain_points": gains["reordered"],
+                  "unseen_gain_points_words": gains["words"],
+                  "unseen_gain_per_hour": round(gains["reordered"] / hours, 2) if hours else None}
         register(ledger_path, record)
         results.append(record)
     return results

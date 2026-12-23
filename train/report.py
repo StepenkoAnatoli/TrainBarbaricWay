@@ -6,6 +6,7 @@ import json
 import sys
 
 from tasks.gen import DEV_EXAMS as EXAMS
+from tasks.gen import FORMS
 
 TASKS = ["solve", "check", "plan", "unanswerable"]
 
@@ -16,7 +17,13 @@ def _g(stats, key):
 
 
 def main(path):
-    runs = [json.loads(line) for line in open(path) if line.strip()]
+    # A run scored again (train.run --rescore) has a newer record; the last one counts.
+    latest = {}
+    for line in open(path):
+        if line.strip():
+            record = json.loads(line)
+            latest[record["run_id"]] = record
+    runs = list(latest.values())
     runs.sort(key=lambda r: (r.get("budget_by", "tokens"), r["arm"], r["seed"]))
     print("Grounded score on the development exams, percent:\n")
     print("| Run id | Budget | Validation | " + " | ".join(e[4:].capitalize() for e in EXAMS) + " | Unseen gain |")
@@ -29,6 +36,15 @@ def main(path):
         scores = " | ".join(f"{r['final'][e]['score']:.0f}" for e in EXAMS)
         print(f"| {r['run_id']} | {r.get('budget_by', 'tokens')} | {r['final']['val']['score']:.0f} | {scores} | "
               f"{r['dev_unseen_gain_points']:+.0f} |")
+    print("\nGrounded score by rule form, percent (the primary metric uses the reordered form):\n")
+    print("| Run id | Validation: " + " / ".join(FORMS) + " | Dev seen | Dev unseen | Dev renamed | Dev transfer | "
+          "Unseen gain: " + " / ".join(FORMS) + " |")
+    print("|---|---:|---:|---:|---:|---:|---:|")
+    for r in runs:
+        f = r["final"]
+        cell = lambda e: " / ".join(f"{f[e]['score_by_form'][k]:.0f}" for k in FORMS)
+        print(f"| {r['run_id']} | {cell('val')} | {cell('dev_seen')} | {cell('dev_unseen')} | {cell('dev_renamed')} | "
+              f"{cell('dev_transfer')} | {r['dev_unseen_gain_points_words']:+.0f} / {r['dev_unseen_gain_points']:+.0f} |")
     print("\nGrounded, consistent and answer-only scores, percent:\n")
     print("| Run id | Validation: grounded / consistent / answer | Dev seen: grounded / consistent / answer |")
     print("|---|---:|---:|")

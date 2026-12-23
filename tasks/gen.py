@@ -10,7 +10,7 @@ never trained on by reading the rules.
 import hashlib
 import random
 
-from .expr import digits, evaluate
+from .expr import RESERVED, digits, evaluate, show_program
 
 EOS = "<eos>"
 SEP = "=>"
@@ -92,6 +92,139 @@ TWINS = {"pay": "cost", "crew": "trips", "rebate": "vat", "order": "cost", "leas
 CHECK_ALL_RIGHT = 0.5
 
 
+# Rule forms (spec 20.3). Every prompt states its rules as `NAME is WORDS`, in
+# one of two forms chosen per item. Answers are always in the symbols of the
+# expression grammar (tasks/expr.py), so every arm translates.
+FORMS = ["words", "reordered"]
+# Same order: each symbol becomes a word, nothing moves.
+SYMBOL_WORDS = {"+": "plus", "-": "minus", "*": "times", "/": "over", "(": "open", ")": "close",
+                "<": "below", ">": "above", "==": "equals"}
+# Reordered: each operation is named before its inputs.
+OPERATION_WORDS = {"+": "sum", "-": "difference", "*": "product", "/": "quotient"}
+COMPARISON_WORDS = {"<": "below", ">": "above", "==": "equals"}
+FORM_WORDS = sorted(set(SYMBOL_WORDS.values()) | set(OPERATION_WORDS.values())
+                    | {"of", "and", "then", "otherwise", "negative", "if", "else", "is"})
+PRECEDENCE = {"+": 2, "-": 2, "*": 3, "/": 3}
+
+
+def formula_tree(tokens):
+    """Parse formula tokens (the expression grammar) into a tree.
+
+    Nodes: ("num", [digit tokens]), ("name", NAME), ("bin", OP, left, right),
+    ("cmp", OP, left, right), ("if", value, test, otherwise), ("neg", operand).
+    """
+    toks, pos = list(tokens), [0]
+
+    def peek():
+        return toks[pos[0]] if pos[0] < len(toks) else None
+
+    def take():
+        tok = peek()
+        if tok is None:
+            raise ValueError("unexpected end of formula")
+        pos[0] += 1
+        return tok
+
+    def cond():
+        value = cmp()
+        if peek() == "if":
+            take()
+            test = cmp()
+            if take() != "else":
+                raise ValueError("expected else")
+            return ("if", value, test, cond())
+        return value
+
+    def cmp():
+        left = total()
+        if peek() in COMPARISON_WORDS:
+            op = take()
+            return ("cmp", op, left, total())
+        return left
+
+    def total():
+        node = term()
+        while peek() in ("+", "-"):
+            op = take()
+            node = ("bin", op, node, term())
+        return node
+
+    def term():
+        node = atom()
+        while peek() in ("*", "/"):
+            op = take()
+            node = ("bin", op, node, atom())
+        return node
+
+    def atom():
+        tok = take()
+        if tok == "(":
+            node = cond()
+            if take() != ")":
+                raise ValueError("expected )")
+            return node
+        if tok == "-":
+            return ("neg", atom())
+        if tok.isdigit():
+            run = [tok]
+            while peek() is not None and peek().isdigit():
+                run.append(take())
+            return ("num", run)
+        return ("name", tok)
+
+    tree = cond()
+    if pos[0] != len(toks):
+        raise ValueError("trailing tokens in formula")
+    return tree
+
+
+def infix(node, need=0, right=False):
+    """Formula tokens of a tree, with the fewest brackets (operators group to the left)."""
+    kind = node[0]
+    if kind == "num":
+        return list(node[1])
+    if kind == "name":
+        return [node[1]]
+    if kind == "neg":
+        return ["-"] + infix(node[1], 4)
+    if kind == "bin":
+        prec = PRECEDENCE[node[1]]
+        out = infix(node[2], prec) + [node[1]] + infix(node[3], prec, right=True)
+        mine = prec
+    elif kind == "cmp":
+        out, mine = infix(node[2], 2) + [node[1]] + infix(node[3], 2), 1
+    else:
+        out, mine = infix(node[1], 1) + ["if"] + infix(node[2], 1) + ["else"] + infix(node[3], 0), 0
+    if mine < need or (right and mine == need):
+        return ["("] + out + [")"]
+    return out
+
+
+def reordered(node):
+    """Words of a tree with each operation named before its inputs."""
+    kind = node[0]
+    if kind == "num":
+        return list(node[1])
+    if kind == "name":
+        return [node[1]]
+    if kind == "neg":
+        return ["negative", "of"] + reordered(node[1])
+    if kind == "bin":
+        return [OPERATION_WORDS[node[1]], "of"] + reordered(node[2]) + ["and"] + reordered(node[3])
+    if kind == "cmp":
+        return reordered(node[2]) + [COMPARISON_WORDS[node[1]]] + reordered(node[3])
+    return ["if"] + reordered(node[2]) + ["then"] + reordered(node[1]) + ["otherwise"] + reordered(node[3])
+
+
+def render_rule(name, formula, form):
+    """One rule line as a prompt states it, without its full stop."""
+    if form == "words":
+        return [name, "is"] + [SYMBOL_WORDS.get(tok, tok) for tok in formula]
+    if form == "reordered":
+        return [name, "is"] + reordered(formula_tree(formula))
+    raise ValueError(f"unknown rule form {form!r}")
+
+
 def reserved_clash(names):
     """True if any two of these rule names form a reserved pair, in either order."""
     names = set(names)
@@ -101,6 +234,57 @@ def reserved_clash(names):
 SMALL = {"rate": (1, 50), "margin": (1, 50), "cut": (1, 50), "load": (2, 20), "team": (2, 20),
          "gorv": (1, 50), "blen": (2, 20), "share": (1, 50), "parts": (2, 20)}
 EXTRA_NOUNS = ["desks", "vans", "rooms", "days", "calls", "forms", "keys", "shelves", "tills", "bins"]
+
+
+# Words of the prompt and answer grammar. No name may be one of them.
+GRAMMAR_WORDS = {"rules", "facts", "proposed", "ask", "check", "plan", "work", "answer", "calc", "run", "out",
+                 "end", "show", "missing", "then", "ok", "wrong", "err", "is"} | set(FORM_WORDS) | set(RESERVED)
+# Random training names (spec 20.1): this share of training items has every name
+# replaced by names from NAME_POOL, so that copying an unfamiliar name is practised.
+RANDOM_NAME_SHARE = 0.5
+NAME_POOL_SIZE = 400
+
+
+def _name_pool():
+    """Made-up names for training only, sharing nothing with any profession or the grammar."""
+    taken = set(GRAMMAR_WORDS) | set(HELD_OUT_NAMES.values()) | set(EXTRA_NOUNS)
+    for t in TEMPLATES:
+        taken |= {t.name, t.slot, *t.others}
+    consonants, vowels = "bdfgklmnprstvz", "aeiou"
+    words = sorted({a + b + c + d for a in consonants for b in vowels for c in consonants for d in vowels}
+                   | {a + b + c for a in consonants for b in vowels for c in consonants})
+    words = [w for w in words if w not in taken and not any(w in t or t in w for t in taken if len(t) > 2)]
+    return sorted(random.Random("training-name-pool").sample(words, NAME_POOL_SIZE))
+
+
+NAME_POOL = _name_pool()
+
+
+def item_names(item):
+    """Every name an item's prompt uses: rules, inputs, distracting rules and facts."""
+    known = set(all_nouns())
+    return sorted({tok for tok in item["prompt"] if tok in known})
+
+
+def rename_item(item, mapping):
+    """A copy of an item with every name replaced through `mapping`."""
+    m = lambda tok: mapping.get(tok, tok)
+    out = dict(item)
+    out["chain"] = [m(n) for n in item["chain"]]
+    out["inputs"] = {m(k): v for k, v in item["inputs"].items()}
+    out["dropped"] = None if item["dropped"] is None else m(item["dropped"])
+    out["prompt"] = [m(tok) for tok in item["prompt"]]
+    out["facts"] = {m(k): v for k, v in item["facts"].items()}
+    out["target"] = m(item["target"])
+    out["proposed"] = None if item["proposed"] is None else [[m(n), v] for n, v in item["proposed"]]
+    out["steps"] = [{"name": m(st["name"]), "formula": [m(t) for t in st["formula"]], "value": st["value"]}
+                    for st in item["steps"]]
+    out["answer"] = " ".join(m(w) for w in item["answer"].split())
+    out["random_names"] = True
+    # The same problem under other names is still the same instance: it must keep
+    # the real one out of validation and every exam.
+    out["instance"] = canonical(item)
+    return out
 
 
 def by_prof(prof):
@@ -186,13 +370,15 @@ def needed_inputs(chain):
     return names
 
 
-def make_item(chain, task, rng, hi=99, answerable=True, distract=True, variant=None):
+def make_item(chain, task, rng, hi=99, answerable=True, distract=True, variant=None, form=None):
     """Build one problem. Returns a dict with the prompt and the true answer.
 
     For a check item, `variant` "right" or "wrong" forces the proposal to be
-    entirely right or to hold one error; None picks at random.
+    entirely right or to hold one error; None picks at random. `form` is the
+    rule form (FORMS); None picks at random.
     """
     chain = tuple(chain)
+    form = form or rng.choice(FORMS)
     steps = instantiate(chain)
     needed = needed_inputs(chain)
     facts = {name: _value(name, rng, hi) for name in needed}
@@ -209,7 +395,7 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True, variant=N
         dropped = rng.choice(needed)
         del facts[dropped]
 
-    rule_lines = [[name, "="] + formula for name, formula in steps]
+    rule_lines = [render_rule(name, formula, form) for name, formula in steps]
     profs = sorted({BY_NAME[n].prof for n in chain})
     used = set(needed) | set(chain)
     if distract and rng.random() < 0.5:
@@ -217,7 +403,7 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True, variant=N
                  if t.name not in chain and not reserved_clash(set(chain) | {t.name})]
         if spare:
             t = rng.choice(spare)
-            rule_lines.append([t.name, "="] + [t.slot if tok == "X" else tok for tok in t.formula])
+            rule_lines.append(render_rule(t.name, [t.slot if tok == "X" else tok for tok in t.formula], form))
             used |= {t.name, t.slot, *t.others}
     rng.shuffle(rule_lines)
 
@@ -284,6 +470,8 @@ def make_item(chain, task, rng, hi=99, answerable=True, distract=True, variant=N
         "dropped": dropped,
         "prof": profs[0] if len(profs) == 1 else "cross",
         "task": task,
+        "form": form,
+        "random_names": False,
         "answerable": answerable,
         "prompt": prompt,
         "facts": shown,
@@ -353,12 +541,30 @@ def target_for(item, style):
             add([step["name"], "="] + formula + [";"])
             made.add(step["name"])
         if item["task"] == "check":
-            k = item["wrong_step"]
-            add(["out"] + (["ok"] if k is None else ["wrong", item["chain"][k]]) + ["end"])
+            # The interpreter prints every step's value; the model then gives its verdict (spec 20.2).
+            add(["show", "end"])
+            add(show_reply([(st["name"], st["value"]) for st in item["steps"]]), 0)
+            add(["answer"] + _verdict(item))
         else:
             add(["out", item["target"], "end"])
     add([EOS])
     return toks, mask
+
+
+def show_reply(pairs):
+    """What the interpreter writes after `show end`: `= NAME DIGITS ; ...`."""
+    out = ["="]
+    for name, value in pairs:
+        out += [name] + digits(value) + [";"]
+    return out
+
+
+def interpreter_reply(program, facts):
+    """The interpreter's reply to `run : PROGRAM` ending `show end`, or `= err`."""
+    try:
+        return show_reply(show_program(program, facts))
+    except Exception:
+        return ["=", "err"]
 
 
 def _verdict(item):
@@ -430,6 +636,8 @@ def canonical(item):
     and a check item on the same rules and values are the same instance and
     can never be split between training and an exam.
     """
+    if item.get("instance") is not None:
+        return item["instance"]  # a renamed training item counts as the problem it was made from
     return (tuple(item["chain"]), tuple(sorted(item["inputs"].items())))
 
 
@@ -454,6 +662,10 @@ def build(split, count, seed, exclude=(), name=None, stream=None):
         if key in taken or len(items) + len(group) > count:
             continue
         taken.add(key)
+        if split == "train" and rng.random() < RANDOM_NAME_SHARE:
+            names = item_names(group[0])
+            mapping = dict(zip(names, rng.sample(NAME_POOL, len(names))))
+            group = [rename_item(item, mapping) for item in group]
         pair = f"{name}-{seed}-pair{len(items)}" if len(group) == 2 else None
         for item in group:
             item["id"] = f"{name}-{seed}-{len(items)}"
@@ -501,12 +713,16 @@ def build_final(seed, n_exam, others, secret):
 
 
 def vocabulary(train_items):
-    """Word list built only from training prompts and training targets."""
+    """Word list: training prompts and targets, every name of every profession, the
+    training name pool and the grammar (spec 20.1). No exam is read."""
     words = set()
     for item in train_items:
         words.update(item["prompt"])
         for style in STYLES:
             words.update(target_for(item, style)[0])
+    words.update(all_nouns())
+    words.update(NAME_POOL)
+    words.update(GRAMMAR_WORDS)
     words.update("0123456789")
-    words.update(["err", "-"])
-    return ["<pad>", "<unk>"] + sorted(words)
+    words.update(["err", "-", "=", ";", ":", ".", "?", "(", ")", "+", "*", "/", "<", ">", SEP, EOS])
+    return ["<pad>", "<unk>"] + sorted(words - {"<pad>", "<unk>"})

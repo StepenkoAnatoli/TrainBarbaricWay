@@ -1,184 +1,133 @@
 """Train and evaluate one arm of EXP-001. CPU by default.
 
     python -m train.run --scale smoke --arm M --seed 0
+    python -m train.run --scale smoke --rescore
 
 A run that is stopped (for example by SIGTERM) resumes from its last
-checkpoint when the same command is run again. A saved file is only used if
-it was made with the same settings, data, vocabulary, arm and source code.
-The source code is identified by the contents of its files, so an
-uncommitted edit counts as a change.
+checkpoint when the same command is run again.
+
+Two fingerprints (spec 20.7):
+- The training fingerprint fixes a checkpoint. It covers the training settings,
+  the data, the vocabulary, the arm and the files that can change what a model
+  learns (TRAIN_FILES). A saved checkpoint is only used if it matches.
+- The evaluation fingerprint fixes the scores. It adds the evaluation settings
+  and the files that grade (EVAL_FILES). After a change to those alone,
+  `--rescore` scores every finished run again from its checkpoint, without
+  retraining. The exam command only accepts runs scored under the current one.
+Files are identified by their contents, so an uncommitted edit counts.
 
 Training evaluates the validation split and the development exams only. The
-final exams are sealed; train/exam.py opens them after the validity gate.
+final exams are sealed; train/exam.py opens them after the validity gates.
 """
 import argparse
 import hashlib
 import json
+import math
 import os
 import random
+import re
 import signal
-import subprocess
 import time
 from pathlib import Path
 
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 
 from model.net import ARMS, Arm, Core, count
-from tasks import check1, check2, floors, gen
-from tasks.expr import ExprError, digits, evaluate
+from tasks import floors, gen
+from train.common import (CONFIG, ROOT, Data, Mismatch, Stopped, atomic_save, check_fingerprint, encode_example,
+                          encode_lm, load_checkpoint, load_config, pad, save_checkpoint, sha)
+from train.evaluate import (_around_proposal, _pair_problem, _printed_rules, _rule_problem, _shown_facts,  # noqa: F401
+                            calc_reply, check_pairs, evaluate_items, evaluate_split, generate, pair_problems,
+                            paired, route_weights, router_accuracy, val_loss)
+from train.records import (LedgerDamaged, _parse, _repair_tail, atomic_write_text, git_commit,  # noqa: F401
+                           git_dirty, read_ledger, register, repaired_ledger, state_hash)
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ROOT / "experiments" / "exp001" / "config.json"
-SOURCE_DIRS = ("tasks", "model", "train")
-FLOPS_FORMULA = ("per step, on the padded batch of b sequences of length T: "
-                 "frozen core forward 2*core_block_params*b*T + 4*layers*dim*b*T^2; "
-                 "module forward and backward 3*(2*active_module_params*b*T + 4*dim*b*T^2); "
-                 "router forward and backward 3*2*router_params*b. "
-                 "Ignores embedding lookups, optimiser updates and evaluation.")
+TRAIN_FILES = ("tasks/gen.py", "tasks/expr.py", "model/net.py", "train/common.py", "train/run.py")
+EVAL_FILES = ("tasks/check1.py", "tasks/check2.py", "tasks/floors.py", "train/evaluate.py")
+# Settings that change scores but not training. "note" and "seeds" change neither a run's
+# weights nor its scores ("seeds" only lists which runs the exam command expects).
+EVAL_KEYS = ("gate_score", "transfer_margin", "final_commitment", "max_new", "eval_batch")
+IGNORED_KEYS = ("note", "seeds")
+FLOPS_FORMULA = ("per step, on the padded batch of b sequences of length T, counting matrix weights only "
+                 "(no embedding lookups): frozen core forward 2*core_block_params*b*T + 4*layers*dim*b*T^2; "
+                 "module forward and backward 3*(2*module_params*b*T + 4*dim*b*T^2 + 2*dim*b*T^2), the last "
+                 "term the copy head's attention; router forward and backward 3*2*router_params*b; arm E "
+                 "forward and backward 3*(2*matrix_params*b*T + 4*(layers+1)*dim*b*T^2 + 2*dim*b*T^2). "
+                 "Ignores optimiser updates and evaluation.")
 BUDGETS = ("tokens", "ops")
 
 
-def load_config(scale):
-    return json.loads(CONFIG.read_text())[scale]
-
-
-def sha(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:16]
-
-
-def source_hash(root=ROOT):
-    """Hash of every source file that can change training or grading, plus the config."""
+def _files_hash(files, root=ROOT):
     digest = hashlib.sha256()
-    files = sorted(f for d in SOURCE_DIRS for f in Path(root, d).rglob("*.py"))
-    files.append(Path(root, "experiments", "exp001", "config.json"))
-    for path in files:
-        digest.update(str(path.relative_to(root)).encode())
+    for name in files:
+        path = Path(root, name)
+        digest.update(name.encode())
         digest.update(path.read_bytes())
     return digest.hexdigest()[:16]
 
 
-def state_hash(state_dict):
-    """SHA-256 of a model's weights, independent of how the file was written."""
+def train_source_hash(root=ROOT):
+    """Hash of every file that can change what a model learns."""
+    return _files_hash(TRAIN_FILES, root)
+
+
+def eval_source_hash(root=ROOT):
+    """Hash of every file that grades."""
+    return _files_hash(EVAL_FILES, root)
+
+
+def source_hash(root=ROOT):
+    """Both, with the whole config: identifies the code a set of runs came from."""
     digest = hashlib.sha256()
-    for key in sorted(state_dict):
-        tensor = state_dict[key].detach().cpu().contiguous()
-        digest.update(key.encode())
-        digest.update(str(tuple(tensor.shape)).encode())
-        digest.update(tensor.numpy().tobytes())
-    return digest.hexdigest()
+    for part in (train_source_hash(root), eval_source_hash(root), Path(root, "experiments", "exp001",
+                                                                       "config.json").read_text()):
+        digest.update(part.encode())
+    return digest.hexdigest()[:16]
 
 
-def git_dirty():
-    try:
-        out = subprocess.run(["git", "status", "--porcelain", "--", *SOURCE_DIRS, "experiments/exp001/config.json"],
-                             cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        return bool(out.strip())
-    except (OSError, subprocess.CalledProcessError):
-        return None
+def train_settings(cfg):
+    return {k: v for k, v in cfg.items() if k not in EVAL_KEYS and k not in IGNORED_KEYS}
 
 
-def git_commit():
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
+def eval_settings(cfg):
+    return {k: cfg.get(k) for k in EVAL_KEYS}
 
 
-class Data:
-    """Generated splits and the vocabulary.
-
-    pool_frac shrinks only the module-training pool. The vocabulary and the
-    core are always built from the full training pool, so the low-data
-    condition measures module-level data efficiency, not whole-model.
-    """
-
-    def __init__(self, cfg, pool_frac=1.0):
-        self.splits = gen.build_all(cfg["data_seed"], cfg["n_train"], cfg["n_val"], cfg["n_exam"])
-        self.itos = gen.vocabulary(self.splits["train"])
-        self.stoi = {w: i for i, w in enumerate(self.itos)}
-        self.hashes = {k: sha([[i["prompt"], i["answer"]] for i in v]) for k, v in self.splits.items()}
-        self.hashes["vocabulary"] = sha(self.itos)
-        keep = max(1, int(len(self.splits["train"]) * pool_frac))
-        self.train = self.splits["train"][:keep]
-
-    def ids(self, tokens):
-        return [self.stoi.get(t, 1) for t in tokens]
+def fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by, source=None):
+    """(core fingerprint, run fingerprint): the training fingerprints."""
+    source = source or train_source_hash()
+    settings = train_settings(cfg)
+    core_fp = sha({"cfg": settings, "data": data.hashes, "seed": seed, "source": source, "part": "core"})
+    run_fp = sha({"cfg": settings, "data": data.hashes, "seed": seed, "source": source, "arm": name,
+                  "tag": tag, "pool_frac": pool_frac, "budget_by": budget_by})
+    return core_fp, run_fp
 
 
-def pad(rows, value=0):
-    width = max(len(r) for r in rows)
-    return torch.tensor([r + [value] * (width - len(r)) for r in rows])
+def eval_fingerprint(run_fp, cfg, source=None):
+    """The evaluation fingerprint of a run's scores."""
+    return sha({"run": run_fp, "cfg": eval_settings(cfg), "source": source or eval_source_hash()})
 
 
-def encode_example(data, item, style, max_len):
-    """Token ids and next-token labels. Labels are -100 where nothing is learned."""
-    prompt = data.ids(item["prompt"])
-    target, mask = gen.target_for(item, style)
-    ids = prompt + data.ids(target)
-    if len(ids) > max_len:
-        return None
-    labels = [-100] * len(ids)
-    for j, flag in enumerate(mask):
-        if flag:
-            labels[len(prompt) + j - 1] = ids[len(prompt) + j]
-    return {"ids": ids, "labels": labels, "plen": len(prompt), "supervised": sum(mask)}
+def make_optimizer(model, cfg):
+    """AdamW with the config's settings (spec 20.6). Weight decay on linear weights only."""
+    o = cfg["optimizer"]
+    decay, plain = [], []
+    for module in model.modules():
+        for pname, p in module.named_parameters(recurse=False):
+            if p.requires_grad:
+                (decay if isinstance(module, nn.Linear) and pname == "weight" else plain).append(p)
+    groups = [{"params": decay, "weight_decay": o["weight_decay"]}, {"params": plain, "weight_decay": 0.0}]
+    return torch.optim.AdamW(groups, lr=cfg["lr"], betas=tuple(o["betas"]), eps=o["eps"])
 
 
-class Stopped(Exception):
-    pass
-
-
-class Mismatch(RuntimeError):
-    """A saved file was made with different settings, data or code."""
-
-
-def atomic_save(obj, path):
-    """torch.save to a temporary file, then rename, so a kill never leaves half a file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    torch.save(obj, tmp)
-    os.replace(tmp, path)
-
-
-def atomic_write_text(path, text):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text)
-    os.replace(tmp, path)
-
-
-def save_checkpoint(folder, payload):
-    """Write the new checkpoint safely, keeping the previous one."""
-    folder.mkdir(parents=True, exist_ok=True)
-    tmp, latest, prev = folder / "tmp.pt", folder / "latest.pt", folder / "prev.pt"
-    torch.save(payload, tmp)
-    if latest.exists():
-        os.replace(latest, prev)
-    os.replace(tmp, latest)
-
-
-def load_checkpoint(folder):
-    """Newest readable checkpoint, falling back to the previous one if the newest is damaged."""
-    errors = []
-    for name in ("latest.pt", "prev.pt"):
-        path = folder / name
-        if not path.exists():
-            continue
-        try:
-            return torch.load(path, weights_only=False)
-        except Exception as exc:  # a truncated or corrupted file
-            errors.append(f"{name}: {type(exc).__name__}")
-    if errors:
-        raise RuntimeError(f"no readable checkpoint in {folder} ({'; '.join(errors)})")
-    return None
-
-
-def check_fingerprint(saved, fingerprint, what):
-    if saved.get("fingerprint") != fingerprint:
-        raise Mismatch(f"{what} was made with different settings, data, vocabulary or code "
-                       f"({saved.get('fingerprint')} != {fingerprint}). Use a new --out folder.")
+def learning_rate(cfg, step, progress):
+    """Linear warm-up over `warmup` steps, then a cosine from the peak to min_lr_frac of it
+    as the budget is used (progress from 0 to 1)."""
+    low = cfg["optimizer"]["min_lr_frac"]
+    warm = min(1.0, (step + 1) / cfg["warmup"])
+    return cfg["lr"] * warm * (low + (1 - low) * 0.5 * (1 + math.cos(math.pi * min(1.0, progress))))
 
 
 def train_loop(model, step_fn, budget, cfg, folder, fingerprint, budget_by="tokens",
@@ -189,7 +138,8 @@ def train_loop(model, step_fn, budget, cfg, folder, fingerprint, budget_by="toke
     and ops. Resumes from `folder` only if the checkpoint's fingerprint matches.
     """
     params = [p for p in model.parameters() if p.requires_grad]
-    opt = torch.optim.AdamW(params, lr=cfg["lr"])
+    opt = make_optimizer(model, cfg)
+    clip = cfg["optimizer"]["grad_clip"]
     state = {"step": 0, "tokens": 0, "padded": 0, "supervised": 0, "ops": 0, "seconds": 0.0,
              "resumes": 0, "curve": [], "last_loss": None}
     saved = load_checkpoint(folder)
@@ -212,11 +162,13 @@ def train_loop(model, step_fn, budget, cfg, folder, fingerprint, budget_by="toke
     try:
         while state[budget_by] < budget:
             for group in opt.param_groups:
-                group["lr"] = cfg["lr"] * min(1.0, (state["step"] + 1) / cfg["warmup"])
+                group["lr"] = learning_rate(cfg, state["step"], state[budget_by] / budget)
             began = time.perf_counter()
             loss, counts = step_fn(state["step"])
             opt.zero_grad()
             loss.backward()
+            if clip:
+                torch.nn.utils.clip_grad_norm_(params, clip)
             opt.step()
             before = state[budget_by]
             state["step"] += 1
@@ -241,6 +193,12 @@ def train_loop(model, step_fn, budget, cfg, folder, fingerprint, budget_by="toke
     return state
 
 
+def _matrix_params(module):
+    """Parameters that take part in matrix products: everything but embedding tables."""
+    return sum(p.numel() for m in module.modules() if not isinstance(m, nn.Embedding)
+               for p in m.parameters(recurse=False))
+
+
 def core_forward_ops(core, b, t):
     dim = core.tok.embedding_dim
     return 2 * count(core.blocks) * b * t + 4 * len(core.blocks) * dim * b * t * t
@@ -249,19 +207,42 @@ def core_forward_ops(core, b, t):
 def module_train_ops(arm, b, t):
     dim = arm.mods[0].block.ln1.normalized_shape[0]
     active = count(arm.mods[0])
-    ops = 3 * (2 * active * b * t + 4 * dim * b * t * t)
+    ops = 3 * (2 * active * b * t + 4 * dim * b * t * t + 2 * dim * b * t * t)
     if arm.router is not None:
         ops += 3 * 2 * count(arm.router) * b
     return ops
 
 
+def end_to_end_ops(arm, b, t):
+    net = arm.net
+    dim = net.tok.embedding_dim
+    return 3 * (2 * _matrix_params(net) * b * t + 4 * len(net.blocks) * dim * b * t * t + 2 * dim * b * t * t)
+
+
 def step_ops(core, arm, b, t):
-    """Estimated operations of one module-training step on a padded b x t batch."""
+    """Estimated operations of one training step on a padded b x t batch."""
+    if arm.name == "E":
+        return end_to_end_ops(arm, b, t)
     return core_forward_ops(core, b, t) + module_train_ops(arm, b, t)
 
 
+def lm_examples(data, items, max_len, styles):
+    """Every item with an answer in each of `styles`, for whole-example training."""
+    out = []
+    for item in items:
+        for style in styles:
+            ex = encode_lm(data, item, style, max_len)
+            if ex is not None:
+                out.append(ex)
+    return out
+
+
 def get_core(data, cfg, seed, folder, fingerprint):
-    """Train the core for this seed once, then reuse it. It is frozen afterwards."""
+    """Train the core for this seed once, then reuse it. It is frozen afterwards.
+
+    It learns from whole training examples, prompt and answer, with the answer
+    in a style chosen at random among the three (spec 20.4).
+    """
     torch.manual_seed(seed)
     core = Core(len(data.itos), cfg["dim"], cfg["heads"], cfg["core_layers"], cfg["core_hidden"], cfg["max_len"])
     done = folder / "core.pt"
@@ -276,19 +257,20 @@ def get_core(data, cfg, seed, folder, fingerprint):
         core.load_state_dict(saved["model"])
         info = saved["info"]
     else:
-        prompts = [data.ids(i["prompt"]) for i in data.splits["train"]]
-        dim, layers, params = cfg["dim"], cfg["core_layers"], count(core)
+        examples = lm_examples(data, data.splits["train"], cfg["max_len"], gen.STYLES)
+        dim, layers, params = cfg["dim"], cfg["core_layers"], _matrix_params(core)
 
         def step_fn(step):
             rng = random.Random(f"{seed}/core/{step}")
-            rows = rng.sample(prompts, min(cfg["batch"], len(prompts)))
-            x = pad(rows)
-            logits = core(x[:, :-1])
-            loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), x[:, 1:].reshape(-1), ignore_index=0)
-            used = sum(len(r) for r in rows)
+            rows = rng.sample(examples, min(cfg["batch"], len(examples)))
+            x = pad([r["ids"] for r in rows])
+            labels = pad([r["labels"] for r in rows], -100)
+            logits = core(x)
+            loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), labels.reshape(-1), ignore_index=-100)
             b, t = x.shape
             ops = 3 * (2 * params * b * t + 4 * layers * dim * b * t * t)
-            return loss, {"tokens": used, "padded": x.numel(), "supervised": used - len(rows), "ops": ops}
+            return loss, {"tokens": sum(len(r["ids"]) for r in rows), "padded": x.numel(),
+                          "supervised": sum(r["supervised"] for r in rows), "ops": ops}
 
         state = train_loop(core, step_fn, cfg["core_tokens"], cfg, folder / "core_ckpt", fingerprint)
         info = {"tokens": state["tokens"], "padded": state["padded"], "seconds": round(state["seconds"], 2),
@@ -301,352 +283,6 @@ def get_core(data, cfg, seed, folder, fingerprint):
     return core, info
 
 
-def calc_reply(generated, facts):
-    """If the last token closes a calc call, return the tokens the tool writes back."""
-    depth = 0
-    for i in range(len(generated) - 1, -1, -1):
-        if generated[i] == ")":
-            depth += 1
-        elif generated[i] == "(":
-            depth -= 1
-            if depth == 0:
-                if i > 0 and generated[i - 1] == "calc":
-                    try:
-                        return ["="] + digits(evaluate(generated[i + 1:-1], facts))
-                    except ExprError:
-                        return ["=", "err"]
-                return None
-    return None
-
-
-@torch.no_grad()
-def route_weights(arm, core, data, items, batch):
-    """Router mixture weights per item, from the prompt alone.
-
-    The same policy is used on every exam: the exam's name, the profession and
-    the task type are never looked at. Single-module arms get weight 1.
-    """
-    if arm.router is None:
-        return torch.ones(len(items), 1)
-    out = []
-    for start in range(0, len(items), batch):
-        rows = [data.ids(i["prompt"]) for i in items[start:start + batch]]
-        feats = core.features(pad(rows))
-        logits = arm.route_logits(feats, torch.tensor([len(r) for r in rows]))
-        out.append(torch.softmax(logits, -1))
-    return torch.cat(out)
-
-
-def router_accuracy(arm, weights, items):
-    """Share of items whose top route is the gold one, where a gold route exists."""
-    if arm.router is None:
-        return None
-    pairs = [(int(w.argmax()), arm.routes.index(i[arm.route_field]))
-             for w, i in zip(weights, items) if i[arm.route_field] in arm.routes]
-    return sum(a == b for a, b in pairs) / len(pairs) if pairs else None
-
-
-@torch.no_grad()
-def generate(arm, core, data, items, weights, cfg):
-    """Greedy decoding with the calc tool in the loop. Returns token lists and tool-call counts."""
-    outputs, calls = [None] * len(items), [0] * len(items)
-    eos = data.stoi[gen.EOS]
-    for start in range(0, len(items), cfg["eval_batch"]):
-        chunk = list(range(start, min(start + cfg["eval_batch"], len(items))))
-        seqs = [data.ids(items[i]["prompt"]) for i in chunk]
-        plens = [len(s) for s in seqs]
-        forced = [[] for _ in chunk]
-        live = [len(s) < cfg["max_len"] for s in seqs]
-        for _ in range(cfg["max_new"]):
-            if not any(live):
-                break
-            active = [k for k in range(len(chunk)) if live[k]]
-            x = pad([seqs[k] for k in active])
-            logits = arm.mixed_logits(core.features(x), weights[[chunk[k] for k in active]])
-            for row, k in enumerate(active):
-                if forced[k]:
-                    token = forced[k].pop(0)
-                else:
-                    token = int(logits[row, len(seqs[k]) - 1].argmax())
-                seqs[k].append(token)
-                word = data.itos[token]
-                if token == eos or len(seqs[k]) >= cfg["max_len"]:
-                    live[k] = False
-                elif word == ")" and not forced[k]:
-                    made = [data.itos[t] for t in seqs[k][plens[k]:]]
-                    reply = calc_reply(made, items[chunk[k]]["facts"])
-                    if reply:
-                        forced[k] = data.ids(reply)
-                        calls[chunk[k]] += 1
-        for k, index in enumerate(chunk):
-            outputs[index] = [data.itos[t] for t in seqs[k][plens[k]:]]
-    return outputs, calls
-
-
-def _pct(part, whole):
-    return round(100 * part / whole, 2) if whole else None
-
-
-def _around_proposal(item):
-    """The prompt without its proposed solution."""
-    prompt = item["prompt"]
-    return prompt[: prompt.index("proposed")], prompt[prompt.index("ask"):]
-
-
-def _shown_facts(item):
-    """The facts as the prompt shows them: {name: value}."""
-    prompt = item["prompt"]
-    body = prompt[prompt.index("facts") + 2: prompt.index("proposed" if "proposed" in prompt else "ask")]
-    facts, name, number = {}, None, ""
-    for token in body:
-        if token == ".":
-            facts[name] = int(number)
-            name, number = None, ""
-        elif name is None:
-            name = token
-        else:
-            number += token
-    return facts
-
-
-def _printed_rules(item):
-    """The rule lines as the prompt prints them: [(name, [formula tokens])]."""
-    prompt = item["prompt"]
-    body, lines, line = prompt[prompt.index(":") + 1: prompt.index("facts")], [], []
-    for token in body:
-        if token == ".":
-            lines.append((line[0], line[2:]) if len(line) > 2 and line[1] == "=" else (None, line))
-            line = []
-        else:
-            line.append(token)
-    if line:
-        lines.append((None, line))
-    return lines
-
-
-def _rule_problem(item):
-    """Why an item's printed rules are not its chain's rules, or None if they are.
-
-    The prompt must print each rule of the chain once, exactly as the
-    generator instantiates it, and at most one other rule: a known template
-    written in its own standard form, not one of the chain's.
-    """
-    expected = dict(gen.instantiate(item["chain"]))
-    printed = _printed_rules(item)
-    names = [name for name, _ in printed]
-    if None in names or len(set(names)) != len(names):
-        return "printed rules are malformed or repeated"
-    extra = [(n, f) for n, f in printed if n not in expected]
-    if sorted(n for n, _ in printed if n in expected) != sorted(expected):
-        return "printed rules do not include every rule of the chain"
-    for name, formula in printed:
-        if name in expected and formula != expected[name]:
-            return f"printed rule for {name} differs from the chain's rule"
-    if len(extra) > 1:
-        return "more than one rule outside the chain is printed"
-    for name, formula in extra:
-        t = gen.BY_NAME.get(name)
-        if t is None or formula != [t.slot if tok == "X" else tok for tok in t.formula]:
-            return f"printed rule {name} is not a known rule in its standard form"
-    return None
-
-
-def _pair_problem(a, b):
-    """Why items a and b are not a valid check pair, or None if they are.
-
-    A valid pair is the same problem twice, in the same split, once with an
-    entirely right proposal answered `ok` and once with the first wrong step
-    named, with its value taken from the right proposal. Each member's answer
-    is recomputed from its own prompt by checker 2, and its stored proposal
-    and facts must be the ones its prompt shows, so a fabricated proposal or
-    answer is caught even when both members are changed together.
-    """
-    for item in (a, b):
-        if item["task"] != "check" or not item["answerable"]:
-            return "pair member is not an answerable check item"
-    for item in (a, b):
-        if [tuple(x) for x in item["proposed"]] != check2._proposal(item):
-            return "stored proposal differs from the one the prompt shows"
-        if item["facts"] != _shown_facts(item):
-            return "stored facts differ from the ones the prompt shows"
-        if check2.truth(item) != item["answer"]:
-            return "answer is not the one recomputed from the prompt"
-    if a["split"] != b["split"]:
-        return "pair spans two splits"
-    if gen.canonical(a) != gen.canonical(b) or a["chain"] != b["chain"] or a["dropped"] != b["dropped"]:
-        return "pair members are different problems"
-    if _around_proposal(a) != _around_proposal(b):
-        return "pair members differ outside the proposal"
-    rights = [i for i in (a, b) if i["wrong_step"] is None]
-    if len(rights) != 1:
-        return "pair needs exactly one entirely right proposal"
-    right = rights[0]
-    wrong = b if right is a else a
-    if right["answer"] != "ok":
-        return "right proposal is not answered ok"
-    names = [n for n, _ in right["proposed"]]
-    if names != [n for n, _ in wrong["proposed"]] or names != right["chain"]:
-        return "proposals do not follow the chain"
-    differ = [k for k, (x, y) in enumerate(zip(right["proposed"], wrong["proposed"])) if x != y]
-    if not differ or differ[0] != wrong["wrong_step"]:
-        return "wrong proposal's first error is not its recorded wrong step"
-    name, value = right["proposed"][differ[0]]
-    if wrong["answer"] != f"wrong {name} {value}":
-        return "wrong proposal's answer does not name its first error"
-    return None
-
-
-def pair_problems(items):
-    """Map the index of every item whose pair structure is invalid to the reason.
-
-    Every item's printed rules must be its chain's rules (_rule_problem).
-    Every answerable check item must belong to exactly one valid pair within
-    `items`; no other item may carry a pair id.
-    """
-    by_pair = {}
-    for index, item in enumerate(items):
-        if isinstance(item.get("pair"), str) and item["pair"]:
-            by_pair.setdefault(item["pair"], []).append(index)
-    problems = {}
-    for index, item in enumerate(items):
-        reason = _rule_problem(item)
-        if reason:
-            problems[index] = reason
-            continue
-        is_check = item["task"] == "check" and item["answerable"]
-        pair = item.get("pair")
-        if pair is not None and (not isinstance(pair, str) or not pair):
-            problems[index] = f"pair id must be None or a non-empty string, not {pair!r}"
-            continue
-        if pair is None:
-            if is_check:
-                problems[index] = "answerable check item without a pair id"
-            continue
-        members = by_pair[pair]
-        if len(members) != 2:
-            problems[index] = f"pair id shared by {len(members)} items, not 2"
-            continue
-        other = items[members[0] if members[1] == index else members[1]]
-        reason = _pair_problem(item, other)
-        if reason:
-            problems[index] = reason
-    return problems
-
-
-def check_pairs(items):
-    """Stop if any item's pair structure is invalid (pair_problems)."""
-    problems = pair_problems(items)
-    if problems:
-        index, reason = next(iter(problems.items()))
-        raise RuntimeError(f"invalid check pairs, e.g. {items[index]['id']}: {reason} ({len(problems)} items)")
-
-
-def paired(items, grades):
-    """Apply pair scoring to check items (spec 19.1).
-
-    An answerable check item keeps its credit only if its twin, the same
-    problem with the other proposal, is also answered correctly at the same
-    level. It fails closed: any item whose pair structure is invalid
-    (pair_problems) gets no credit. Other items are unchanged.
-    Each grade is (correct, declined, answer, consistent, grounded).
-    """
-    problems = pair_problems(items)
-    index_of = {}
-    for index, item in enumerate(items):
-        if index not in problems and item.get("pair") is not None:
-            index_of.setdefault(item["pair"], []).append(index)
-    out = list(grades)
-    for index, item in enumerate(items):
-        if item.get("pair") is None and index not in problems:
-            continue
-        correct, declined, answer, consistent, grounded = grades[index]
-        if index in problems:
-            correct = consistent = grounded = False
-        else:
-            other = grades[next(j for j in index_of[item["pair"]] if j != index)]
-            correct, consistent, grounded = correct and other[0], consistent and other[3], grounded and other[4]
-        out[index] = (correct, declined, answer, consistent, grounded)
-    return out
-
-
-def evaluate_items(arm, core, data, items, cfg):
-    """Score items with checker 1 and re-verify every twentieth with checker 2.
-
-    score is the grounded score: correct answer from reasoning that follows the
-    problem's rules. consistent_score and answer_score are reported beside it.
-    A confident error is a wrong answer given without declining.
-    """
-    check_pairs(items)  # before any model work
-    began = time.perf_counter()
-    weights = route_weights(arm, core, data, items, cfg["eval_batch"])
-    outputs, calls = generate(arm, core, data, items, weights, cfg)
-    seconds = time.perf_counter() - began
-    stats = {"n": len(items), "grounded": 0, "consistent": 0, "answer_correct": 0, "unanswerable": 0,
-             "declined_right": 0, "wrongly_declined": 0, "confident_errors": 0, "second_checked": 0}
-    groups = {}
-    grades = []
-    for index, (item, out) in enumerate(zip(items, outputs)):
-        graded = check1.grade(out, item)
-        if index % 20 == 0:
-            again = check2.grade(out, item)
-            stats["second_checked"] += 1
-            if graded != again:
-                raise RuntimeError(f"checkers disagree on {item['id']}: {graded} vs {again}")
-        grades.append(graded)
-    grades = paired(items, grades)
-    for item, out, graded in zip(items, outputs, grades):
-        ok, declined, answer, consistent, grounded = graded
-        stats["grounded"] += grounded
-        stats["consistent"] += consistent
-        stats["answer_correct"] += ok
-        if not item["answerable"]:
-            stats["unanswerable"] += 1
-            stats["declined_right"] += ok
-        elif declined:
-            stats["wrongly_declined"] += 1
-        if not ok and not declined:
-            stats["confident_errors"] += 1
-        for key in ("task:" + ("unanswerable" if not item["answerable"] else item["task"]),
-                    "structure:" + str(item.get("structure"))):
-            hit = groups.setdefault(key, [0, 0])
-            hit[0] += grounded
-            hit[1] += 1
-    n = stats["n"]
-    accuracy = router_accuracy(arm, weights, items)
-    stats.update({
-        "score": _pct(stats["grounded"], n),
-        "consistent_score": _pct(stats["consistent"], n),
-        "answer_score": _pct(stats["answer_correct"], n),
-        "confident_error_rate": _pct(stats["confident_errors"], n),
-        "groups": {k: {"grounded": v[0], "n": v[1], "score": _pct(*v)} for k, v in sorted(groups.items())},
-        "tokens_per_answer": round(sum(len(o) for o in outputs) / n, 2),
-        "tool_calls_per_answer": round(sum(calls) / n, 3),
-        "ms_per_answer": round(1000 * seconds / n, 2),
-        "router_accuracy": None if accuracy is None else round(100 * accuracy, 2),
-        "sample_output": " ".join(outputs[0]),
-    })
-    return stats
-
-
-def evaluate_split(arm, core, data, exam, cfg):
-    return evaluate_items(arm, core, data, data.splits[exam], cfg)
-
-
-@torch.no_grad()
-def val_loss(arm, core, data, cfg):
-    """Mean training loss on the validation split, using gold routes."""
-    total, n = 0.0, 0
-    for item in data.splits["val"]:
-        ex = encode_example(data, item, arm.style, cfg["max_len"])
-        if ex is None:
-            continue
-        x = torch.tensor([ex["ids"]])
-        logits = arm.logits(core.features(x), arm.route_of(item))
-        total += float(F.cross_entropy(logits[0], torch.tensor(ex["labels"]), ignore_index=-100))
-        n += 1
-    return total / n
-
-
 def run_tag(name, pool_frac, budget_by):
     tag = name
     if pool_frac != 1.0:
@@ -656,148 +292,67 @@ def run_tag(name, pool_frac, budget_by):
     return tag
 
 
-def fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by, source=None):
-    """(core fingerprint, run fingerprint). Both include the source code's contents."""
-    source = source or source_hash()
-    core_fp = sha({"cfg": cfg, "data": data.hashes, "seed": seed, "source": source, "part": "core"})
-    run_fp = sha({"cfg": cfg, "data": data.hashes, "seed": seed, "source": source, "arm": name,
-                  "tag": tag, "pool_frac": pool_frac, "budget_by": budget_by})
-    return core_fp, run_fp
+def parse_tag(tag):
+    """(arm, pool_frac, budget_by) of a run folder name, or None."""
+    m = re.fullmatch(r"(?P<arm>[A-Z])(?:-pool(?P<pool>[0-9.]+))?(?:-(?P<budget>ops))?", tag)
+    if not m or m["arm"] not in ARMS:
+        return None
+    return m["arm"], float(m["pool"]) if m["pool"] else 1.0, m["budget"] or "tokens"
 
 
 def new_arm(name, seed, data, cfg):
     """The arm with its starting weights. Deterministic, so exam.py can rebuild it."""
     torch.manual_seed(seed * 1000 + sorted(ARMS).index(name))
-    return Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"])
+    return Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"],
+               core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]))
 
 
-class LedgerDamaged(RuntimeError):
-    """A ledger line other than the last cannot be read. Needs a person to look at it."""
-
-
-# Ledger locking uses fcntl.flock, so it works on Linux and macOS, between
-# processes on one machine, on a local filesystem. It is not a guarantee for
-# a ledger shared by several machines over a network filesystem, and it does
-# not run on Windows. Keep each experiment's ledger on the machine running it.
-
-
-def _lock(ledger_path, exclusive):
-    import fcntl
-
-    handle = open(ledger_path.with_suffix(".jsonl.lock"), "a")
-    fcntl.flock(handle, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
-    return handle
-
-
-def _unlock(handle):
-    import fcntl
-
-    fcntl.flock(handle, fcntl.LOCK_UN)
-    handle.close()
-
-
-def _parse(data, ledger_path):
-    """(records, unfinished last line or None). A newline marks a record as committed."""
-    lines = data.split("\n")
-    rows = []
-    for number, line in enumerate(lines[:-1], 1):
-        if not line.strip():
-            continue
-        try:
-            rows.append(json.loads(line))
-        except json.JSONDecodeError as exc:
-            raise LedgerDamaged(f"{ledger_path} line {number} cannot be read: {exc}") from None
-    return rows, (lines[-1] if lines[-1].strip() else None)
-
-
-def _repair_tail(ledger_path):
-    """Make the ledger end in a committed record. Call with the exclusive lock held.
-
-    If the last line lacks its newline but is a complete record, the newline
-    is added and the record kept. Otherwise the half-written bytes are copied
-    to a .partial file, made durable, and only then cut from the ledger; the
-    record is rebuilt by rerunning the command, from its result.json.
-    Returns "clean", "completed" or "set aside".
-    """
-    data = ledger_path.read_bytes() if ledger_path.exists() else b""
-    if not data or data.endswith(b"\n"):
-        return "clean"
-    cut = data.rfind(b"\n") + 1
-    tail = data[cut:]
-    try:
-        record = json.loads(tail)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        record = None
-    if isinstance(record, dict) and "run_id" in record and "fingerprint" in record:
-        with open(ledger_path, "ab") as ledger:
-            ledger.write(b"\n")
-            ledger.flush()
-            os.fsync(ledger.fileno())
-        return "completed"
-    with open(ledger_path.with_suffix(".jsonl.partial"), "ab") as keep:
-        keep.write(tail + b"\n")
-        keep.flush()
-        os.fsync(keep.fileno())
-    with open(ledger_path, "r+b") as ledger:
-        ledger.truncate(cut)
-        ledger.flush()
-        os.fsync(ledger.fileno())
-    return "set aside"
-
-
-def read_ledger(ledger_path):
-    """(records, unfinished last line or None), read under a shared lock.
-
-    An unfinished last line is reported, never hidden. Damage anywhere else
-    raises LedgerDamaged.
-    """
-    if not ledger_path.exists():
-        return [], None
-    handle = _lock(ledger_path, exclusive=False)
-    try:
-        return _parse(ledger_path.read_text(), ledger_path)
-    finally:
-        _unlock(handle)
-
-
-def repaired_ledger(ledger_path):
-    """Records after repairing an unfinished last line, under the exclusive lock."""
-    if not ledger_path.exists():
-        return []
-    handle = _lock(ledger_path, exclusive=True)
-    try:
-        _repair_tail(ledger_path)
-        return _parse(ledger_path.read_text(), ledger_path)[0]
-    finally:
-        _unlock(handle)
-
-
-def register(ledger_path, result):
-    """Add a result to a ledger exactly once, under the exclusive lock.
-
-    Safe to call again after a crash, and from several processes on one
-    machine at once (see the locking note above): no record is lost or
-    doubled, and an unfinished last line is repaired first.
-    """
-    ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    key = (result["run_id"], result["fingerprint"])
-    handle = _lock(ledger_path, exclusive=True)
-    try:
-        _repair_tail(ledger_path)
-        rows, _ = _parse(ledger_path.read_text() if ledger_path.exists() else "", ledger_path)
-        if any((r.get("run_id"), r.get("fingerprint")) == key for r in rows):
-            return False
-        with open(ledger_path, "a") as ledger:
-            ledger.write(json.dumps(result) + "\n")
-            ledger.flush()
-            os.fsync(ledger.fileno())
-        return True
-    finally:
-        _unlock(handle)
+def arm_budget(name, budget_by, cfg, core_info):
+    """Arm E gets the core's budget as well as a module's: it is both (spec 20.5)."""
+    if budget_by == "tokens":
+        return cfg["arm_tokens"] + (cfg["core_tokens"] if name == "E" else 0)
+    return cfg["arm_ops"] + (core_info["est_operations"] if name == "E" else 0)
 
 
 def gate_passed(result, cfg):
     return result["final"]["val"]["score"] >= cfg["gate_score"]
+
+
+PHASES = ["val"] + gen.DEV_EXAMS  # the final exams are sealed; see train/exam.py
+
+
+def score_run(arm, core, data, cfg, name, seed, state_curve=None):
+    """Every score of a trained arm, under the current evaluation code.
+
+    Returns (start, final, floors, gains). start is the untrained arm's, rebuilt
+    from the seed, so a run can be scored again without its training history.
+    """
+    untrained = new_arm(name, seed, data, cfg).eval()
+    start = {e: evaluate_split(untrained, core, data, e, cfg) for e in PHASES}
+    start["val_loss"] = round(val_loss(untrained, core, data, cfg), 5)
+    arm.eval()
+    final = {e: evaluate_split(arm, core, data, e, cfg) for e in PHASES}
+    final["val_loss"] = round(val_loss(arm, core, data, cfg), 5)
+    gains = {f: round(final["dev_unseen"]["score_by_form"][f] - start["dev_unseen"]["score_by_form"][f], 2)
+             for f in gen.FORMS}
+    return start, final, {e: floors.guessing_floor(data.splits[e]) for e in PHASES}, gains
+
+
+def _scores_into(result, start, final, floor, gains, cfg, run_fp):
+    """Write the score section of a result. The primary gain uses the reordered form (spec 20.3)."""
+    hours = result["train"]["seconds"] / 3600
+    result.update({
+        "start": start, "final": final, "floors": floor,
+        "dev_unseen_gain_points": gains["reordered"],
+        "dev_unseen_gain_points_words": gains["words"],
+        "dev_unseen_gain_per_cpu_hour": round(gains["reordered"] / hours, 2) if hours else None,
+        "eval_hash": eval_source_hash(), "eval_fingerprint": eval_fingerprint(run_fp, cfg),
+        "source_hash": source_hash(), "git_commit": git_commit(), "git_dirty": git_dirty(),
+    })
+    if result["arm"] == "M":
+        result["validity_gate_val_score"] = final["val"]["score"]
+        result["validity_gate_passed"] = gate_passed(result, cfg)
+    return result
 
 
 def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="tokens", crash_before_ledger=False):
@@ -811,13 +366,16 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
     tag = run_tag(name, pool_frac, budget_by)
     folder = seed_dir / tag
     ledger_path = Path(out) / scale / "ledger.jsonl"
-    source = source_hash()
-    core_fp, fingerprint = fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by, source)
+    core_fp, fingerprint = fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by)
+    scored_fp = eval_fingerprint(fingerprint, cfg)
 
     done = folder / "result.json"
     if done.exists():
         result = json.loads(done.read_text())
         check_fingerprint(result, fingerprint, f"result in {folder}")
+        if result.get("eval_fingerprint") != scored_fp:
+            raise Mismatch(f"{folder} was scored with other evaluation code or settings; "
+                           f"run `python -m train.run --scale {scale} --rescore` first")
         register(ledger_path, result)  # repairs a ledger line lost to a crash
         return result
 
@@ -826,79 +384,64 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
 
     pools, skipped = [[] for _ in arm.routes], 0
     for item in data.train:
-        ex = encode_example(data, item, arm.style, cfg["max_len"])
+        ex = (encode_lm if name == "E" else encode_example)(data, item, arm.style, cfg["max_len"])
         if ex is None:
             skipped += 1
         else:
             pools[arm.route_of(item)].append(ex)
     sizes = [len(p) for p in pools]
-    module_params = count(arm)
-    active = module_params / len(arm.routes)
-    budget = cfg["arm_tokens"] if budget_by == "tokens" else cfg["arm_ops"]
+    trainable = count(arm)
+    active = trainable / max(1, len(arm.mods)) if name != "E" else trainable
+    budget = arm_budget(name, budget_by, cfg, core_info)
 
     def step_fn(step):
         rng = random.Random(f"{seed}/{tag}/{step}")
         route = rng.choices(range(len(pools)), weights=sizes)[0]
         rows = rng.sample(pools[route], min(cfg["batch"], sizes[route]))
         x = pad([r["ids"] for r in rows])
-        feats = core.features(x)
-        logits = arm.logits(feats, route)
-        loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), pad([r["labels"] for r in rows], -100).reshape(-1),
-                               ignore_index=-100)
+        labels = pad([r["labels"] for r in rows], -100)
+        if arm.router is not None:
+            feats = core.features(x)
+            logp = arm.mods[route](feats, x)
+        else:
+            logp = arm.logits(core, x, route)
+        loss = F.nll_loss(logp.reshape(-1, logp.shape[-1]), labels.reshape(-1), ignore_index=-100)
         if arm.router is not None:
             lengths = torch.tensor([r["plen"] for r in rows])
             loss = loss + F.cross_entropy(arm.route_logits(feats, lengths), torch.full((len(rows),), route))
-        used = sum(len(r["ids"]) for r in rows)
         b, t = x.shape
-        return loss, {"tokens": used, "padded": x.numel(), "supervised": sum(r["supervised"] for r in rows),
-                      "ops": step_ops(core, arm, b, t)}
-
-    phases = ["val"] + gen.DEV_EXAMS  # the final exams are sealed; see train/exam.py
-    start_file = folder / "start.json"
-    start = json.loads(start_file.read_text()) if start_file.exists() else None
-    if start is not None:
-        check_fingerprint(start, fingerprint, f"starting scores in {folder}")
-    else:
-        arm.eval()
-        start = {e: evaluate_split(arm, core, data, e, cfg) for e in phases}
-        start["val_loss"] = round(val_loss(arm, core, data, cfg), 5)
-        start["fingerprint"] = fingerprint
-        atomic_write_text(start_file, json.dumps(start))
+        return loss, {"tokens": sum(len(r["ids"]) for r in rows), "padded": x.numel(),
+                      "supervised": sum(r["supervised"] for r in rows), "ops": step_ops(core, arm, b, t)}
 
     def on_quarter():
-        return {"dev_unseen_score": evaluate_split(arm, core, data, "dev_unseen", cfg)["score"]}
+        stats = evaluate_split(arm, core, data, "dev_unseen", cfg)
+        arm.train()
+        return {"dev_unseen_score": stats["score"], "dev_unseen_by_form": stats["score_by_form"]}
 
     state = train_loop(arm, step_fn, budget, cfg, folder / "ckpt", fingerprint, budget_by, on_quarter, sigterm_at)
 
-    arm.eval()
-    final = {e: evaluate_split(arm, core, data, e, cfg) for e in phases}
-    final["val_loss"] = round(val_loss(arm, core, data, cfg), 5)
-    hours = state["seconds"] / 3600
-    gain = final["dev_unseen"]["score"] - start["dev_unseen"]["score"]
     result = {
         "run_id": f"{scale}-seed{seed}-{tag}", "arm": name, "seed": seed, "scale": scale,
-        "pool_frac": pool_frac, "budget_by": budget_by, "git_commit": git_commit(), "git_dirty": git_dirty(),
-        "source_hash": source, "config_hash": sha(cfg), "fingerprint": fingerprint, "data_hashes": data.hashes,
+        "pool_frac": pool_frac, "budget_by": budget_by,
+        "train_hash": train_source_hash(), "config_hash": sha(cfg), "fingerprint": fingerprint,
+        "data_hashes": data.hashes,
         "device": "cpu", "threads": torch.get_num_threads(), "provider": "local", "provider_terms": None,
         "billed_usd": {"free_credit": 0.0, "cash": 0.0},
-        "params": {"core": core_info["params"], "trainable": module_params, "active_per_example": int(active)},
+        "params": {"core": core_info["params"] if name != "E" else 0, "trainable": trainable,
+                   "active_per_example": int(active)},
         "core": core_info,
         "train": {"tokens": state["tokens"], "padded_tokens": state["padded"],
                   "supervised_tokens": state["supervised"], "steps": state["step"],
                   "seconds": round(state["seconds"], 2), "resumes": state["resumes"],
                   "last_loss": state["last_loss"], "skipped_too_long": skipped,
                   "est_operations": state["ops"], "est_operations_formula": FLOPS_FORMULA,
-                  "budget": budget},
-        "start": start, "final": final, "curve": state["curve"],
-        "dev_unseen_gain_points": round(gain, 2),
-        "dev_unseen_gain_per_cpu_hour": round(gain / hours, 2) if hours else None,
+                  "budget": budget, "optimizer": cfg["optimizer"]},
+        # Made during training under the evaluation code of the time; --rescore cannot redo it.
+        "curve": state["curve"], "curve_eval_fingerprint": scored_fp,
         "checkpoint": str(folder / "ckpt" / "latest.pt"),
         "checkpoint_sha": state_hash(arm.state_dict()),
-        "floors": {e: floors.guessing_floor(data.splits[e]) for e in phases},
     }
-    if name == "M":
-        result["validity_gate_val_score"] = final["val"]["score"]
-        result["validity_gate_passed"] = gate_passed(result, cfg)
+    _scores_into(result, *score_run(arm, core, data, cfg, name, seed), cfg, fingerprint)
     atomic_write_text(done, json.dumps(result, indent=1))
     if crash_before_ledger:  # testing only: die between the result file and the ledger line
         os._exit(9)
@@ -906,19 +449,73 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
     return result
 
 
+def rescore(scale, out):
+    """Score every finished run again under the current evaluation code (spec 20.7).
+
+    Only runs whose training fingerprint still matches are rescored; a run made
+    with other training code must be trained again. Returns (rescored, current, refused).
+    """
+    cfg = load_config(scale)
+    torch.use_deterministic_algorithms(True)
+    torch.set_num_threads(1)
+    ledger_path = Path(out) / scale / "ledger.jsonl"
+    rescored, current, refused = [], [], []
+    datasets = {}
+    for done in sorted(Path(out, scale).glob("seed*/*/result.json")):
+        parsed = parse_tag(done.parent.name)
+        seed_match = re.fullmatch(r"seed(\d+)", done.parent.parent.name)
+        if parsed is None or seed_match is None:
+            refused.append((str(done), "not a run folder"))
+            continue
+        name, pool_frac, budget_by = parsed
+        seed = int(seed_match[1])
+        data = datasets.setdefault(pool_frac, Data(cfg, pool_frac))
+        core_fp, fingerprint = fingerprints(cfg, data, seed, name, done.parent.name, pool_frac, budget_by)
+        result = json.loads(done.read_text())
+        if result.get("fingerprint") != fingerprint:
+            refused.append((result.get("run_id"), "made with other training code or settings: train it again"))
+            continue
+        if result.get("eval_fingerprint") == eval_fingerprint(fingerprint, cfg):
+            current.append(result["run_id"])
+            continue
+        core, _ = get_core(data, cfg, seed, done.parent.parent, core_fp)
+        saved = load_checkpoint(done.parent / "ckpt")
+        if saved is None or saved.get("fingerprint") != fingerprint:
+            refused.append((result["run_id"], "its checkpoint is missing or does not match"))
+            continue
+        if state_hash(saved["model"]) != result.get("checkpoint_sha"):
+            refused.append((result["run_id"], "its checkpoint's weights are not the ones it recorded"))
+            continue
+        arm = new_arm(name, seed, data, cfg)
+        arm.load_state_dict(saved["model"])
+        _scores_into(result, *score_run(arm, core, data, cfg, name, seed), cfg, fingerprint)
+        atomic_write_text(done, json.dumps(result, indent=1))
+        register(ledger_path, result)
+        rescored.append(result["run_id"])
+    return rescored, current, refused
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--scale", default="smoke")
-    ap.add_argument("--arm", default="all", help="M, T, C, A, B or all")
+    ap.add_argument("--arm", default="all", help="A, B, C, E, M, T or all")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default=str(ROOT / "runs"))
     ap.add_argument("--pool-frac", type=float, default=1.0)
     ap.add_argument("--budget", choices=BUDGETS, default="tokens",
                     help="tokens: equal training tokens; ops: equal estimated operations")
+    ap.add_argument("--rescore", action="store_true",
+                    help="score every finished run again under the current evaluation code, without training")
     ap.add_argument("--sigterm-at-step", type=int, default=None, help="testing: send SIGTERM to self at this step")
     args = ap.parse_args()
     if args.scale == "full":
         raise SystemExit("The full scale needs a GPU and the owner's approval. It is not run from this command yet.")
+    if args.rescore:
+        rescored, current, refused = rescore(args.scale, args.out)
+        print(f"rescored {len(rescored)}, already current {len(current)}, refused {len(refused)}")
+        for run_id, why in refused:
+            print("  refused", run_id, "-", why)
+        raise SystemExit(1 if refused else 0)
     for name in (sorted(ARMS) if args.arm == "all" else [args.arm]):
         try:
             r = run_arm(name, args.seed, args.scale, args.out, args.pool_frac, args.sigterm_at_step,
@@ -927,7 +524,7 @@ def main():
             print(f"{name}: {stop}; run the same command again to resume")
             raise SystemExit(143)
         print(name, "val", r["final"]["val"]["score"], {e: r["final"][e]["score"] for e in gen.DEV_EXAMS},
-              "start_dev_unseen", r["start"]["dev_unseen"]["score"], f"{r['train']['seconds']:.0f}s")
+              "unseen by form", r["final"]["dev_unseen"]["score_by_form"], f"{r['train']['seconds']:.0f}s")
 
 
 if __name__ == "__main__":

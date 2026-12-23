@@ -45,7 +45,8 @@ def main():
     data = Data(cfg)
     seed_dir = Path(args.out) / args.scale / f"seed{args.seed}"
     core = _load_core(data, cfg, args.seed, seed_dir)
-    arm = Arm(args.arm, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"])
+    arm = Arm(args.arm, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"],
+              core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]))
     saved = load_checkpoint(seed_dir / run_tag(args.arm, 1.0, args.budget) / "ckpt")
     if saved is None:
         raise SystemExit("no finished run found; train it first")
@@ -64,7 +65,7 @@ def main():
             truth = "right proposal" if item["wrong_step"] is None else "wrong proposal"
             verdicts[(truth, "said ok" if answer == "ok" else "said wrong" if answer.startswith("wrong") else "other",
                       "grounded alone" if alone[4] else "not grounded alone")] += 1
-        group = "unanswerable" if not item["answerable"] else item["task"]
+        group = ("unanswerable" if not item["answerable"] else item["task"]) + f" ({item['form']})"
         total[group] += 1
         right[group] += ok
         if not ok:

@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 13, 23 December 2026 (changes listed in section 17).
+Written: 22 December 2026. Revision 14, 23 December 2026 (changes listed in section 17; the redesign is section 20).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -461,6 +461,18 @@ Revision 13, made after an independent review of revision 12's build (`ba821f2`)
 |---|---|
 | Checker 2 recomputes answers from the stored chain, so a rule changed identically in both twins' prompts went unnoticed | Every evaluated item, paired or not, must print exactly its chain's rules as the generator instantiates them, plus at most one other known rule in its standard form. Anything else gets no credit and stops evaluation. |
 
+Revision 14: a redesign, on the owner's instruction, after an independent review of the whole repository at `80a3c92` (SMOKE.md 4.5). Section 20 is the design.
+
+| Issue found | Change |
+|---|---|
+| The unseen, renamed and transfer exams need output tokens that training never supervises, so no arm can score on them | Every module gets a copy head, so it can write any word in its context; half the training items have their names replaced by random names, so copying is practised; the vocabulary holds every name (20.1) |
+| Program arms wrote check verdicts before any value was computed | A check program ends `show`; the interpreter prints every step's value; the model then writes `answer ok` or `answer wrong NAME VALUE`, as the worked-answer arms do (20.2) |
+| Arm C's program was a copy of the prompt's rule line | Rules are written in words, in one of two forms chosen per item: the same order as the program, or a reordered form that must be untangled. The primary metric uses the reordered form; the gap between the forms is reported (20.3) |
+| The frozen core never saw answer tokens | The core is trained on prompts with answers, in all three answer styles (20.4) |
+| No plain end-to-end baseline | Arm E: one model of the same total size, trained from scratch at the same total compute as core plus module (20.5) |
+| Optimiser settings were library defaults, not recorded | Set in the config: AdamW, weight decay on weight matrices only, gradient clipping, cosine decay after warmup (20.6) |
+| Changing report or checker code invalidated every run | The fingerprint is split: training code and settings fix the checkpoint; evaluation code fixes the scores, and finished runs can be scored again without retraining (20.7) |
+
 ## 18. Checklist before the first GPU run
 
 No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 20 are requirements stated elsewhere in this spec or added by the reviews, listed here so that this one checklist is complete.
@@ -541,3 +553,52 @@ Proposed:
 1. Is the program arms' `out wrong NAME` form fair to the worked-answer arms, or should every arm write the correct value itself? Answered by the smoke runs at `15cfa9d`: it is not fair. Arm C scored on check items by always answering `wrong` with a step's name, which is right 75% of the time on one-step problems without comparing anything, and the grounding check could not see this (SMOKE.md section 4.3). Built in revision 10: check items are scored in pairs (19.1). Every fixed answer now scores zero in every answer style, which a test checks for always-ok and for the copy-the-rules-and-blame-a-step shortcut.
 2. Withdrawn: pairs fix the share of correct proposals at one in two.
 3. Should the second gate (19.3) block final exams, as proposed, or only be reported?
+
+## 20. Redesign after the whole-repository review (revision 14)
+
+The review of `80a3c92` found that, as designed, the primary metric could not move for any arm, and that the comparisons of arm C with M and T were confounded. This section replaces the parts of sections 2, 4, 5, 6, 10 and 19.1 that it names.
+
+### 20.1 New names can be written (copy head and random training names)
+
+- Every module ends in a copy head as well as its output layer. At each position it attends over the tokens so far (prompt and answer) and mixes "copy that token" with the output layer's distribution, through a learned gate. So a module can write any word it has been shown, including one it never wrote in training. Every module, in every arm, has the same copy head, and module parameter counts stay equal.
+- Half the training items, chosen at random, have every name in them (rules, inputs, distracting rules and facts) replaced by names drawn from a pool of 400 made-up names, consistently within the item and its twin. The pool shares no name with any profession, any held-out name or the output grammar. Validation and every exam keep their real names.
+- The vocabulary holds every name of every profession and the pool, whether or not training happens to show it.
+- Expected effect: arm M should beat its guessing floor on `dev_renamed`. If it does not, the redesign has failed at its first step.
+
+### 20.2 Check items are the same task in every arm
+
+- A check program ends with `show`: `run : cost = units * price ; show end`. The interpreter then prints each step's value (`= cost 6 8 7 3 ;`), and the model writes its verdict, `answer ok` or `answer wrong NAME VALUE`, as the worked-answer arms do after their calc results.
+- The old program verdicts `out ok` and `out wrong NAME` are removed. A check item answered by a program that does not end `show` is an error; a solve item answered by one that does is an error.
+- Consistent means the printed values are the program's real values (the checkers run the program again) and the verdict is what comparing them with the proposal gives. Grounded adds that the program has one step per rule, in order, each the rule's formula.
+
+### 20.3 Rules are written in words, in two forms
+
+- Each item, at random, states its rules in one of two forms. Both use `NAME is ...`.
+  - Same order: the program's words in the program's order (`reorder is goal minus stock if stock below goal else 0`).
+  - Reordered: each operation named before its inputs, which must be untangled to write the program (`vat is quotient of product of sales and rate and 100`; `reorder is if stock below goal then difference of goal and stock otherwise 0`).
+- Every arm still answers in the usual symbols (`vat = sales * rate / 1 0 0`), so every arm must translate.
+- Twins share their form. The two forms are scored separately on every exam. The primary metric (section 8) uses the reordered form only; the same-order score is reported beside it, and the gap between the forms, by arm, shows how much an arm gains when its answer is close to a copy of the prompt.
+- Both checkers read the rules from the prompt independently: checker 2 parses both forms with its own parser; item validation requires the prompt to print each rule exactly as the generator renders it.
+
+### 20.4 The core learns from prompts with answers
+
+- The frozen core is trained as before but on full examples: each prompt with one answer, its style chosen at random among the three answer styles, with tool replies not trained on. So the core has seen every answer word and every position an answer reaches. It is shared by every arm, as before.
+
+### 20.5 Arm E: a plain model trained end to end
+
+- Arm E is one model with the core's layers plus one module block and a copy head, about the size of core plus one module, trained from random weights on worked answers. It uses no frozen core.
+- It learns from prompts and answers (tool replies excepted), as the core and a module do between them.
+- Budget: at equal compute, the core's measured training operations for that seed plus arm_ops; at equal tokens, core_tokens plus arm_tokens.
+- It enters the comparisons as a second baseline: does any of A, B, C, T beat E, and does M (frozen core plus module) lose to E? Every seed needs all six arms.
+
+### 20.6 Optimiser settings
+
+- AdamW for the core, every module and arm E, with betas, epsilon, weight decay, gradient clipping and the schedule written in the config. Weight decay applies to weight matrices only, not to biases, layer norms or embeddings. The learning rate warms up linearly, then follows a cosine down to a tenth of its peak at the end of the budget.
+
+### 20.7 Fingerprints: training and evaluation apart
+
+- A run's checkpoint is fixed by the training fingerprint: the training settings, the data, and the files that can change training (the generator, the expression evaluator, the model, the training code).
+- Its scores are fixed by the evaluation fingerprint: the evaluation settings and the files that grade (both checkers, the floors, the evaluation code).
+- After a change to evaluation code only, `python -m train.run --rescore` scores every finished run again from its saved checkpoint, without retraining. The exam command accepts only runs scored under the current evaluation fingerprint. The quarter-budget curve cannot be rescored, because only the last checkpoints are kept, so it stays as recorded with the evaluation fingerprint it was made under.
+- Report and inspection code is in neither fingerprint.
+
