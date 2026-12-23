@@ -885,3 +885,87 @@ def test_evaluation_stops_on_an_invalid_pair_before_any_model_work(data):
     right, wrong = _valid_pair(data)
     with pytest.raises(RuntimeError, match="invalid check pairs"):
         evaluate_items(None, None, None, [right, copy.deepcopy(right)], cfg={"eval_batch": 8})
+
+
+# Tenth review: the printed rules must be the item's own rules, for every item.
+
+_SWAP = {"-": "+", "+": "-", "*": "+"}
+
+
+def _swap_operator(prompt, in_rule=None):
+    """The prompt with the first operator of a rule line swapped (of rule `in_rule` if given)."""
+    prompt = list(prompt)
+    start = prompt.index(in_rule) if in_rule else 0
+    k = next(j for j in range(start, prompt.index("facts")) if prompt[j] in _SWAP)
+    prompt[k] = _SWAP[prompt[k]]
+    return prompt
+
+
+def _rules_end(prompt):
+    return prompt.index("facts")
+
+
+RULE_MUTATIONS = {
+    "operator changed": lambda p, item: _swap_operator(p),
+    "chain rule removed": lambda p, item: p[:2] + p[p.index(".") + 1:],
+    "chain rule repeated": lambda p, item: p[:_rules_end(p)] + p[2: p.index(".") + 1] + p[_rules_end(p):],
+    "unknown rule added": lambda p, item: p[:_rules_end(p)] + ["zork", "=", "1", "+", "1", "."] + p[_rules_end(p):],
+    "known rule added in a changed form": lambda p, item: p[:_rules_end(p)] + _changed_spare(item) + p[_rules_end(p):],
+}
+
+
+def _changed_spare(item):
+    t = next(t for t in gen.TEMPLATES if t.name not in item["chain"] and t.name not in item["prompt"])
+    formula = [t.slot if tok == "X" else tok for tok in t.formula]
+    return [t.name, "="] + formula + ["+", "1", "."]
+
+
+def test_a_rule_changed_identically_in_both_twins_is_rejected(data):
+    # The review's reproduction: both prompts get the same changed rule; facts,
+    # proposals, chain and answers are left as they were.
+    from train.run import pair_problems
+    right, wrong = _valid_pair(data)
+    items = [dict(i, prompt=_swap_operator(i["prompt"])) for i in (right, wrong)]
+    assert _around_proposal_equal(items)
+    assert set(pair_problems(items)) == {0, 1}
+    assert _credit_given(items) == [False, False]
+
+
+def _around_proposal_equal(items):
+    from train.run import _around_proposal
+    return _around_proposal(items[0]) == _around_proposal(items[1])
+
+
+@pytest.mark.parametrize("case", sorted(RULE_MUTATIONS))
+@pytest.mark.parametrize("task", ["solve", "plan", "unanswerable"])
+def test_every_item_must_print_its_own_rules(data, case, task):
+    from train.run import pair_problems
+    pick = (lambda i: not i["answerable"]) if task == "unanswerable" else (lambda i: i["task"] == task and i["answerable"])
+    item = next(i for i in data["dev_seen"] if pick(i))
+    assert pair_problems([item]) == {}
+    bad = dict(item, prompt=RULE_MUTATIONS[case](item["prompt"], item))
+    assert pair_problems([bad]), (case, task)
+    assert _credit_given([bad]) == [False], (case, task)
+
+
+def test_a_changed_distractor_rule_is_rejected(data):
+    from train.run import pair_problems
+    item = next(i for split in data.values() for i in split
+                if any(n not in i["chain"] for n in _names_printed(i)))
+    spare = next(n for n in _names_printed(item) if n not in item["chain"])
+    bad = dict(item, prompt=_swap_operator(item["prompt"], in_rule=spare)) if _has_operator(item, spare) else None
+    if bad is None:
+        pytest.skip("first distractor has no operator to change")
+    assert pair_problems([bad])
+
+
+def _names_printed(item):
+    p = item["prompt"]
+    body = p[2: p.index("facts")]
+    return [body[k - 1] for k, tok in enumerate(body) if tok == "="]
+
+
+def _has_operator(item, name):
+    p = item["prompt"]
+    k = p.index(name)
+    return any(tok in _SWAP for tok in p[k: p.index(".", k)])

@@ -409,6 +409,48 @@ def _shown_facts(item):
     return facts
 
 
+def _printed_rules(item):
+    """The rule lines as the prompt prints them: [(name, [formula tokens])]."""
+    prompt = item["prompt"]
+    body, lines, line = prompt[prompt.index(":") + 1: prompt.index("facts")], [], []
+    for token in body:
+        if token == ".":
+            lines.append((line[0], line[2:]) if len(line) > 2 and line[1] == "=" else (None, line))
+            line = []
+        else:
+            line.append(token)
+    if line:
+        lines.append((None, line))
+    return lines
+
+
+def _rule_problem(item):
+    """Why an item's printed rules are not its chain's rules, or None if they are.
+
+    The prompt must print each rule of the chain once, exactly as the
+    generator instantiates it, and at most one other rule: a known template
+    written in its own standard form, not one of the chain's.
+    """
+    expected = dict(gen.instantiate(item["chain"]))
+    printed = _printed_rules(item)
+    names = [name for name, _ in printed]
+    if None in names or len(set(names)) != len(names):
+        return "printed rules are malformed or repeated"
+    extra = [(n, f) for n, f in printed if n not in expected]
+    if sorted(n for n, _ in printed if n in expected) != sorted(expected):
+        return "printed rules do not include every rule of the chain"
+    for name, formula in printed:
+        if name in expected and formula != expected[name]:
+            return f"printed rule for {name} differs from the chain's rule"
+    if len(extra) > 1:
+        return "more than one rule outside the chain is printed"
+    for name, formula in extra:
+        t = gen.BY_NAME.get(name)
+        if t is None or formula != [t.slot if tok == "X" else tok for tok in t.formula]:
+            return f"printed rule {name} is not a known rule in its standard form"
+    return None
+
+
 def _pair_problem(a, b):
     """Why items a and b are not a valid check pair, or None if they are.
 
@@ -457,6 +499,7 @@ def _pair_problem(a, b):
 def pair_problems(items):
     """Map the index of every item whose pair structure is invalid to the reason.
 
+    Every item's printed rules must be its chain's rules (_rule_problem).
     Every answerable check item must belong to exactly one valid pair within
     `items`; no other item may carry a pair id.
     """
@@ -466,6 +509,10 @@ def pair_problems(items):
             by_pair.setdefault(item["pair"], []).append(index)
     problems = {}
     for index, item in enumerate(items):
+        reason = _rule_problem(item)
+        if reason:
+            problems[index] = reason
+            continue
         is_check = item["task"] == "check" and item["answerable"]
         pair = item.get("pair")
         if pair is not None and (not isinstance(pair, str) or not pair):
