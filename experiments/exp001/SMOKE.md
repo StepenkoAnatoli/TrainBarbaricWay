@@ -4,7 +4,7 @@ Date: 22 December 2026. CPU only, no GPU, no paid compute, no pretrained weights
 
 This is a smoke test. It proves that the generator, the checkers, all five arms, the exams, the gates, checkpointing and the ledgers work end to end. It is not a comparison of architectures: the validity gate failed, there are two seeds, and the models are about 0.2M parameters against the spec's 11M.
 
-This is the sixth version of this report. It covers the exam redesign of spec section 19 (checklist items 1 to 3), with answerable check items scored in validated pairs that fail closed (spec revision 11), built at `80a3c92` after the eighth review. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at `80a3c92` from a clean tree (the ledger records `git_dirty: false` and source hash `168a81a8de68d1fd` for all 20 runs), with:
+This is the seventh version of this report. It covers the exam redesign of spec section 19 (checklist items 1 to 3), with answerable check items scored in validated pairs that fail closed (spec revision 12), built at `5588e37` after the ninth review. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at `5588e37` from a clean tree (the ledger records `git_dirty: false` and source hash `5f9a6b048dfe3071` for all 20 runs), with:
 
     python -m train.run --scale smoke --arm all --seed 0 --budget ops
     python -m train.run --scale smoke --arm all --seed 1 --budget ops
@@ -17,9 +17,9 @@ The final exams were never built. `python -m train.exam --scale smoke` refused a
 
 ## 1. Tests
 
-`python -m pytest tests -q` gives `129 passed in 748.99s` on 2 CPU cores, on the code committed as `80a3c92`.
+`python -m pytest tests -q` gives `140 passed in 724.65s` on 2 CPU cores, on the code committed as `5588e37`.
 
-New in this version: unanswerable check items are single items and cannot be scored as a pair; every generated split has only valid pairs; a valid pair answered correctly keeps its credit; and ten malformed structures get no credit (pair id removed, twin missing, either twin duplicated, three items sharing an id, a pair spanning two splits, a fact that differs between twins, different problems, a mislabelled wrong step, a pair id on a solve item). Earlier: every fixed check answer scores zero once paired, in both checkers.
+New in this version: a pair whose "right" proposal is itself wrong, with answers edited to match, is rejected, because each member's answer is recomputed by checker 2 from its own prompt; stored proposals and facts that differ from the prompt are rejected; pair ids must be absent or a non-empty string (`""`, `0`, `7`, `False` and a list are rejected); evaluation stops on an invalid pair before any model is run. Eight of these new tests fail on the previous version's code. Previous version: unanswerable check items are single items and cannot be scored as a pair; every generated split has only valid pairs; a valid pair answered correctly keeps its credit; and ten malformed structures get no credit (pair id removed, twin missing, either twin duplicated, three items sharing an id, a pair spanning two splits, a fact that differs between twins, different problems, a mislabelled wrong step, a pair id on a solve item). Earlier: every fixed check answer scores zero once paired, in both checkers.
 
 ## 2. What the redesign changed
 
@@ -70,20 +70,20 @@ Exam columns are development copies. The first row is each exam's guessing floor
 
 | Run id | Training tokens | Supervised tokens | Padded tokens | Est. operations | Training seconds | Confident errors, dev unseen | Tool calls per answer | Router accuracy, validation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A-ops | 4,883,798 | 1,412,732 | 7,990,848 | 5.00e+12 | 241 | 72 | 0.12 | 100 |
-| smoke-seed1-A-ops | 4,887,099 | 1,421,138 | 7,989,248 | 5.00e+12 | 228 | 59 | 0.28 | 100 |
-| smoke-seed0-B-ops | 7,275,355 | 2,103,951 | 10,155,712 | 5.00e+12 | 301 | 50 | 0.09 | 87 |
-| smoke-seed1-B-ops | 7,265,699 | 2,105,384 | 10,155,776 | 5.00e+12 | 280 | 50 | 0.22 | 75 |
-| smoke-seed0-C-ops | 3,334,404 | 806,264 | 5,187,136 | 5.00e+12 | 206 | 61 | 0.00 | n/a |
-| smoke-seed1-C-ops | 3,340,847 | 803,783 | 5,189,056 | 5.00e+12 | 206 | 60 | 0.00 | n/a |
-| smoke-seed0-M-ops | 3,083,589 | 896,325 | 5,070,432 | 5.00e+12 | 195 | 67 | 0.29 | n/a |
-| smoke-seed1-M-ops | 3,071,882 | 888,878 | 5,070,240 | 5.00e+12 | 217 | 62 | 0.32 | n/a |
-| smoke-seed0-T-ops | 3,282,126 | 865,166 | 5,164,160 | 5.00e+12 | 190 | 83 | 0.00 | n/a |
-| smoke-seed1-T-ops | 3,277,657 | 863,187 | 5,163,552 | 5.00e+12 | 208 | 54 | 0.00 | n/a |
+| smoke-seed0-A-ops | 4,883,798 | 1,412,732 | 7,990,848 | 5.00e+12 | 211 | 72 | 0.12 | 100 |
+| smoke-seed1-A-ops | 4,887,099 | 1,421,138 | 7,989,248 | 5.00e+12 | 190 | 59 | 0.28 | 100 |
+| smoke-seed0-B-ops | 7,275,355 | 2,103,951 | 10,155,712 | 5.00e+12 | 255 | 50 | 0.09 | 87 |
+| smoke-seed1-B-ops | 7,265,699 | 2,105,384 | 10,155,776 | 5.00e+12 | 188 | 50 | 0.22 | 75 |
+| smoke-seed0-C-ops | 3,334,404 | 806,264 | 5,187,136 | 5.00e+12 | 194 | 61 | 0.00 | n/a |
+| smoke-seed1-C-ops | 3,340,847 | 803,783 | 5,189,056 | 5.00e+12 | 149 | 60 | 0.00 | n/a |
+| smoke-seed0-M-ops | 3,083,589 | 896,325 | 5,070,432 | 5.00e+12 | 181 | 67 | 0.29 | n/a |
+| smoke-seed1-M-ops | 3,071,882 | 888,878 | 5,070,240 | 5.00e+12 | 149 | 62 | 0.32 | n/a |
+| smoke-seed0-T-ops | 3,282,126 | 865,166 | 5,164,160 | 5.00e+12 | 156 | 83 | 0.00 | n/a |
+| smoke-seed1-T-ops | 3,277,657 | 863,187 | 5,163,552 | 5.00e+12 | 153 | 54 | 0.00 | n/a |
 
-At equal estimated operations, measured training seconds ranged from 190 to 301 in these runs, roughly twice the previous version's 84 to 144 for comparable work. The machine was slower this time, and the cloud environment restarted twice during the runs, so the seconds here say nothing about the arms. In earlier versions, identical weights trained twice took 84 to 144 and 88 to 134 seconds. In every set of runs, equal estimated operations have not meant equal real time. The spec's rule to recalibrate on measured GPU time stands.
+At equal estimated operations, measured training seconds ranged from 149 to 255 in these runs. The same weights took 190 to 301 seconds at `80a3c92`; earlier, comparable work took 84 to 144. The seconds vary with the machine from one set of runs to the next, so they say nothing about the arms. In every set of runs, equal estimated operations have not meant equal real time. The spec's rule to recalibrate on measured GPU time stands.
 
-Money spent: $0. The runs took about three and a half hours on 2 CPU cores, one at a time. They were stopped twice, once by the session's two-hour limit on a background job and once by an environment restart, and the unfinished arms were run again from scratch; finished runs were not repeated. Each of the 20 runs appears once in the ledger.
+Money spent: $0. The runs took about three and a quarter hours on 2 CPU cores, one at a time, in four batches of five. The only change since `80a3c92` is pair validation, which does not touch training: all 20 runs reproduced the previous version's final weights (by checkpoint hash) and every score exactly.
 
 ## 4. Findings
 
@@ -242,4 +242,13 @@ What the gate still cannot stop: someone who holds the secret and also edits the
 | P1 Unanswerable check pairs could be scored without comparing proposals: both twins had the same answer, `missing NAME` | Yes: both twins kept credit after pairing | Unanswerable check items are single items, scored with the other unanswerable items. So that the shares stay as before, a third of check draws are unanswerable. The check-item scores in the previous version counted answerable items only, so they were not affected; the totals counted each unanswerable check problem twice. |
 | P1 Pair scoring failed open: a check item with no pair id kept its credit, and a duplicated twin under the same id passed | Yes, both | Pair scoring validates every pair (same split, same problem, identical prompts apart from the proposal, one right proposal answered `ok`, one whose first difference is its recorded wrong step and is named in its answer) and gives no credit to anything else. Evaluation stops if any exam holds an invalid pair. Tests for ten malformed structures. |
 | P2 Claims too broad | Agreed | Spec 19.1 and this report state pair scoring for answerable check items only. |
+
+### Ninth review of `0ecaf9e`
+
+| Finding | Reproduced here | Change |
+|---|---|---|
+| P1 Pair validation trusted the "right" proposal: two wrong proposals passed if the answers were edited to match | Yes: the review's reproduction, with the fabricated value written into both the stored proposal and the prompt, was accepted | Each member's answer must equal the one checker 2 recomputes from its own prompt, and its stored proposal and facts must be the ones its prompt shows. |
+| P2 A falsy pair id (`""`) counted as no pair | Yes | A pair id must be None or a non-empty string. `paired()` now groups only validated ids; a list id had crashed it (found by the new test). |
+| P2 No tests for these, or for evaluation stopping | Agreed | Tests for a fabricated right proposal, four stored-field mismatches, five invalid ids, and evaluation stopping before any model work. Eight fail on the previous code; three of the new cases were already caught by it. |
+| Report claims in 4.5 cannot be checked from the ledger | Agreed | They come from reloading models and from the whole-repository review, as 4.5 says. |
 
