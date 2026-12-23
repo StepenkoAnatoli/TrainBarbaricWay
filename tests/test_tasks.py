@@ -928,6 +928,7 @@ def test_a_rule_changed_identically_in_both_twins_is_rejected(data):
     items = [dict(i, prompt=_swap_operator(i["prompt"])) for i in (right, wrong)]
     assert _around_proposal_equal(items)
     assert set(pair_problems(items)) == {0, 1}
+    assert all(r.startswith("printed rule for ") for r in pair_problems(items).values())
     assert _credit_given(items) == [False, False]
 
 
@@ -944,19 +945,42 @@ def test_every_item_must_print_its_own_rules(data, case, task):
     item = next(i for i in data["dev_seen"] if pick(i))
     assert pair_problems([item]) == {}
     bad = dict(item, prompt=RULE_MUTATIONS[case](item["prompt"], item))
-    assert pair_problems([bad]), (case, task)
+    reasons = set(pair_problems([bad]).values())
+    assert reasons and all(r.startswith("printed rule") or "rule" in r for r in reasons), (case, task, reasons)
     assert _credit_given([bad]) == [False], (case, task)
 
 
-def test_a_changed_distractor_rule_is_rejected(data):
+def _reason(items):
     from train.run import pair_problems
-    item = next(i for split in data.values() for i in split
-                if any(n not in i["chain"] for n in _names_printed(i)))
-    spare = next(n for n in _names_printed(item) if n not in item["chain"])
-    bad = dict(item, prompt=_swap_operator(item["prompt"], in_rule=spare)) if _has_operator(item, spare) else None
-    if bad is None:
-        pytest.skip("first distractor has no operator to change")
-    assert pair_problems([bad])
+    return set(pair_problems(items).values())
+
+
+def _unpaired_with_distractor(data):
+    """An unpaired, valid item that prints one rule outside its chain, with an operator in it."""
+    for split in data.values():
+        for item in split:
+            spare = [n for n in _names_printed(item) if n not in item["chain"]]
+            if item["pair"] is None and spare and _has_operator(item, spare[0]):
+                assert _reason([item]) == set()
+                return item, spare[0]
+    raise AssertionError("no unpaired item with a distractor that has an operator")
+
+
+def test_a_changed_distractor_rule_is_rejected(data):
+    item, spare = _unpaired_with_distractor(data)
+    bad = dict(item, prompt=_swap_operator(item["prompt"], in_rule=spare))
+    assert bad["prompt"][: bad["prompt"].index(spare)] == item["prompt"][: item["prompt"].index(spare)]
+    assert _reason([bad]) == {f"printed rule {spare} is not a known rule in its standard form"}
+
+
+def test_two_standard_extra_rules_are_rejected(data):
+    item, spare = _unpaired_with_distractor(data)
+    printed = set(_names_printed(item))
+    t = next(t for t in gen.TEMPLATES if t.name not in printed and t.name not in item["chain"])
+    line = [t.name, "="] + [t.slot if tok == "X" else tok for tok in t.formula] + ["."]
+    p = item["prompt"]
+    bad = dict(item, prompt=p[: p.index("facts")] + line + p[p.index("facts"):])
+    assert _reason([bad]) == {"more than one rule outside the chain is printed"}
 
 
 def _names_printed(item):

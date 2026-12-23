@@ -258,3 +258,12 @@ What the gate still cannot stop: someone who holds the secret and also edits the
 |---|---|---|
 | P2 Checker 2 recomputes from the stored chain, so a rule changed identically in both twins' prompts was accepted | Yes: `cost = reorder * price` printed as `reorder + price` in both twins, accepted | Every evaluated item, paired or not, must print exactly its chain's rules as the generator instantiates them, plus at most one other known rule in its standard form. Anything else gets no credit and stops evaluation. 17 tests, all failing on the previous code. |
 
+### Eleventh review of `609d28b`
+
+Both findings are in the tests, which are not part of the run fingerprint, so the smoke runs at `a17ae8b` still stand.
+
+| Finding | Reproduced here | Change |
+|---|---|---|
+| P2 The changed-distractor test could pass for the wrong reason, for example by picking a check item rejected for its missing twin | Not with today's data, which picks an unpaired plan item, but nothing guaranteed it | The test now picks an unpaired item, checks that it passes untouched, changes only the extra rule, and checks the exact rejection reason. The other rule tests now also check their reasons. |
+| P3 No test of two standard extra rules | Yes | New test. With the one-extra-rule limit removed from the code, it fails; with the standard-form check removed, the changed-distractor test fails. |
+
