@@ -7,9 +7,26 @@ import time
 import torch
 import torch.nn.functional as F
 
-from tasks import check1, check2, gen
+from tasks import check1, check2, floors, gen
 from tasks.expr import ExprError, digits, evaluate
-from train.common import encode_example, pad
+from train import common
+from train.common import encode_example, new_arm, pad
+from train.records import git_commit, git_dirty
+
+
+def log_probs(arm, core, tokens, weights):
+    """Test-time log-probabilities of an arm, for a batch.
+
+    A routed arm (A, B) mixes its modules' probabilities by the router's weights
+    for each item: log sum_k w_k p_k, computed stably. The weights have one row
+    per item and one column per module, and come from the prompt alone.
+    """
+    if getattr(arm, "router", None) is None:
+        return arm.logits(core, tokens, 0)
+    feats = core.features(tokens)
+    stacked = torch.stack([m(feats, tokens) for m in arm.mods], dim=1)  # items, modules, time, vocab
+    logw = torch.log(weights.clamp_min(1e-30))[:, :, None, None]
+    return torch.logsumexp(logw + stacked, dim=1)
 
 
 def calc_reply(generated, facts):
@@ -78,7 +95,7 @@ def generate(arm, core, data, items, weights, cfg):
                 break
             active = [k for k in range(len(chunk)) if live[k]]
             x = pad([seqs[k] for k in active])
-            logits = arm.mixed_logits(core, x, weights[[chunk[k] for k in active]])
+            logits = log_probs(arm, core, x, weights[[chunk[k] for k in active]])
             for row, k in enumerate(active):
                 if forced[k]:
                     token = forced[k].pop(0)
@@ -372,3 +389,44 @@ def val_loss(arm, core, data, cfg):
         total += float(F.cross_entropy(logits[0], torch.tensor(ex["labels"]), ignore_index=-100))
         n += 1
     return total / n
+
+
+def gate_passed(result, cfg):
+    return result["final"]["val"]["score"] >= cfg["gate_score"]
+
+
+PHASES = ["val"] + gen.DEV_EXAMS  # the final exams are sealed; see train/exam.py
+
+
+def score_run(arm, core, data, cfg, name, seed, state_curve=None):
+    """Every score of a trained arm, under the current evaluation code.
+
+    Returns (start, final, floors, gains). start is the untrained arm's, rebuilt
+    from the seed, so a run can be scored again without its training history.
+    """
+    untrained = new_arm(name, seed, data, cfg).eval()
+    start = {e: evaluate_split(untrained, core, data, e, cfg) for e in PHASES}
+    start["val_loss"] = round(val_loss(untrained, core, data, cfg), 5)
+    arm.eval()
+    final = {e: evaluate_split(arm, core, data, e, cfg) for e in PHASES}
+    final["val_loss"] = round(val_loss(arm, core, data, cfg), 5)
+    gains = {f: round(final["dev_unseen"]["score_by_form"][f] - start["dev_unseen"]["score_by_form"][f], 2)
+             for f in gen.FORMS}
+    return start, final, {e: floors.guessing_floor(data.splits[e]) for e in PHASES}, gains
+
+
+def _scores_into(result, start, final, floor, gains, cfg, run_fp):
+    """Write the score section of a result. The primary gain uses the reordered form (spec 20.3)."""
+    hours = result["train"]["seconds"] / 3600
+    result.update({
+        "start": start, "final": final, "floors": floor,
+        "dev_unseen_gain_points": gains["reordered"],
+        "dev_unseen_gain_points_words": gains["words"],
+        "dev_unseen_gain_per_cpu_hour": round(gains["reordered"] / hours, 2) if hours else None,
+        "eval_hash": common.eval_source_hash(), "eval_fingerprint": common.eval_fingerprint(run_fp, cfg),
+        "source_hash": common.source_hash(), "git_commit": git_commit(), "git_dirty": git_dirty(),
+    })
+    if result["arm"] == "M":
+        result["validity_gate_val_score"] = final["val"]["score"]
+        result["validity_gate_passed"] = gate_passed(result, cfg)
+    return result

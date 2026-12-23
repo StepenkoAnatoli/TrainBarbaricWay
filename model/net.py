@@ -84,10 +84,13 @@ class CopyHead(nn.Module):
         copy.scatter_add_(2, tokens[:, None, :].expand(b, t, t), attn)
         g = torch.sigmoid(self.gate(h))
         mixed = g * torch.softmax(gen_logits, -1) + (1 - g) * copy
-        return torch.log(mixed + 1e-9)
+        # A small floor keeps log finite; dividing by its total keeps the result exactly normalised.
+        vocab = gen_logits.shape[-1]
+        return torch.log(mixed + SMOOTH) - math.log1p(vocab * SMOOTH)
 
 
 COPY_PARAMS = lambda dim: 2 * (dim * dim + dim) + (dim + 1)
+SMOOTH = 1e-9
 
 
 class Module(nn.Module):
@@ -172,20 +175,6 @@ class Arm(nn.Module):
         if self.name == "E":
             return self.net(tokens)
         return self.mods[route](core.features(tokens), tokens)
-
-    def mixed_logits(self, core, tokens, weights):
-        """Test-time output: modules' log-probabilities mixed by the router's weights for each item.
-
-        weights has one row per item and one column per module. It comes from the
-        prompt alone, so the same input always gets the same mixture.
-        """
-        if self.name == "E":
-            return self.net(tokens)
-        feats = core.features(tokens)
-        if len(self.mods) == 1:
-            return self.mods[0](feats, tokens)
-        stacked = torch.stack([m(feats, tokens) for m in self.mods], dim=1)  # items, modules, time, vocab
-        return (weights[:, :, None, None] * stacked).sum(1)
 
     def route_logits(self, feats, lengths):
         mask = (torch.arange(feats.shape[1], device=feats.device)[None] < lengths[:, None]).unsqueeze(-1)

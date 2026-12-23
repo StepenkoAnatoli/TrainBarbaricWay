@@ -222,7 +222,8 @@ def test_an_uncommitted_source_edit_changes_the_fingerprint(tmp_path):
 def test_a_run_made_with_other_source_code_is_refused(tiny_runs, monkeypatch):
     import train.run as run
     out, _ = tiny_runs
-    monkeypatch.setattr(run, "train_source_hash", lambda root=None: "edited-source")
+    from train import common
+    monkeypatch.setattr(common, "train_source_hash", lambda root=None: "edited-source")
     with pytest.raises(run.Mismatch):
         run.run_arm("M", 0, "tiny", out)
 
@@ -556,7 +557,7 @@ def test_an_evaluation_edit_changes_only_the_evaluation_hash_and_a_training_edit
         shutil.copytree(ROOT / folder, tmp_path / folder)
     train0, eval0 = train_source_hash(tmp_path), eval_source_hash(tmp_path)
     assert (train0, eval0) == (train_source_hash(ROOT), eval_source_hash(ROOT))
-    for name in ("tasks/check2.py", "train/evaluate.py"):
+    for name in ("tasks/check2.py", "train/evaluate.py", "train/rescore.py", "train/exam.py"):
         path = tmp_path / name
         path.write_text(path.read_text() + "\n# a changed line\n")
         assert train_source_hash(tmp_path) == train0 and eval_source_hash(tmp_path) != eval0, name
@@ -566,7 +567,7 @@ def test_an_evaluation_edit_changes_only_the_evaluation_hash_and_a_training_edit
         path.write_text(path.read_text() + "\n# a changed line\n")
         assert train_source_hash(tmp_path) != train0 and eval_source_hash(tmp_path) == eval0, name
         train0 = train_source_hash(tmp_path)
-    for name in ("train/report.py", "train/inspect.py", "train/exam.py", "train/records.py"):
+    for name in ("train/report.py", "train/inspect.py", "train/records.py"):
         path = tmp_path / name
         path.write_text(path.read_text() + "\n# a changed line\n")
         assert (train_source_hash(tmp_path), eval_source_hash(tmp_path)) == (train0, eval0), name
@@ -575,32 +576,35 @@ def test_an_evaluation_edit_changes_only_the_evaluation_hash_and_a_training_edit
 def test_an_evaluation_change_is_rescored_without_retraining_and_stale_scores_are_refused(tiny_runs, tmp_path,
                                                                                          monkeypatch, secret_file):
     import train.run as run
+    from train import common
     from train.exam import run_exams
+    from train.rescore import rescore
     out = _copy(tiny_runs[0], tmp_path / "rescore")
     before = {r: json.loads((out / "tiny" / "seed0" / r / "result.json").read_text()) for r in sorted(ARMS)}
-    monkeypatch.setattr(run, "eval_source_hash", lambda root=None: "edited-grading")
+    monkeypatch.setattr(common, "eval_source_hash", lambda root=None: "edited-grading")
     with pytest.raises(run.Mismatch, match="rescore"):
         run.run_arm("M", 0, "tiny", out)
     with pytest.raises(run.Mismatch, match="rescore"):
         run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)
-    rescored, current, refused = run.rescore("tiny", out)
+    rescored, current, refused = rescore("tiny", out)
     assert sorted(rescored) == sorted(f"tiny-seed0-{a}" for a in ARMS) and not current and not refused
     for name, old in before.items():
         new = json.loads((out / "tiny" / "seed0" / name / "result.json").read_text())
         assert new["train"] == old["train"] and new["checkpoint_sha"] == old["checkpoint_sha"]  # not retrained
         assert new["final"]["val"]["score"] == old["final"]["val"]["score"]  # same grading code, same score
         assert new["eval_fingerprint"] != old["eval_fingerprint"]
-    assert run.rescore("tiny", out) == ([], sorted(rescored), [])
+    assert rescore("tiny", out) == ([], sorted(rescored), [])
     lines = (out / "tiny" / "ledger.jsonl").read_text().splitlines()
     assert len(lines) == 2 * len(ARMS)  # the old records stay; each run gets one record per scoring
     run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)  # accepted once rescored
 
 
 def test_a_training_change_is_not_rescored(tiny_runs, tmp_path, monkeypatch):
-    import train.run as run
+    from train import common
+    from train.rescore import rescore
     out = _copy(tiny_runs[0], tmp_path / "retrain")
-    monkeypatch.setattr(run, "train_source_hash", lambda root=None: "edited-training")
-    rescored, current, refused = run.rescore("tiny", out)
+    monkeypatch.setattr(common, "train_source_hash", lambda root=None: "edited-training")
+    rescored, current, refused = rescore("tiny", out)
     assert not rescored and not current and len(refused) == len(ARMS)
     assert all("train it again" in why for _, why in refused)
 
@@ -648,7 +652,7 @@ def test_the_copy_head_can_write_a_word_that_was_never_a_target():
     gen_logits = torch.zeros(1, 5, 20)
     gen_logits[..., 11] = 50.0  # the output layer alone would always write word 11
     p = head(h, tokens, gen_logits).exp()
-    assert torch.allclose(p.sum(-1), torch.ones(1, 5), atol=1e-4)
+    assert torch.allclose(p.sum(-1), torch.ones(1, 5), atol=1e-6)
     for t in range(5):
         seen = set(tokens[0, : t + 1].tolist())
         assert p[0, t, sorted(seen)].sum() > 0.999  # only words already in the context
@@ -669,7 +673,7 @@ def test_generation_lets_the_interpreter_answer_show_before_the_verdict():
     class Scripted:
         router = None
 
-        def mixed_logits(self, core, x, weights):
+        def logits(self, core, x, route):
             plen = len(item["prompt"])
             made = [data.itos[t] for t in x[0, plen:].tolist()]
             written = len(made) - (len(reply) if len(made) >= cut + len(reply) else 0)
@@ -679,3 +683,79 @@ def test_generation_lets_the_interpreter_answer_show_before_the_verdict():
 
     outputs, calls = generate(Scripted(), None, data, [item], torch.ones(1, 1), cfg)
     assert outputs[0] == program and calls == [1]
+
+
+# Review of PR #4 (8a5c5d8).
+
+def test_the_copy_head_stays_normalised_with_a_large_vocabulary():
+    import torch
+    from model.net import CopyHead
+    torch.manual_seed(1)
+    head = CopyHead(4)
+    vocab = 200000  # the old floor added vocab * 1e-9 = 0.0002 to the total
+    out = head(torch.randn(1, 3, 4), torch.randint(0, vocab, (1, 3)), torch.zeros(1, 3, vocab))
+    assert torch.allclose(torch.logsumexp(out.double(), -1), torch.zeros(1, 3, dtype=torch.float64), atol=2e-6)
+
+
+def test_a_routed_arm_mixes_its_modules_probabilities_not_their_logs():
+    import torch
+    from train.evaluate import log_probs
+    p1, p2 = torch.tensor([0.1554, 0.8250, 0.0196]), torch.tensor([0.4736, 0.0048, 0.5216])
+    weights = torch.tensor([[0.5128, 0.4872]])
+
+    class Fixed(torch.nn.Module):
+        def __init__(self, p):
+            super().__init__()
+            self.p = p
+
+        def forward(self, feats, tokens):
+            return self.p.log().expand(1, tokens.shape[1], 3)
+
+    class Core:
+        def features(self, tokens):
+            return torch.zeros(1, tokens.shape[1], 2)
+
+    class Routed:
+        router = object()
+        mods = [Fixed(p1), Fixed(p2)]
+
+    out = log_probs(Routed(), Core(), torch.zeros(1, 2, dtype=torch.long), weights).exp()
+    mixture = 0.5128 * p1 + 0.4872 * p2
+    assert torch.allclose(out[0, -1], mixture, atol=1e-5)  # the review's numbers
+    assert int(out[0, -1].argmax()) == int(mixture.argmax()) == 1
+    assert int((0.5128 * p1.log() + 0.4872 * p2.log()).argmax()) != 1  # what the old code picked
+
+
+def test_a_rescore_interrupted_before_its_ledger_line_is_repaired_by_the_next_one(tiny_runs, tmp_path, monkeypatch,
+                                                                                  secret_file):
+    from train import common, rescore as rescoring
+    from train.exam import run_exams
+    out = _copy(tiny_runs[0], tmp_path / "crash")
+    monkeypatch.setattr(common, "eval_source_hash", lambda root=None: "edited-grading-2")
+    real = rescoring.register
+    calls = {"n": 0}
+
+    def crash_once(path, result):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise KeyboardInterrupt("killed between result.json and the ledger")
+        return real(path, result)
+
+    monkeypatch.setattr(rescoring, "register", crash_once)
+    with pytest.raises(KeyboardInterrupt):
+        rescoring.rescore("tiny", out)
+    monkeypatch.setattr(rescoring, "register", real)
+    rescored, current, refused = rescoring.rescore("tiny", out)
+    assert len(current) == 1 and len(rescored) == len(ARMS) - 1 and not refused  # the interrupted run was current
+    run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)  # every run has exactly one current record
+
+
+def test_an_edit_to_the_exam_command_makes_existing_evidence_stale(tiny_runs, tmp_path):
+    import shutil
+    from train.common import eval_source_hash
+    for folder in ("tasks", "model", "train"):
+        shutil.copytree(ROOT / folder, tmp_path / folder)
+    before = eval_source_hash(tmp_path)
+    path = tmp_path / "train" / "exam.py"
+    path.write_text(path.read_text().replace("math.ceil(0.8 * seeds)", "math.ceil(0.5 * seeds)"))
+    assert eval_source_hash(tmp_path) != before  # a gate rule changed after training is not silently accepted

@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 14, 23 December 2026 (changes listed in section 17; the redesign is section 20).
+Written: 22 December 2026. Revision 15, 23 December 2026 (changes listed in section 17; the redesign is section 20).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -473,6 +473,16 @@ Revision 14: a redesign, on the owner's instruction, after an independent review
 | Optimiser settings were library defaults, not recorded | Set in the config: AdamW, weight decay on weight matrices only, gradient clipping, cosine decay after warmup (20.6) |
 | Changing report or checker code invalidated every run | The fingerprint is split: training code and settings fix the checkpoint; evaluation code fixes the scores, and finished runs can be scored again without retraining (20.7) |
 
+Revision 15, made after an independent review of the redesign's build (`8a5c5d8`).
+
+| Issue raised | Change |
+|---|---|
+| Arms A and B mixed their modules' log-probabilities linearly, a geometric mixture, so the chosen word could differ from the stated mixture | Modules' probabilities are mixed by the router's weights (log of the weighted sum, computed stably), in the evaluation code |
+| The copy head's floor made its probabilities sum to slightly more than one | The floor's total is divided out, so the output is exactly normalised |
+| The exam command, with both gates and final-exam scoring, was in neither fingerprint | It is in the evaluation fingerprint, with rescoring |
+| A rescore interrupted between a run's result file and its ledger line left the ledger without the current record | A run found already current is registered again, which repairs the ledger |
+| Scoring code sat in the training file, so changing it forced retraining | Scoring is in the evaluation code (`train/evaluate.py`), rescoring in `train/rescore.py`; the training file only trains |
+
 ## 18. Checklist before the first GPU run
 
 No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 20 are requirements stated elsewhere in this spec or added by the reviews, listed here so that this one checklist is complete.
@@ -598,7 +608,7 @@ The review of `80a3c92` found that, as designed, the primary metric could not mo
 ### 20.7 Fingerprints: training and evaluation apart
 
 - A run's checkpoint is fixed by the training fingerprint: the training settings, the data, and the files that can change training (the generator, the expression evaluator, the model, the training code).
-- Its scores are fixed by the evaluation fingerprint: the evaluation settings and the files that grade (both checkers, the floors, the evaluation code).
+- Its scores are fixed by the evaluation fingerprint: the evaluation settings and the files that grade or decide on the evidence (both checkers, the floors, the evaluation and scoring code, rescoring, and the exam command with its gates and final-exam scoring).
 - After a change to evaluation code only, `python -m train.run --rescore` scores every finished run again from its saved checkpoint, without retraining. The exam command accepts only runs scored under the current evaluation fingerprint. The quarter-budget curve cannot be rescored, because only the last checkpoints are kept, so it stays as recorded with the evaluation fingerprint it was made under.
 - Report and inspection code is in neither fingerprint.
 

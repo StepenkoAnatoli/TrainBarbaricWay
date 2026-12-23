@@ -46,6 +46,7 @@ from pathlib import Path
 import torch
 
 from model.net import ARMS
+from train import common
 from tasks import floors, gen
 from train.run import (ROOT, Data, Mismatch, eval_fingerprint, evaluate_split, fingerprints, get_core,
                        load_checkpoint, load_config, new_arm, register, repaired_ledger, run_tag, sha,
@@ -133,13 +134,13 @@ def _evidence(out, scale, budget_by, cfg, data, source):
     checked, current = [], set()
     for run in inventory:
         result = json.loads((run["folder"] / "result.json").read_text())
-        core_fp, run_fp = fingerprints(cfg, data, run["seed"], run["arm"], run["folder"].name,
+        core_fp, run_fp = common.fingerprints(cfg, data, run["seed"], run["arm"], run["folder"].name,
                                        run["pool"], run["budget"], source)
         expected_id = f"{scale}-seed{run['seed']}-{run['folder'].name}"
         if result.get("fingerprint") != run_fp or result.get("run_id") != expected_id \
                 or result.get("arm") != run["arm"] or result.get("seed") != run["seed"]:
             raise Mismatch(f"{run['folder']} was made with other settings, data or code. Retrain it or move it away.")
-        if result.get("eval_fingerprint") != eval_fingerprint(run_fp, cfg):
+        if result.get("eval_fingerprint") != common.eval_fingerprint(run_fp, cfg):
             raise Mismatch(f"{run['folder']} was scored with other evaluation code or settings. "
                            f"Run `python -m train.run --scale {scale} --rescore` first.")
         current.add(run_fp)
@@ -188,7 +189,8 @@ def run_exams(scale, out, budget_by="ops", secret_file=None):
     data = Data(cfg)
     if set(gen.EXAMS) & set(data.splits):
         raise RuntimeError("the training data loader holds a final exam; the seal is broken")
-    source = train_source_hash()
+    from train import common
+    source = common.train_source_hash()
     chosen = _evidence(out, scale, budget_by, cfg, data, source)
 
     models, measured, transfer = {}, [], []

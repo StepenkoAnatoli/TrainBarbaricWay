@@ -35,21 +35,20 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from model.net import ARMS, Arm, Core, count
+from train import common
 from tasks import floors, gen
-from train.common import (CONFIG, ROOT, Data, Mismatch, Stopped, atomic_save, check_fingerprint, encode_example,
-                          encode_lm, load_checkpoint, load_config, pad, save_checkpoint, sha)
-from train.evaluate import (_around_proposal, _pair_problem, _printed_rules, _rule_problem, _shown_facts,  # noqa: F401
-                            calc_reply, check_pairs, evaluate_items, evaluate_split, generate, pair_problems,
-                            paired, route_weights, router_accuracy, val_loss)
+from train.common import (CONFIG, EVAL_FILES, EVAL_KEYS, IGNORED_KEYS, ROOT, TRAIN_FILES, Data,  # noqa: F401
+                          Mismatch, Stopped, atomic_save, check_fingerprint, encode_example, encode_lm,
+                          eval_fingerprint, eval_settings, eval_source_hash, fingerprints, load_checkpoint,
+                          load_config, new_arm, pad, parse_tag, run_tag, save_checkpoint, sha, source_hash,
+                          train_settings, train_source_hash)
+from train.evaluate import (PHASES, _around_proposal, _pair_problem, _printed_rules, _rule_problem,  # noqa: F401
+                            _scores_into, _shown_facts, calc_reply, check_pairs, evaluate_items, evaluate_split,
+                            gate_passed, generate, log_probs, pair_problems, paired, route_weights,
+                            router_accuracy, score_run, val_loss)
 from train.records import (LedgerDamaged, _parse, _repair_tail, atomic_write_text, git_commit,  # noqa: F401
                            git_dirty, read_ledger, register, repaired_ledger, state_hash)
 
-TRAIN_FILES = ("tasks/gen.py", "tasks/expr.py", "model/net.py", "train/common.py", "train/run.py")
-EVAL_FILES = ("tasks/check1.py", "tasks/check2.py", "tasks/floors.py", "train/evaluate.py")
-# Settings that change scores but not training. "note" and "seeds" change neither a run's
-# weights nor its scores ("seeds" only lists which runs the exam command expects).
-EVAL_KEYS = ("gate_score", "transfer_margin", "final_commitment", "max_new", "eval_batch")
-IGNORED_KEYS = ("note", "seeds")
 FLOPS_FORMULA = ("per step, on the padded batch of b sequences of length T, counting matrix weights only "
                  "(no embedding lookups): frozen core forward 2*core_block_params*b*T + 4*layers*dim*b*T^2; "
                  "module forward and backward 3*(2*module_params*b*T + 4*dim*b*T^2 + 2*dim*b*T^2), the last "
@@ -57,57 +56,6 @@ FLOPS_FORMULA = ("per step, on the padded batch of b sequences of length T, coun
                  "forward and backward 3*(2*matrix_params*b*T + 4*(layers+1)*dim*b*T^2 + 2*dim*b*T^2). "
                  "Ignores optimiser updates and evaluation.")
 BUDGETS = ("tokens", "ops")
-
-
-def _files_hash(files, root=ROOT):
-    digest = hashlib.sha256()
-    for name in files:
-        path = Path(root, name)
-        digest.update(name.encode())
-        digest.update(path.read_bytes())
-    return digest.hexdigest()[:16]
-
-
-def train_source_hash(root=ROOT):
-    """Hash of every file that can change what a model learns."""
-    return _files_hash(TRAIN_FILES, root)
-
-
-def eval_source_hash(root=ROOT):
-    """Hash of every file that grades."""
-    return _files_hash(EVAL_FILES, root)
-
-
-def source_hash(root=ROOT):
-    """Both, with the whole config: identifies the code a set of runs came from."""
-    digest = hashlib.sha256()
-    for part in (train_source_hash(root), eval_source_hash(root), Path(root, "experiments", "exp001",
-                                                                       "config.json").read_text()):
-        digest.update(part.encode())
-    return digest.hexdigest()[:16]
-
-
-def train_settings(cfg):
-    return {k: v for k, v in cfg.items() if k not in EVAL_KEYS and k not in IGNORED_KEYS}
-
-
-def eval_settings(cfg):
-    return {k: cfg.get(k) for k in EVAL_KEYS}
-
-
-def fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by, source=None):
-    """(core fingerprint, run fingerprint): the training fingerprints."""
-    source = source or train_source_hash()
-    settings = train_settings(cfg)
-    core_fp = sha({"cfg": settings, "data": data.hashes, "seed": seed, "source": source, "part": "core"})
-    run_fp = sha({"cfg": settings, "data": data.hashes, "seed": seed, "source": source, "arm": name,
-                  "tag": tag, "pool_frac": pool_frac, "budget_by": budget_by})
-    return core_fp, run_fp
-
-
-def eval_fingerprint(run_fp, cfg, source=None):
-    """The evaluation fingerprint of a run's scores."""
-    return sha({"run": run_fp, "cfg": eval_settings(cfg), "source": source or eval_source_hash()})
 
 
 def make_optimizer(model, cfg):
@@ -283,76 +231,11 @@ def get_core(data, cfg, seed, folder, fingerprint):
     return core, info
 
 
-def run_tag(name, pool_frac, budget_by):
-    tag = name
-    if pool_frac != 1.0:
-        tag += f"-pool{pool_frac}"
-    if budget_by != "tokens":
-        tag += f"-{budget_by}"
-    return tag
-
-
-def parse_tag(tag):
-    """(arm, pool_frac, budget_by) of a run folder name, or None."""
-    m = re.fullmatch(r"(?P<arm>[A-Z])(?:-pool(?P<pool>[0-9.]+))?(?:-(?P<budget>ops))?", tag)
-    if not m or m["arm"] not in ARMS:
-        return None
-    return m["arm"], float(m["pool"]) if m["pool"] else 1.0, m["budget"] or "tokens"
-
-
-def new_arm(name, seed, data, cfg):
-    """The arm with its starting weights. Deterministic, so exam.py can rebuild it."""
-    torch.manual_seed(seed * 1000 + sorted(ARMS).index(name))
-    return Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"],
-               core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]))
-
-
 def arm_budget(name, budget_by, cfg, core_info):
     """Arm E gets the core's budget as well as a module's: it is both (spec 20.5)."""
     if budget_by == "tokens":
         return cfg["arm_tokens"] + (cfg["core_tokens"] if name == "E" else 0)
     return cfg["arm_ops"] + (core_info["est_operations"] if name == "E" else 0)
-
-
-def gate_passed(result, cfg):
-    return result["final"]["val"]["score"] >= cfg["gate_score"]
-
-
-PHASES = ["val"] + gen.DEV_EXAMS  # the final exams are sealed; see train/exam.py
-
-
-def score_run(arm, core, data, cfg, name, seed, state_curve=None):
-    """Every score of a trained arm, under the current evaluation code.
-
-    Returns (start, final, floors, gains). start is the untrained arm's, rebuilt
-    from the seed, so a run can be scored again without its training history.
-    """
-    untrained = new_arm(name, seed, data, cfg).eval()
-    start = {e: evaluate_split(untrained, core, data, e, cfg) for e in PHASES}
-    start["val_loss"] = round(val_loss(untrained, core, data, cfg), 5)
-    arm.eval()
-    final = {e: evaluate_split(arm, core, data, e, cfg) for e in PHASES}
-    final["val_loss"] = round(val_loss(arm, core, data, cfg), 5)
-    gains = {f: round(final["dev_unseen"]["score_by_form"][f] - start["dev_unseen"]["score_by_form"][f], 2)
-             for f in gen.FORMS}
-    return start, final, {e: floors.guessing_floor(data.splits[e]) for e in PHASES}, gains
-
-
-def _scores_into(result, start, final, floor, gains, cfg, run_fp):
-    """Write the score section of a result. The primary gain uses the reordered form (spec 20.3)."""
-    hours = result["train"]["seconds"] / 3600
-    result.update({
-        "start": start, "final": final, "floors": floor,
-        "dev_unseen_gain_points": gains["reordered"],
-        "dev_unseen_gain_points_words": gains["words"],
-        "dev_unseen_gain_per_cpu_hour": round(gains["reordered"] / hours, 2) if hours else None,
-        "eval_hash": eval_source_hash(), "eval_fingerprint": eval_fingerprint(run_fp, cfg),
-        "source_hash": source_hash(), "git_commit": git_commit(), "git_dirty": git_dirty(),
-    })
-    if result["arm"] == "M":
-        result["validity_gate_val_score"] = final["val"]["score"]
-        result["validity_gate_passed"] = gate_passed(result, cfg)
-    return result
 
 
 def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="tokens", crash_before_ledger=False):
@@ -366,8 +249,8 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
     tag = run_tag(name, pool_frac, budget_by)
     folder = seed_dir / tag
     ledger_path = Path(out) / scale / "ledger.jsonl"
-    core_fp, fingerprint = fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by)
-    scored_fp = eval_fingerprint(fingerprint, cfg)
+    core_fp, fingerprint = common.fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by)
+    scored_fp = common.eval_fingerprint(fingerprint, cfg)
 
     done = folder / "result.json"
     if done.exists():
@@ -423,7 +306,7 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
     result = {
         "run_id": f"{scale}-seed{seed}-{tag}", "arm": name, "seed": seed, "scale": scale,
         "pool_frac": pool_frac, "budget_by": budget_by,
-        "train_hash": train_source_hash(), "config_hash": sha(cfg), "fingerprint": fingerprint,
+        "train_hash": common.train_source_hash(), "config_hash": sha(cfg), "fingerprint": fingerprint,
         "data_hashes": data.hashes,
         "device": "cpu", "threads": torch.get_num_threads(), "provider": "local", "provider_terms": None,
         "billed_usd": {"free_credit": 0.0, "cash": 0.0},
@@ -449,52 +332,6 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
     return result
 
 
-def rescore(scale, out):
-    """Score every finished run again under the current evaluation code (spec 20.7).
-
-    Only runs whose training fingerprint still matches are rescored; a run made
-    with other training code must be trained again. Returns (rescored, current, refused).
-    """
-    cfg = load_config(scale)
-    torch.use_deterministic_algorithms(True)
-    torch.set_num_threads(1)
-    ledger_path = Path(out) / scale / "ledger.jsonl"
-    rescored, current, refused = [], [], []
-    datasets = {}
-    for done in sorted(Path(out, scale).glob("seed*/*/result.json")):
-        parsed = parse_tag(done.parent.name)
-        seed_match = re.fullmatch(r"seed(\d+)", done.parent.parent.name)
-        if parsed is None or seed_match is None:
-            refused.append((str(done), "not a run folder"))
-            continue
-        name, pool_frac, budget_by = parsed
-        seed = int(seed_match[1])
-        data = datasets.setdefault(pool_frac, Data(cfg, pool_frac))
-        core_fp, fingerprint = fingerprints(cfg, data, seed, name, done.parent.name, pool_frac, budget_by)
-        result = json.loads(done.read_text())
-        if result.get("fingerprint") != fingerprint:
-            refused.append((result.get("run_id"), "made with other training code or settings: train it again"))
-            continue
-        if result.get("eval_fingerprint") == eval_fingerprint(fingerprint, cfg):
-            current.append(result["run_id"])
-            continue
-        core, _ = get_core(data, cfg, seed, done.parent.parent, core_fp)
-        saved = load_checkpoint(done.parent / "ckpt")
-        if saved is None or saved.get("fingerprint") != fingerprint:
-            refused.append((result["run_id"], "its checkpoint is missing or does not match"))
-            continue
-        if state_hash(saved["model"]) != result.get("checkpoint_sha"):
-            refused.append((result["run_id"], "its checkpoint's weights are not the ones it recorded"))
-            continue
-        arm = new_arm(name, seed, data, cfg)
-        arm.load_state_dict(saved["model"])
-        _scores_into(result, *score_run(arm, core, data, cfg, name, seed), cfg, fingerprint)
-        atomic_write_text(done, json.dumps(result, indent=1))
-        register(ledger_path, result)
-        rescored.append(result["run_id"])
-    return rescored, current, refused
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--scale", default="smoke")
@@ -511,6 +348,7 @@ def main():
     if args.scale == "full":
         raise SystemExit("The full scale needs a GPU and the owner's approval. It is not run from this command yet.")
     if args.rescore:
+        from train.rescore import rescore
         rescored, current, refused = rescore(args.scale, args.out)
         print(f"rescored {len(rescored)}, already current {len(current)}, refused {len(refused)}")
         for run_id, why in refused:

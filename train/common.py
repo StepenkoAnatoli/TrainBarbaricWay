@@ -6,10 +6,12 @@ fingerprint (spec 20.7).
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 import torch
 
+from model.net import ARMS, Arm
 from tasks import gen
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -128,3 +130,90 @@ def check_fingerprint(saved, fingerprint, what):
     if saved.get("fingerprint") != fingerprint:
         raise Mismatch(f"{what} was made with different settings, data, vocabulary or code "
                        f"({saved.get('fingerprint')} != {fingerprint}). Use a new --out folder.")
+
+
+# Fingerprints (spec 20.7): which files and settings fix a checkpoint, and which fix its scores.
+TRAIN_FILES = ("tasks/gen.py", "tasks/expr.py", "model/net.py", "train/common.py", "train/run.py")
+# Grading, rescoring and the gates with the final-exam scoring: a change to any of these
+# changes what a run's evidence means, but not its weights.
+EVAL_FILES = ("tasks/check1.py", "tasks/check2.py", "tasks/floors.py", "train/evaluate.py", "train/rescore.py",
+              "train/exam.py")
+# Settings that change scores but not training. "note" and "seeds" change neither a run's
+# weights nor its scores ("seeds" only lists which runs the exam command expects).
+EVAL_KEYS = ("gate_score", "transfer_margin", "final_commitment", "max_new", "eval_batch")
+IGNORED_KEYS = ("note", "seeds")
+
+
+def _files_hash(files, root=ROOT):
+    digest = hashlib.sha256()
+    for name in files:
+        path = Path(root, name)
+        digest.update(name.encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def train_source_hash(root=ROOT):
+    """Hash of every file that can change what a model learns."""
+    return _files_hash(TRAIN_FILES, root)
+
+
+def eval_source_hash(root=ROOT):
+    """Hash of every file that grades."""
+    return _files_hash(EVAL_FILES, root)
+
+
+def source_hash(root=ROOT):
+    """Both, with the whole config: identifies the code a set of runs came from."""
+    digest = hashlib.sha256()
+    for part in (train_source_hash(root), eval_source_hash(root), Path(root, "experiments", "exp001",
+                                                                       "config.json").read_text()):
+        digest.update(part.encode())
+    return digest.hexdigest()[:16]
+
+
+def train_settings(cfg):
+    return {k: v for k, v in cfg.items() if k not in EVAL_KEYS and k not in IGNORED_KEYS}
+
+
+def eval_settings(cfg):
+    return {k: cfg.get(k) for k in EVAL_KEYS}
+
+
+def fingerprints(cfg, data, seed, name, tag, pool_frac, budget_by, source=None):
+    """(core fingerprint, run fingerprint): the training fingerprints."""
+    source = source or train_source_hash()
+    settings = train_settings(cfg)
+    core_fp = sha({"cfg": settings, "data": data.hashes, "seed": seed, "source": source, "part": "core"})
+    run_fp = sha({"cfg": settings, "data": data.hashes, "seed": seed, "source": source, "arm": name,
+                  "tag": tag, "pool_frac": pool_frac, "budget_by": budget_by})
+    return core_fp, run_fp
+
+
+def eval_fingerprint(run_fp, cfg, source=None):
+    """The evaluation fingerprint of a run's scores."""
+    return sha({"run": run_fp, "cfg": eval_settings(cfg), "source": source or eval_source_hash()})
+
+
+def run_tag(name, pool_frac, budget_by):
+    tag = name
+    if pool_frac != 1.0:
+        tag += f"-pool{pool_frac}"
+    if budget_by != "tokens":
+        tag += f"-{budget_by}"
+    return tag
+
+
+def parse_tag(tag):
+    """(arm, pool_frac, budget_by) of a run folder name, or None."""
+    m = re.fullmatch(r"(?P<arm>[A-Z])(?:-pool(?P<pool>[0-9.]+))?(?:-(?P<budget>ops))?", tag)
+    if not m or m["arm"] not in ARMS:
+        return None
+    return m["arm"], float(m["pool"]) if m["pool"] else 1.0, m["budget"] or "tokens"
+
+
+def new_arm(name, seed, data, cfg):
+    """The arm with its starting weights. Deterministic, so exam.py can rebuild it."""
+    torch.manual_seed(seed * 1000 + sorted(ARMS).index(name))
+    return Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"],
+               core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]))
