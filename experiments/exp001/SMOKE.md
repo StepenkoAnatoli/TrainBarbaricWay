@@ -4,7 +4,7 @@ Date: 22 December 2026. CPU only, no GPU, no paid compute, no pretrained weights
 
 This is a smoke test. It proves that the generator, the checkers, all five arms, the exams, the gates, checkpointing and the ledgers work end to end. It is not a comparison of architectures: the validity gate failed, there are two seeds, and the models are about 0.2M parameters against the spec's 11M.
 
-This is the fifth version of this report. It covers the exam redesign of spec section 19 (checklist items 1 to 3) with check items scored in pairs (spec revision 10), built at `ae1f3c3` and `5a7c225`. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at `5a7c225` from a clean tree (the ledger records `git_dirty: false` and source hash `0e82c1bbf713f167` for all 20 runs), with:
+This is the sixth version of this report. It covers the exam redesign of spec section 19 (checklist items 1 to 3), with answerable check items scored in validated pairs that fail closed (spec revision 11), built at `80a3c92` after the eighth review. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at `80a3c92` from a clean tree (the ledger records `git_dirty: false` and source hash `168a81a8de68d1fd` for all 20 runs), with:
 
     python -m train.run --scale smoke --arm all --seed 0 --budget ops
     python -m train.run --scale smoke --arm all --seed 1 --budget ops
@@ -17,9 +17,9 @@ The final exams were never built. `python -m train.exam --scale smoke` refused a
 
 ## 1. Tests
 
-`python -m pytest tests -q` gives `116 passed in 397.76s` on 2 CPU cores, at `5a7c225`.
+`python -m pytest tests -q` gives `129 passed in 748.99s` on 2 CPU cores, on the code committed as `80a3c92`.
 
-New in this version: check items come in pairs that differ only in the proposal; every fixed check answer (always `ok`, or copying the rules and blaming the first or the last step) scores zero once paired, in both checkers; a check item without its twin gets no credit; the guessing floor of check items is zero.
+New in this version: unanswerable check items are single items and cannot be scored as a pair; every generated split has only valid pairs; a valid pair answered correctly keeps its credit; and ten malformed structures get no credit (pair id removed, twin missing, either twin duplicated, three items sharing an id, a pair spanning two splits, a fact that differs between twins, different problems, a mislabelled wrong step, a pair id on a solve item). Earlier: every fixed check answer scores zero once paired, in both checkers.
 
 ## 2. What the redesign changed
 
@@ -38,64 +38,62 @@ Exam columns are development copies. The first row is each exam's guessing floor
 
 | Run id | Budget | Validation | Seen | Harder | Combo | Cross | Unseen | Renamed | Transfer | Unseen gain |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| *guessing floor* | | 15 | 26 | 6 | 5 | 1 | 12 | 15 | 11 | |
-| smoke-seed0-A-ops | ops | 28 | 36 | 0 | 8 | 2 | 0 | 0 | 0 | +0 |
-| smoke-seed1-A-ops | ops | 31 | 41 | 1 | 3 | 0 | 0 | 0 | 0 | +0 |
-| smoke-seed0-B-ops | ops | 17 | 23 | 2 | 6 | 4 | 0 | 0 | 0 | +0 |
-| smoke-seed1-B-ops | ops | 20 | 29 | 0 | 7 | 2 | 0 | 0 | 0 | +0 |
-| smoke-seed0-C-ops | ops | 63 | 64 | 4 | 10 | 4 | 0 | 0 | 0 | +0 |
-| smoke-seed1-C-ops | ops | 61 | 69 | 3 | 10 | 4 | 0 | 0 | 0 | +0 |
-| smoke-seed0-M-ops | ops | 27 | 40 | 0 | 9 | 5 | 0 | 0 | 0 | +0 |
-| smoke-seed1-M-ops | ops | 34 | 45 | 0 | 7 | 3 | 0 | 0 | 0 | +0 |
-| smoke-seed0-T-ops | ops | 29 | 44 | 2 | 7 | 5 | 0 | 0 | 0 | +0 |
-| smoke-seed1-T-ops | ops | 32 | 45 | 0 | 8 | 1 | 0 | 0 | 0 | +0 |
+| *guessing floor* | | 15 | 30 | 4 | 4 | 1 | 14 | 12 | 11 | |
+| smoke-seed0-A-ops | ops | 26 | 36 | 1 | 6 | 1 | 0 | 0 | 0 | +0 |
+| smoke-seed1-A-ops | ops | 30 | 50 | 1 | 6 | 3 | 0 | 0 | 0 | +0 |
+| smoke-seed0-B-ops | ops | 21 | 19 | 3 | 7 | 2 | 0 | 0 | 0 | +0 |
+| smoke-seed1-B-ops | ops | 13 | 20 | 0 | 6 | 4 | 0 | 0 | 0 | +0 |
+| smoke-seed0-C-ops | ops | 61 | 71 | 0 | 6 | 4 | 0 | 0 | 0 | +0 |
+| smoke-seed1-C-ops | ops | 57 | 70 | 0 | 8 | 7 | 0 | 0 | 0 | +0 |
+| smoke-seed0-M-ops | ops | 26 | 42 | 0 | 4 | 5 | 0 | 0 | 0 | +0 |
+| smoke-seed1-M-ops | ops | 34 | 50 | 0 | 7 | 5 | 0 | 0 | 0 | +0 |
+| smoke-seed0-T-ops | ops | 33 | 45 | 5 | 6 | 4 | 0 | 0 | 0 | +0 |
+| smoke-seed1-T-ops | ops | 29 | 44 | 0 | 3 | 4 | 0 | 0 | 0 | +0 |
 
 ### 3.2 Equal training tokens (exploratory), grounded score, percent
 
 | Run id | Budget | Validation | Seen | Harder | Combo | Cross | Unseen | Renamed | Transfer | Unseen gain |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| *guessing floor* | | 15 | 26 | 6 | 5 | 1 | 12 | 15 | 11 | |
-| smoke-seed0-A | tokens | 18 | 30 | 0 | 3 | 2 | 0 | 0 | 0 | +0 |
-| smoke-seed1-A | tokens | 27 | 30 | 1 | 1 | 1 | 0 | 0 | 0 | +0 |
-| smoke-seed0-B | tokens | 6 | 10 | 0 | 8 | 2 | 0 | 0 | 0 | +0 |
-| smoke-seed1-B | tokens | 21 | 29 | 2 | 5 | 2 | 0 | 0 | 0 | +0 |
-| smoke-seed0-C | tokens | 62 | 64 | 3 | 10 | 4 | 0 | 0 | 0 | +0 |
-| smoke-seed1-C | tokens | 66 | 68 | 0 | 11 | 6 | 0 | 0 | 0 | +0 |
-| smoke-seed0-M | tokens | 18 | 29 | 0 | 1 | 1 | 0 | 0 | 0 | +0 |
-| smoke-seed1-M | tokens | 34 | 38 | 0 | 5 | 6 | 0 | 0 | 0 | +0 |
-| smoke-seed0-T | tokens | 32 | 42 | 3 | 10 | 4 | 0 | 0 | 0 | +0 |
-| smoke-seed1-T | tokens | 33 | 43 | 0 | 8 | 1 | 0 | 0 | 0 | +0 |
+| *guessing floor* | | 15 | 30 | 4 | 4 | 1 | 14 | 12 | 11 | |
+| smoke-seed0-A | tokens | 24 | 37 | 0 | 5 | 2 | 0 | 0 | 0 | +0 |
+| smoke-seed1-A | tokens | 29 | 43 | 0 | 3 | 3 | 0 | 0 | 0 | +0 |
+| smoke-seed0-B | tokens | 8 | 14 | 1 | 5 | 0 | 0 | 0 | 0 | +0 |
+| smoke-seed1-B | tokens | 19 | 34 | 2 | 4 | 3 | 0 | 0 | 0 | +0 |
+| smoke-seed0-C | tokens | 63 | 69 | 1 | 7 | 5 | 0 | 0 | 0 | +0 |
+| smoke-seed1-C | tokens | 56 | 70 | 1 | 6 | 6 | 0 | 0 | 0 | +0 |
+| smoke-seed0-M | tokens | 25 | 41 | 0 | 6 | 2 | 0 | 0 | 0 | +0 |
+| smoke-seed1-M | tokens | 32 | 48 | 1 | 5 | 9 | 0 | 0 | 0 | +0 |
+| smoke-seed0-T | tokens | 27 | 45 | 0 | 6 | 4 | 0 | 0 | 0 | +0 |
+| smoke-seed1-T | tokens | 29 | 48 | 1 | 5 | 2 | 0 | 0 | 0 | +0 |
 
 ### 3.3 Cost and behaviour, equal compute
 
 | Run id | Training tokens | Supervised tokens | Padded tokens | Est. operations | Training seconds | Confident errors, dev unseen | Tool calls per answer | Router accuracy, validation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A-ops | 4,885,981 | 1,416,997 | 7,990,912 | 5.00e+12 | 116 | 83 | 0.27 | 100 |
-| smoke-seed1-A-ops | 4,882,314 | 1,420,936 | 7,986,528 | 5.00e+12 | 98 | 70 | 0.29 | 100 |
-| smoke-seed0-B-ops | 7,255,133 | 2,093,950 | 10,155,872 | 5.00e+12 | 107 | 62 | 0.20 | 78 |
-| smoke-seed1-B-ops | 7,243,285 | 2,097,935 | 10,148,768 | 5.00e+12 | 144 | 63 | 0.08 | 81 |
-| smoke-seed0-C-ops | 3,340,797 | 806,587 | 5,187,520 | 5.00e+12 | 91 | 64 | 0.00 | n/a |
-| smoke-seed1-C-ops | 3,342,186 | 805,842 | 5,188,608 | 5.00e+12 | 103 | 52 | 0.00 | n/a |
-| smoke-seed0-M-ops | 3,077,095 | 893,477 | 5,068,576 | 5.00e+12 | 93 | 55 | 0.17 | n/a |
-| smoke-seed1-M-ops | 3,086,966 | 896,727 | 5,069,824 | 5.00e+12 | 84 | 61 | 0.28 | n/a |
-| smoke-seed0-T-ops | 3,263,095 | 860,329 | 5,160,960 | 5.00e+12 | 90 | 55 | 0.00 | n/a |
-| smoke-seed1-T-ops | 3,272,579 | 865,104 | 5,160,128 | 5.00e+12 | 100 | 52 | 0.00 | n/a |
+| smoke-seed0-A-ops | 4,883,798 | 1,412,732 | 7,990,848 | 5.00e+12 | 241 | 72 | 0.12 | 100 |
+| smoke-seed1-A-ops | 4,887,099 | 1,421,138 | 7,989,248 | 5.00e+12 | 228 | 59 | 0.28 | 100 |
+| smoke-seed0-B-ops | 7,275,355 | 2,103,951 | 10,155,712 | 5.00e+12 | 301 | 50 | 0.09 | 87 |
+| smoke-seed1-B-ops | 7,265,699 | 2,105,384 | 10,155,776 | 5.00e+12 | 280 | 50 | 0.22 | 75 |
+| smoke-seed0-C-ops | 3,334,404 | 806,264 | 5,187,136 | 5.00e+12 | 206 | 61 | 0.00 | n/a |
+| smoke-seed1-C-ops | 3,340,847 | 803,783 | 5,189,056 | 5.00e+12 | 206 | 60 | 0.00 | n/a |
+| smoke-seed0-M-ops | 3,083,589 | 896,325 | 5,070,432 | 5.00e+12 | 195 | 67 | 0.29 | n/a |
+| smoke-seed1-M-ops | 3,071,882 | 888,878 | 5,070,240 | 5.00e+12 | 217 | 62 | 0.32 | n/a |
+| smoke-seed0-T-ops | 3,282,126 | 865,166 | 5,164,160 | 5.00e+12 | 190 | 83 | 0.00 | n/a |
+| smoke-seed1-T-ops | 3,277,657 | 863,187 | 5,163,552 | 5.00e+12 | 208 | 54 | 0.00 | n/a |
 
-At equal estimated operations, measured training seconds ranged from 84 to 144 in these runs, a spread of about 71%. The same 20 runs made at `ae1f3c3`, with identical weights, ranged from 88 to 134. The spread changes from one set of runs to the next for the same work, so at least part of it is the machine, not the arms. In every set of runs, equal estimated operations have not meant equal real time. The spec's rule to recalibrate on measured GPU time stands.
+At equal estimated operations, measured training seconds ranged from 190 to 301 in these runs, roughly twice the previous version's 84 to 144 for comparable work. The machine was slower this time, and the cloud environment restarted twice during the runs, so the seconds here say nothing about the arms. In earlier versions, identical weights trained twice took 84 to 144 and 88 to 134 seconds. In every set of runs, equal estimated operations have not meant equal real time. The spec's rule to recalibrate on measured GPU time stands.
 
-Money spent: $0. The four commands took about 95 minutes on 2 CPU cores, one at a time, timed from the log checks.
-
-The runs were made twice, at `ae1f3c3` and again at `5a7c225`, because the second commit changed `train/inspect.py`, which is part of the run fingerprint. Both sets gave the same scores and the same final weights (by checkpoint hash) in all 20 runs; only the seconds differ.
+Money spent: $0. The runs took about three and a half hours on 2 CPU cores, one at a time. They were stopped twice, once by the session's two-hour limit on a background job and once by an environment restart, and the unfinished arms were run again from scratch; finished runs were not repeated. Each of the 20 runs appears once in the ledger.
 
 ## 4. Findings
 
 ### 4.1 Guessing floors are far from zero
 
-Fixed strategies that compute nothing score 15% (grounded) on validation, 26% on the development seen exam, 12% on development unseen, 15% on the renaming diagnostic and 11% on the transfer exam. These differ slightly from the previous version because pairing changed the generated data. All of it comes from two of the strategies: plan items with a one-rule chain, where naming the asked-for rule is the whole answer, and declines that name the asked-for rule's first input. The blind check strategy (always `ok`) scores nothing, because it fails one item of every pair.
+Fixed strategies that compute nothing score 15% (grounded) on validation, 30% on the development seen exam, 14% on development unseen, 12% on the renaming diagnostic and 11% on the transfer exam. These differ from the previous version because single unanswerable check items changed the generated data. All of it comes from two of the strategies: plan items with a one-rule chain, where naming the asked-for rule is the whole answer, and declines that name the asked-for rule's first input. The blind check strategy (always `ok`) scores nothing, because it fails one item of every pair.
 
 Read against these floors:
 
-- Arm M's 40 to 45 on the development seen exam is about 14 to 19 points above guessing.
+- Arm M's 41 to 50 on the development seen exam is about 11 to 20 points above guessing.
 - Every arm's 0 on development unseen, renamed and transfer is below guessing: the models are not merely failing, they are writing answers that a blind strategy would beat.
 - Earlier versions of this report gave scores without floors. Those scores were above zero but not necessarily above guessing.
 
@@ -103,29 +101,48 @@ Read against these floors:
 
 Every arm scores 0 on `dev_renamed`, whose rules are exactly the training rules under made-up names. Reloading arms C and M (seed 0, equal compute):
 
-- More than half of C's answers and of M's are declines, and every one of them names an input the problem does not contain, such as `missing rate` or `missing units`: 55 of 55 for C, 62 of 62 for M.
-- C's failures: 55 declines, 31 program errors, 9 malformed, 5 wrong values. M's: 62 declines, 32 malformed, 6 wrong values.
+- Most failures are declines or unusable output. C: 60 declines, 27 program errors, 10 wrong values, 3 malformed. M: 42 declines, 48 malformed, 10 wrong values. In the previous version every decline named an input the problem does not contain, such as `missing rate`; this version's declines were not broken down.
 
-So at this size the models cannot use a name they were never trained to write, even when the rule itself is one they know. That explains the zero on the unseen exam at least in part, before any question of applying new rules. This is the reading spec 19.2 was designed to give. It also means the unseen exam cannot separate the arms until name handling is fixed. Spec 19.2 already names the candidate fix for EXP-002: training some items under randomly drawn names.
+The models cannot use a name they were never trained to write, even when the rule itself is one they know. Earlier versions said "at this size". That was wrong: the eighth-review follow-up (4.5) showed that every item in `dev_unseen`, `dev_renamed` and `dev_transfer` needs an output token that training never supervises, so no amount of scale fixes it. That explains the zero on the unseen exam at least in part, before any question of applying new rules. This is the reading spec 19.2 was designed to give. It also means the unseen exam cannot separate the arms until name handling is fixed. Spec 19.2 already names the candidate fix for EXP-002: training some items under randomly drawn names.
 
-### 4.3 With pair scoring, no arm answers check items: arm C's earlier score was guessing
+### 4.3 Check items: no evidence that any arm compares, and the program form is unfair
 
-The previous version found that arm C scored 36 to 55% on check items by always answering `wrong` and naming a step, which the program form let it do without comparing anything. Check items are now scored in pairs (spec 19.1).
+The eighth review found two holes in pair scoring: unanswerable check pairs could be scored without reading either proposal, and malformed pairs kept their credit. Both are fixed (sections 1 and 7).
 
-Result: every arm scores 0 on check items in 19 of 20 runs, on validation and on the development seen exam. Reloading the models and grading each check item on its own, before pairing, shows why for C and M (equal compute, development seen exam, 15 pairs per seed):
+Result: every arm except C scores 0 on check items in every run. C gets a pair right in 3 of its 4 runs, never more than 2 pairs: 2 of 17 validation pairs (equal compute, seed 0), 1 of 17 (equal tokens, seed 0), 1 of 12 development-seen pairs (equal compute, seed 1). This is chance, not comparison. Graded one at a time before pairing (development seen, equal compute):
 
-- Arm C now answers `ok` almost always: to 11 of 15 right proposals and 11 of 15 wrong ones in seed 0, 13 and 12 in seed 1. Its other answers are neither `ok` nor `wrong`. Trained on one right proposal for every wrong one, it switched from one fixed answer to the other. Either way it does not compare.
-- Arm M writes no usable verdict on most check items (14 of 15 in each half of seed 0, 10 in seed 1), and its few verdicts are almost all `wrong`, on right and wrong proposals alike.
+- C answers `wrong` to most right proposals (8 of 12 in seed 0, 11 of 12 in seed 1) as well as to wrong ones. Its occasional `ok` and its correct step names are what land the odd pair. With seed 1's own rates, a model ignoring the proposal would get about 12 × 1/12 × 7/12 ≈ 0.6 pairs; it got 1.
+- M writes no usable verdict on almost every check item (all 24 in seed 0, 19 in seed 1).
 
-The one exception is C at equal tokens, seed 1: 2 pairs out of 15 on validation and 1 out of 15 on the development seen exam. There it mixes `ok` and `wrong` (on validation, `ok` to 7 right proposals and 6 wrong ones). If its verdicts ignored the proposal entirely, its answers on each twin would be independent, and it would get about 15 × 7/15 × 8/15 ≈ 3.7 validation pairs right by chance. It got 2. So this is no evidence of comparing either.
+Why C cannot compare, found after this design was built (4.5): in the program form, the verdict `out ok` or `out wrong NAME` is written before the interpreter has computed any step, so a program arm must do the arithmetic in its head. A worked-answer arm sees each calculator result before writing its verdict. The two twins' program targets are identical up to the verdict. So check items test mental arithmetic for arms C and T and comparison for M, A and B. This was a mistake in my design of spec 19.1, which said "the model still has to decide which step is wrong; the interpreter only reports a value the program already computed." Not fixed: it changes what is measured and awaits the owner's decision.
 
-What pair scoring does and does not prevent: a fixed answer scores exactly 0, but an answer that varies at random between `ok` and `wrong` can still get a pair right by chance. For a model that says `ok` with probability p and names the right step otherwise, the chance is p(1 − p), at most 25% of pairs. The guessing floor in this report covers only fixed strategies. Not built: a chance baseline per run, from its own verdict rates, to report beside its pair score.
+Pair scoring still does not stop a verdict that varies at random from landing a pair by chance, at most 25% of pairs. Not built: a chance baseline per run from its own verdict rates.
 
-Arm C's lead on validation is now 61 to 66, against 27 to 34 for M. None of it comes from check items. It comes from solve items: At equal compute C solves 84 and 90% of validation solve items, grounded, and every other arm 0. On plan items every arm except B scores 89 to 100 (B: 28 and 39). On unanswerable items C leads in seed 0 (90, against 52 to 57) but not in seed 1 (71, against 62 to 76).
+Arm C's lead on validation is 56 to 63, against 25 to 34 for M, and it comes from solve items: C solves 93 to 97% of validation solve items, grounded, and every other arm 0. 4.5 explains why that lead does not show what the comparison is meant to show.
 
 ### 4.4 The second gate would have stayed shut too
 
 No arm reaches its transfer floor of 11 plus the 5-point margin: every arm scores 0 on `dev_transfer`. The first gate refused before the second was reached.
+
+### 4.5 An independent review of the whole repository changes the plan
+
+A review of `80a3c92` from five points of view (experimental design, measurement validity, code reliability, spec-code consistency, research direction) found three design problems. I confirmed the first two by running them.
+
+1. The unseen, renamed and transfer exams cannot move. Every item in them (100 of 100 in each) needs an output token that training never supervises. On the seen exam, 0 of 100 do. Such a token's logit is only ever pushed down, so the zeros are structural. Candidate fix: draw rule and input names per training item from a large pool, or add a copy mechanism.
+2. Check items are a different task for the program arms (4.3). Candidate fix: the interpreter prints each step's value before the verdict, for every arm.
+3. Arm C's solve answer is its prompt's rule lines copied verbatim. The reviewer found 2,918 of 2,918 C solve statements in the training pool are spans of their prompt; not re-run here. A C win would therefore not show that writing rules as programs helps. The reviewer also notes that the frozen core is trained on prompts only, so it never sees answer tokens, and that there is no end-to-end plain baseline.
+
+It also found about 20 smaller problems, including:
+- The gates can only be checked once every arm is trained, and a second attempt would break the 60-hour cap.
+- The win rule has low power and no "inconclusive" outcome.
+- Dividing by measured seconds puts machine noise into the primary metric (this version's doubled seconds are an example).
+- The second gate can be passed by plans and declines alone.
+- The run fingerprint covers evaluation-only files, so a report fix invalidates every run.
+- The gate demands exact equality on re-measurement, which a GPU may not give.
+- Two checker edge cases: checker 1 accepts an empty calc, and deep nesting can raise RecursionError.
+- Stale spec and README text.
+
+None of these is fixed in this version. They change what the experiment measures, so they await the owner's decision.
 
 ## 5. Where the prototype still differs from the spec
 
@@ -143,11 +160,12 @@ No arm reaches its transfer floor of 11 plus the 5-point margin: every arm score
 - The `full` config has never been trained, and its budgets are placeholders.
 - The low-data condition, retention runs and cross-seed statistics are not built or run.
 - A chance baseline for pair scores, from each run's own verdict rates (4.3), is not built.
-- `train/inspect.py`'s new pair-aware breakdown has no automated test. It was checked by hand: its check-item totals match the scored results for the runs shown in 4.3.
+- Nothing in 4.5 is fixed.
+- `train/inspect.py`'s pair-aware breakdown has no automated test. It was checked by hand: its check-item totals match the scored results for the runs shown in 4.3.
 
 ## 7. Review history
 
-Five independent reviews were made of earlier versions of the prototype, of `98b9257`, `9acc76e`, `64a058b`, `ad191a5` and `e319b6d`. The sixth, of `f01b1e7`, found no blocker to building the redesign. The first review's findings are summarised in spec section 17. The others are below, as they were written at the time; scores quoted in them are from the runs of their day, not from section 3.
+Independent reviews were made of `98b9257`, `9acc76e`, `64a058b`, `ad191a5` and `e319b6d`. The sixth, of `f01b1e7`, found no blocker to building the redesign. The seventh was the smoke result that showed arm C guessing (version 4, 4.3). The eighth, of `c04778b`, is below. A whole-repository review of `80a3c92` is summarised in 4.5. The first review's findings are summarised in spec section 17. The others are below, as they were written at the time; scores quoted in them are from the runs of their day, not from section 3.
 
 ### Second review of `9acc76e`: findings and fixes
 
@@ -216,4 +234,12 @@ All 20 smoke runs were repeated at `340ed5e`, because the config changed (a seed
 | R5-06 P3 Mutation coverage used only training items | Yes | 300 items from training and 300 from the three-rule development exam, per style. |
 
 What the gate still cannot stop: someone who holds the secret and also edits the code or the recorded files. Editing code changes the source fingerprint, so every run would have to be trained again. Without the secret, nothing in this repository can produce the final exams.
+
+### Eighth review of `c04778b`
+
+| Finding | Reproduced here | Change |
+|---|---|---|
+| P1 Unanswerable check pairs could be scored without comparing proposals: both twins had the same answer, `missing NAME` | Yes: both twins kept credit after pairing | Unanswerable check items are single items, scored with the other unanswerable items. So that the shares stay as before, a third of check draws are unanswerable. The check-item scores in the previous version counted answerable items only, so they were not affected; the totals counted each unanswerable check problem twice. |
+| P1 Pair scoring failed open: a check item with no pair id kept its credit, and a duplicated twin under the same id passed | Yes, both | Pair scoring validates every pair (same split, same problem, identical prompts apart from the proposal, one right proposal answered `ok`, one whose first difference is its recorded wrong step and is named in its answer) and gives no credit to anything else. Evaluation stops if any exam holds an invalid pair. Tests for ten malformed structures. |
+| P2 Claims too broad | Agreed | Spec 19.1 and this report state pair scoring for answerable check items only. |
 

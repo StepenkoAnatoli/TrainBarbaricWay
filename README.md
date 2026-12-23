@@ -46,4 +46,4 @@ The `full` scale in `experiments/exp001/config.json` is the size the spec descri
 
 ## Status
 
-Specification at revision 10, with the exam redesign of section 19 built and check items scored in pairs. CPU prototype built, reviewed independently six times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
+Specification at revision 11, with the exam redesign of section 19 built and answerable check items scored in validated pairs. CPU prototype built, reviewed independently eight times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
