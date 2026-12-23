@@ -267,3 +267,12 @@ Both findings are in the tests, which are not part of the run fingerprint, so th
 | P2 The changed-distractor test could pass for the wrong reason, for example by picking a check item rejected for its missing twin | Not with today's data, which picks an unpaired plan item, but nothing guaranteed it | The test now picks an unpaired item, checks that it passes untouched, changes only the extra rule, and checks the exact rejection reason. The other rule tests now also check their reasons. |
 | P3 No test of two standard extra rules | Yes | New test. With the one-extra-rule limit removed from the code, it fails; with the standard-form check removed, the changed-distractor test fails. |
 
+### Twelfth review of `90df306`
+
+Tests only again; the smoke runs at `a17ae8b` still stand.
+
+| Finding | Reproduced here | Change |
+|---|---|---|
+| P3 No test of a malformed rule line | Agreed: no mutation produced one | Two cases: a rule line without `=`, and a rule line without its final full stop. |
+| P3 The per-task rule tests accepted any rule-related reason | Agreed | Each mutation now names its exact expected reason, and is applied to an unpaired item that prints only its chain's rules. With each of five parts of the rule check disabled in turn (the malformed check, the repeat check, the standard-form check replaced by the one-extra-rule error, the formula check, the every-rule check), between 3 and 7 tests fail. |
+

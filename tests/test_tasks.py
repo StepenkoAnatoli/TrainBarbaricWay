@@ -905,12 +905,37 @@ def _rules_end(prompt):
     return prompt.index("facts")
 
 
+def _first_rule_name(p):
+    return p[2]
+
+
+def _operator_line_name(p):
+    """Name of the rule line holding the first operator in the rules."""
+    k = next(j for j in range(p.index("facts")) if p[j] in _SWAP)
+    start = max(j for j in range(k) if p[j] == "." or j == 1) + 1
+    return p[start]
+
+
+# Each mutation returns (new prompt, the exact reason it must be rejected with).
+# They are applied to items that print only their chain's rules, so the first
+# rule line is always a chain rule.
 RULE_MUTATIONS = {
-    "operator changed": lambda p, item: _swap_operator(p),
-    "chain rule removed": lambda p, item: p[:2] + p[p.index(".") + 1:],
-    "chain rule repeated": lambda p, item: p[:_rules_end(p)] + p[2: p.index(".") + 1] + p[_rules_end(p):],
-    "unknown rule added": lambda p, item: p[:_rules_end(p)] + ["zork", "=", "1", "+", "1", "."] + p[_rules_end(p):],
-    "known rule added in a changed form": lambda p, item: p[:_rules_end(p)] + _changed_spare(item) + p[_rules_end(p):],
+    "operator changed": lambda p, item: (
+        _swap_operator(p), f"printed rule for {_operator_line_name(p)} differs from the chain's rule"),
+    "chain rule removed": lambda p, item: (
+        p[:2] + p[p.index(".") + 1:], "printed rules do not include every rule of the chain"),
+    "chain rule repeated": lambda p, item: (
+        p[:_rules_end(p)] + p[2: p.index(".") + 1] + p[_rules_end(p):], "printed rules are malformed or repeated"),
+    "rule line without =": lambda p, item: (
+        p[:_rules_end(p)] + [item["chain"][0], "1", "+", "1", "."] + p[_rules_end(p):], "printed rules are malformed or repeated"),
+    "rule line without a final full stop": lambda p, item: (
+        p[:_rules_end(p)] + ["zork", "=", "1"] + p[_rules_end(p):], "printed rules are malformed or repeated"),
+    "unknown rule added": lambda p, item: (
+        p[:_rules_end(p)] + ["zork", "=", "1", "+", "1", "."] + p[_rules_end(p):],
+        "printed rule zork is not a known rule in its standard form"),
+    "known rule added in a changed form": lambda p, item: (
+        p[:_rules_end(p)] + _changed_spare(item) + p[_rules_end(p):],
+        f"printed rule {_changed_spare(item)[0]} is not a known rule in its standard form"),
 }
 
 
@@ -942,11 +967,12 @@ def _around_proposal_equal(items):
 def test_every_item_must_print_its_own_rules(data, case, task):
     from train.run import pair_problems
     pick = (lambda i: not i["answerable"]) if task == "unanswerable" else (lambda i: i["task"] == task and i["answerable"])
-    item = next(i for i in data["dev_seen"] if pick(i))
+    item = next(i for i in data["dev_seen"]
+                if pick(i) and i["pair"] is None and sorted(_names_printed(i)) == sorted(i["chain"]))
     assert pair_problems([item]) == {}
-    bad = dict(item, prompt=RULE_MUTATIONS[case](item["prompt"], item))
-    reasons = set(pair_problems([bad]).values())
-    assert reasons and all(r.startswith("printed rule") or "rule" in r for r in reasons), (case, task, reasons)
+    prompt, reason = RULE_MUTATIONS[case](item["prompt"], item)
+    bad = dict(item, prompt=prompt)
+    assert set(pair_problems([bad]).values()) == {reason}, (case, task)
     assert _credit_given([bad]) == [False], (case, task)
 
 
