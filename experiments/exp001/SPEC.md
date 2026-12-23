@@ -1,7 +1,7 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
 Status: specification only. Nothing in this document has been built or run.
-Written: 22 December 2026. Revision 12, 23 December 2026 (changes listed in section 17).
+Written: 22 December 2026. Revision 13, 23 December 2026 (changes listed in section 17).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
 ## 1. The question
@@ -455,6 +455,12 @@ Revision 12, made after an independent review of revision 11's build (`0ecaf9e`)
 | An empty pair id was treated as no pair | A pair id must be absent (None) or a non-empty string; anything else gets no credit |
 | No test covered these, or evaluation stopping on an invalid pair | Tests for both, and evaluation checks pairs before any model work |
 
+Revision 13, made after an independent review of revision 12's build (`ba821f2`).
+
+| Issue raised | Change |
+|---|---|
+| Checker 2 recomputes answers from the stored chain, so a rule changed identically in both twins' prompts went unnoticed | Every evaluated item, paired or not, must print exactly its chain's rules as the generator instantiates them, plus at most one other known rule in its standard form. Anything else gets no credit and stops evaluation. |
+
 ## 18. Checklist before the first GPU run
 
 No GPU run starts until every item below is done and recorded. Items 1 to 6 are accepted changes from the reviews that are not built yet. Items 7 to 20 are requirements stated elsewhere in this spec or added by the reviews, listed here so that this one checklist is complete.
@@ -501,7 +507,7 @@ Proposed:
 - The prompt shows a full proposed solution, one value per step: `proposed : vat 1 2 . profit 3 7 .`
 - Answerable check items come in pairs: the same problem (rules, values, facts and question) twice, once with every value right and once with exactly one step's value wrong by a small amount. In the wrong copy the later steps are recomputed from the wrong value, the way a real bookkeeping error carries forward. The two copies are one problem for deduplication, so they always land in the same split.
 - A check item is credited only if its twin is answered correctly too, separately for each of the three scores. This is applied after both checkers have graded each item, so the two checkers still grade single outputs and are compared on single outputs.
-- Pair scoring fails closed. An answerable check item gets no credit unless it is in exactly one valid pair: two items sharing a pair id, in the same split, the same problem, with identical prompts apart from the proposal, one with an entirely right proposal answered `ok`, the other with its recorded wrong step at its first difference from the right proposal and named, with the right value, in its answer. Each member's answer must equal the one checker 2 recomputes from its own prompt, and its stored proposal and facts must be the ones the prompt shows. A pair id is either absent or a non-empty string. No other item may carry a pair id. An exam containing any invalid pair stops evaluation before any model is run.
+- Pair scoring fails closed. An answerable check item gets no credit unless it is in exactly one valid pair: two items sharing a pair id, in the same split, the same problem, with identical prompts apart from the proposal, one with an entirely right proposal answered `ok`, the other with its recorded wrong step at its first difference from the right proposal and named, with the right value, in its answer. Each member's answer must equal the one checker 2 recomputes from its own prompt, and its stored proposal and facts must be the ones the prompt shows. Every item, paired or not, must print exactly its chain's rules (and at most one other known rule in its standard form). A pair id is either absent or a non-empty string. No other item may carry a pair id. An exam containing any invalid pair stops evaluation before any model is run.
 - Unanswerable check items are single items. Their answer names the missing input whatever the proposal says, so a twin would show nothing about comparing. They are scored with the other unanswerable items. So that the shares stay as before, a third of check draws are unanswerable (each gives one item, against two for an answerable draw), which keeps unanswerable items at one in five of check items and of all items, and check items at about three in ten.
 - The correct answer is `ok`, or `wrong NAME VALUE`: the first wrong step and its correct value.
 - Guessing floor: every fixed answer scores zero on answerable check items, because it fails one copy of every pair. Always `ok` fails the wrong copy; always `wrong` with any step fails the right copy. A verdict that varies at random between `ok` and `wrong` can still get a pair right by chance, at most a quarter of pairs, so reports should give a chance baseline from each run's own verdict rates beside its pair score (not built yet).
