@@ -1,4 +1,5 @@
 """Tests for the generator, the exams and the two checkers. CPU only, no model."""
+import copy
 import random
 
 import pytest
@@ -268,11 +269,11 @@ def test_check_items_come_in_pairs_that_differ_only_in_the_proposal(data):
     for split, items in data.items():
         pairs = {}
         for item in items:
-            if item["task"] == "check":
+            if item["task"] == "check" and item["answerable"]:
                 assert item["pair"], item["id"]
                 pairs.setdefault(item["pair"], []).append(item)
             else:
-                assert item["pair"] is None
+                assert item["pair"] is None, item["id"]  # unanswerable check items are single
         for pair in pairs.values():
             assert len(pair) == 2, (split, pair[0]["pair"])
             right, wrong = sorted(pair, key=lambda i: i["wrong_step"] is not None)
@@ -739,3 +740,78 @@ def test_expression_evaluator():
     for bad in ("out 1", "a = 1 ; end", "out 1 ; a = 2 end", "if = 1 ; out 1 end"):
         with pytest.raises(ExprError):
             run_program(bad.split())
+
+
+# Pair validation fails closed (eighth review): every malformed structure gets no credit.
+
+def _valid_pair(data):
+    from train.run import pair_problems
+    items = data["dev_seen"]
+    assert pair_problems(items) == {}
+    first = next(i for i in items if i["task"] == "check" and i["answerable"])
+    right, wrong = sorted((i for i in items if i["pair"] == first["pair"]), key=lambda i: i["wrong_step"] is not None)
+    return right, wrong
+
+
+def _credit(items):
+    """Pair-scored grounded credit when every item is answered with its own correct answer."""
+    from train.run import paired
+    grades = [check1.grade(gen.target_for(i, "worked")[0], i) for i in items]
+    assert all(g[4] for g in grades)  # each answer is right on its own
+    return [g[4] for g in paired(items, grades)]
+
+
+def test_every_generated_split_has_valid_pairs(data):
+    from train.run import pair_problems
+    for split, items in data.items():
+        assert pair_problems(items) == {}, split
+
+
+def test_a_valid_pair_answered_correctly_keeps_its_credit(data):
+    right, wrong = _valid_pair(data)
+    assert _credit([right, wrong]) == [True, True]
+
+
+def test_unanswerable_check_items_are_single_and_cannot_score_as_a_pair(data):
+    from train.run import paired
+    items = [i for split in data.values() for i in split if i["task"] == "check" and not i["answerable"]]
+    assert items and all(i["pair"] is None for i in items)
+    # The review's reproduction: one missing-input answer used for both copies of the problem.
+    twin = dict(items[0], pair="x", wrong_step=0)
+    single = dict(items[0], pair="x")
+    outs = [(i["answer"] + " <eos>").split() for i in (single, twin)]
+    assert [g[4] for g in paired([single, twin], [check1.grade(o, i) for o, i in zip(outs, (single, twin))])] == [False, False]
+
+
+MALFORMED = {
+    "pair id removed": lambda r, w: [dict(r, pair=None)],
+    "twin missing": lambda r, w: [r],
+    "right twin duplicated": lambda r, w: [r, copy.deepcopy(r)],
+    "wrong twin duplicated": lambda r, w: [w, copy.deepcopy(w)],
+    "three items share the id": lambda r, w: [r, w, copy.deepcopy(w)],
+    "pair spans two splits": lambda r, w: [r, dict(w, split="val")],
+    "a fact differs": lambda r, w: [r, dict(w, prompt=_change_fact(w["prompt"]))],
+    "different problems": lambda r, w: [r, dict(w, inputs={k: v + 1 for k, v in w["inputs"].items()})],
+    "wrong step mislabelled": lambda r, w: [r, dict(w, wrong_step=(w["wrong_step"] or 0) + 1)],
+    "pair id on a solve item": lambda r, w: [r, w, dict(r, task="solve", id="extra")],
+}
+
+
+def _change_fact(prompt):
+    prompt = list(prompt)
+    k = prompt.index("facts") + 3  # first digit of the first fact
+    prompt[k] = "9" if prompt[k] != "9" else "8"
+    return prompt
+
+
+@pytest.mark.parametrize("case", sorted(MALFORMED))
+def test_malformed_pairs_get_no_credit(data, case):
+    from train.run import pair_problems
+    right, wrong = _valid_pair(data)
+    items = MALFORMED[case](right, wrong)
+    assert pair_problems(items), case
+    from train.run import paired
+    grades = [(True, False, i["answer"], True, True) for i in items]
+    scored = paired(items, grades)
+    checks = [g for i, g in zip(items, scored) if i["task"] == "check" or i.get("pair")]
+    assert not any(g[0] or g[3] or g[4] for g in checks), case

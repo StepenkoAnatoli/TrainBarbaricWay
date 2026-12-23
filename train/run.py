@@ -387,28 +387,99 @@ def _pct(part, whole):
     return round(100 * part / whole, 2) if whole else None
 
 
-def paired(items, grades):
-    """Apply pair scoring to check items (spec 19.1).
+def _around_proposal(item):
+    """The prompt without its proposed solution."""
+    prompt = item["prompt"]
+    return prompt[: prompt.index("proposed")], prompt[prompt.index("ask"):]
 
-    A check item keeps its credit only if its twin, the same problem with the
-    other proposal, is also answered correctly at the same level. A check item
-    whose twin is not in `items` gets no credit. Other items are unchanged.
-    Each grade is (correct, declined, answer, consistent, grounded).
+
+def _pair_problem(a, b):
+    """Why items a and b are not a valid check pair, or None if they are.
+
+    A valid pair is the same problem twice, in the same split, once with an
+    entirely right proposal answered `ok` and once with the first wrong step
+    named, with its value taken from the right proposal.
+    """
+    for item in (a, b):
+        if item["task"] != "check" or not item["answerable"]:
+            return "pair member is not an answerable check item"
+    if a["split"] != b["split"]:
+        return "pair spans two splits"
+    if gen.canonical(a) != gen.canonical(b) or a["chain"] != b["chain"] or a["dropped"] != b["dropped"]:
+        return "pair members are different problems"
+    if _around_proposal(a) != _around_proposal(b):
+        return "pair members differ outside the proposal"
+    rights = [i for i in (a, b) if i["wrong_step"] is None]
+    if len(rights) != 1:
+        return "pair needs exactly one entirely right proposal"
+    right = rights[0]
+    wrong = b if right is a else a
+    if right["answer"] != "ok":
+        return "right proposal is not answered ok"
+    names = [n for n, _ in right["proposed"]]
+    if names != [n for n, _ in wrong["proposed"]] or names != right["chain"]:
+        return "proposals do not follow the chain"
+    differ = [k for k, (x, y) in enumerate(zip(right["proposed"], wrong["proposed"])) if x != y]
+    if not differ or differ[0] != wrong["wrong_step"]:
+        return "wrong proposal's first error is not its recorded wrong step"
+    name, value = right["proposed"][differ[0]]
+    if wrong["answer"] != f"wrong {name} {value}":
+        return "wrong proposal's answer does not name its first error"
+    return None
+
+
+def pair_problems(items):
+    """Map the index of every item whose pair structure is invalid to the reason.
+
+    Every answerable check item must belong to exactly one valid pair within
+    `items`; no other item may carry a pair id.
     """
     by_pair = {}
     for index, item in enumerate(items):
         if item.get("pair"):
             by_pair.setdefault(item["pair"], []).append(index)
+    problems = {}
+    for index, item in enumerate(items):
+        is_check = item["task"] == "check" and item["answerable"]
+        pair = item.get("pair")
+        if not pair:
+            if is_check:
+                problems[index] = "answerable check item without a pair id"
+            continue
+        members = by_pair[pair]
+        if len(members) != 2:
+            problems[index] = f"pair id shared by {len(members)} items, not 2"
+            continue
+        other = items[members[0] if members[1] == index else members[1]]
+        reason = _pair_problem(item, other)
+        if reason:
+            problems[index] = reason
+    return problems
+
+
+def paired(items, grades):
+    """Apply pair scoring to check items (spec 19.1).
+
+    An answerable check item keeps its credit only if its twin, the same
+    problem with the other proposal, is also answered correctly at the same
+    level. It fails closed: any item whose pair structure is invalid
+    (pair_problems) gets no credit. Other items are unchanged.
+    Each grade is (correct, declined, answer, consistent, grounded).
+    """
+    problems = pair_problems(items)
+    index_of = {}
+    for index, item in enumerate(items):
+        if item.get("pair"):
+            index_of.setdefault(item["pair"], []).append(index)
     out = list(grades)
     for index, item in enumerate(items):
-        if not item.get("pair"):
+        if not item.get("pair") and index not in problems:
             continue
-        twins = [j for j in by_pair[item["pair"]] if j != index]
         correct, declined, answer, consistent, grounded = grades[index]
-        if len(twins) != 1:
+        if index in problems:
             correct = consistent = grounded = False
         else:
-            other = grades[twins[0]]
+            other = grades[next(j for j in index_of[item["pair"]] if j != index)]
             correct, consistent, grounded = correct and other[0], consistent and other[3], grounded and other[4]
         out[index] = (correct, declined, answer, consistent, grounded)
     return out
@@ -437,6 +508,10 @@ def evaluate_items(arm, core, data, items, cfg):
             if graded != again:
                 raise RuntimeError(f"checkers disagree on {item['id']}: {graded} vs {again}")
         grades.append(graded)
+    problems = pair_problems(items)
+    if problems:
+        index, reason = next(iter(problems.items()))
+        raise RuntimeError(f"invalid check pairs, e.g. {items[index]['id']}: {reason} ({len(problems)} items)")
     grades = paired(items, grades)
     for item, out, graded in zip(items, outputs, grades):
         ok, declined, answer, consistent, grounded = graded

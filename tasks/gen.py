@@ -86,8 +86,9 @@ TWINS = {"pay": "cost", "crew": "trips", "rebate": "vat", "order": "cost", "leas
 # Check items come in pairs (spec 19.1): the same problem twice, once with an
 # entirely right proposal and once with one error, scored only if both are
 # answered correctly. A fixed answer such as always "ok" or always "wrong" then
-# scores nothing, in every answer style. A lone check item, made only outside
-# the dataset builder, is entirely right with this probability.
+# scores nothing, in every answer style. A lone check item (unanswerable ones,
+# and items made outside the dataset builder) is entirely right with this
+# probability.
 CHECK_ALL_RIGHT = 0.5
 
 
@@ -372,13 +373,18 @@ STYLES = ["worked", "numeric", "rules"]
 
 
 def _sample(spec, rng):
-    """One item, or for a check task a pair that differs only in the proposal."""
-    # A check task adds two items, so half the weight keeps check items at
-    # about three in ten, as before pairing.
-    task = rng.choices(TASKS, weights=[4, 1.5, 3])[0]
-    answerable = rng.random() >= 0.2
+    """One item, or for an answerable check task a pair that differs only in the proposal.
+
+    An unanswerable check item is a single item: its answer names the missing
+    input whatever the proposal says, so a twin would test nothing new.
+    """
+    # An answerable check task adds two items and an unanswerable one adds one.
+    # These weights keep check items at about three in ten, and unanswerable
+    # items at one in five among check items as among the rest.
+    task = rng.choices(TASKS, weights=[4, 1.8, 3])[0]
+    answerable = rng.random() >= (1 / 3 if task == "check" else 0.2)
     chain = rng.choice(spec["chains"])
-    if task != "check":
+    if task != "check" or not answerable:
         return [make_item(chain, task, rng, hi=spec["hi"], answerable=answerable)]
     state = rng.getstate()
     right = make_item(chain, task, rng, hi=spec["hi"], answerable=answerable, variant="right")
