@@ -4,7 +4,7 @@ Date: 23 December 2026. CPU only, no GPU, no paid compute, no pretrained weights
 
 This is a smoke test. It proves that the generator, both checkers, all six arms, the exams, the gates, checkpointing, rescoring and the ledgers work end to end. It is not a comparison of architectures: the validity gate failed, there are two seeds, and the models are about 0.4M parameters against the spec's 11M.
 
-This is the ninth version of this report, the first after the redesign of spec section 20 (revision 14). Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at `ffad924` from a clean tree (the ledger records `git_dirty: false`, training hash `324bd598718eedbb` and evaluation hash `e61859413e356bef` for all 24 runs), with:
+This is the tenth version of this report: the redesign of spec section 20, with the fixes of revision 15 after its review. Every number below comes from `experiments/exp001/smoke/ledger.jsonl`, produced at `779d639` from a clean tree (the ledger records `git_dirty: false`, training hash `758e6a00d584c2d1` and evaluation hash `ef3145f4b0f689a5` for all 24 runs), with:
 
     python -m train.run --scale smoke --arm all --seed 0 --budget ops
     python -m train.run --scale smoke --arm all --seed 1 --budget ops
@@ -17,9 +17,11 @@ The final exams were never built. `python -m train.exam --scale smoke` refused a
 
 ## 1. Tests
 
-`python -m pytest tests -q` gives `184 passed in 2231.48s` on 2 CPU cores, on the code committed as `ffad924`.
+`python -m pytest tests -q` gives `188 passed in 3395.97s` on 2 CPU cores, on the code committed as `779d639`.
 
-New in this version:
+New in this version (review of `8a5c5d8`): a routed arm's output is the router-weighted mixture of its modules' probabilities (the review's numbers); the copy head stays exactly normalised with a 200,000-word vocabulary; a rescore interrupted between a run's result file and its ledger line is repaired by the next rescore; an edit to the exam command, such as its gate threshold, changes the evaluation fingerprint. The normalisation and interruption tests fail on the previous behaviour, checked in a separate copy of the repository.
+
+New in version 9:
 - Every rule reads back exactly in both forms, through the generator's own parser and through checker 2's independent one; a misread reordered rule gives checker 2 no formula to match.
 - Both forms appear in every split at about half each, and twins share their form.
 - Random names appear only in training, on about half of it. The pool shares no word with any profession, held-out name or the grammar. A renamed item is its original under other names, in its prompt, all three answer styles and its instance key. A renamed training item cannot hide its original from an exam.
@@ -53,10 +55,10 @@ Checked by breaking the code in a separate copy of the repository: a rename that
 | Run id | Budget | Validation | Seen | Harder | Combo | Cross | Unseen | Renamed | Transfer | Unseen gain |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | *guessing floor* | | 18 | 31 | 4 | 6 | 4 | 13 | 15 | 12 | |
-| smoke-seed0-A-ops | ops | 18 | 30 | 0 | 3 | 11 | 6 | 3 | 6 | +2 |
-| smoke-seed1-A-ops | ops | 21 | 30 | 0 | 2 | 7 | 10 | 9 | 13 | +5 |
-| smoke-seed0-B-ops | ops | 9 | 9 | 2 | 6 | 6 | 2 | 0 | 3 | +2 |
-| smoke-seed1-B-ops | ops | 4 | 9 | 0 | 1 | 2 | 2 | 0 | 2 | +5 |
+| smoke-seed0-A-ops | ops | 17 | 30 | 0 | 3 | 10 | 6 | 3 | 7 | +2 |
+| smoke-seed1-A-ops | ops | 21 | 30 | 0 | 2 | 7 | 10 | 9 | 11 | +5 |
+| smoke-seed0-B-ops | ops | 14 | 26 | 1 | 4 | 4 | 2 | 1 | 4 | +2 |
+| smoke-seed1-B-ops | ops | 4 | 7 | 0 | 1 | 1 | 1 | 1 | 1 | +2 |
 | smoke-seed0-C-ops | ops | 45 | 54 | 1 | 21 | 15 | 9 | 11 | 13 | +2 |
 | smoke-seed1-C-ops | ops | 46 | 52 | 0 | 12 | 14 | 12 | 12 | 12 | +7 |
 | smoke-seed0-E-ops | ops | 26 | 32 | 0 | 14 | 17 | 12 | 11 | 10 | +10 |
@@ -66,9 +68,9 @@ Checked by breaking the code in a separate copy of the repository: a rename that
 | smoke-seed0-T-ops | ops | 16 | 32 | 0 | 14 | 15 | 7 | 5 | 16 | +2 |
 | smoke-seed1-T-ops | ops | 19 | 35 | 0 | 12 | 12 | 10 | 7 | 12 | +7 |
 | smoke-seed0-A | tokens | 16 | 24 | 0 | 1 | 10 | 5 | 4 | 11 | +0 |
-| smoke-seed1-A | tokens | 14 | 27 | 0 | 1 | 11 | 7 | 6 | 14 | +2 |
-| smoke-seed0-B | tokens | 7 | 5 | 2 | 1 | 2 | 2 | 0 | 2 | +5 |
-| smoke-seed1-B | tokens | 3 | 4 | 3 | 3 | 3 | 3 | 2 | 3 | +7 |
+| smoke-seed1-A | tokens | 14 | 27 | 0 | 1 | 11 | 7 | 6 | 13 | +2 |
+| smoke-seed0-B | tokens | 9 | 8 | 1 | 0 | 1 | 0 | 1 | 3 | +0 |
+| smoke-seed1-B | tokens | 5 | 4 | 2 | 2 | 1 | 2 | 1 | 2 | +5 |
 | smoke-seed0-C | tokens | 47 | 55 | 1 | 20 | 13 | 9 | 13 | 12 | +5 |
 | smoke-seed1-C | tokens | 43 | 52 | 0 | 12 | 13 | 10 | 15 | 11 | +10 |
 | smoke-seed0-E | tokens | 34 | 46 | 1 | 13 | 16 | 8 | 6 | 10 | +5 |
@@ -82,10 +84,10 @@ Checked by breaking the code in a separate copy of the repository: a rename that
 
 | Run id | Validation: words / reordered | Dev seen | Dev unseen | Dev renamed | Dev transfer | Unseen gain: words / reordered |
 |---|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A-ops | 14 / 22 | 41 / 20 | 8 / 2 | 0 / 7 | 4 / 8 | +8 / +2 |
-| smoke-seed1-A-ops | 24 / 18 | 46 / 17 | 14 / 5 | 9 / 9 | 12 / 13 | +14 / +5 |
-| smoke-seed0-B-ops | 6 / 12 | 17 / 2 | 2 / 2 | 0 / 0 | 2 / 4 | +2 / +2 |
-| smoke-seed1-B-ops | 2 / 6 | 15 / 4 | 0 / 5 | 0 / 0 | 0 / 4 | +0 / +5 |
+| smoke-seed0-A-ops | 14 / 20 | 41 / 20 | 8 / 2 | 0 / 7 | 4 / 10 | +8 / +2 |
+| smoke-seed1-A-ops | 24 / 18 | 46 / 17 | 14 / 5 | 9 / 9 | 6 / 15 | +14 / +5 |
+| smoke-seed0-B-ops | 12 / 16 | 39 / 15 | 2 / 2 | 0 / 2 | 4 / 4 | +2 / +2 |
+| smoke-seed1-B-ops | 4 / 4 | 11 / 4 | 0 / 2 | 0 / 2 | 0 / 2 | +0 / +2 |
 | smoke-seed0-C-ops | 47 / 43 | 67 / 43 | 14 / 2 | 15 / 7 | 8 / 17 | +14 / +2 |
 | smoke-seed1-C-ops | 47 / 45 | 63 / 43 | 15 / 7 | 13 / 11 | 8 / 15 | +15 / +7 |
 | smoke-seed0-E-ops | 29 / 22 | 48 / 19 | 14 / 10 | 7 / 15 | 10 / 10 | +14 / +10 |
@@ -95,9 +97,9 @@ Checked by breaking the code in a separate copy of the repository: a rename that
 | smoke-seed0-T-ops | 18 / 14 | 46 / 20 | 10 / 2 | 4 / 7 | 10 / 21 | +10 / +2 |
 | smoke-seed1-T-ops | 20 / 18 | 46 / 26 | 12 / 7 | 7 / 7 | 8 / 15 | +12 / +7 |
 | smoke-seed0-A | 12 / 20 | 37 / 13 | 8 / 0 | 2 / 7 | 8 / 13 | +8 / +0 |
-| smoke-seed1-A | 12 / 16 | 39 / 17 | 10 / 2 | 4 / 9 | 10 / 17 | +10 / +2 |
-| smoke-seed0-B | 0 / 14 | 9 / 2 | 0 / 5 | 0 / 0 | 0 / 4 | +0 / +5 |
-| smoke-seed1-B | 0 / 6 | 9 / 0 | 0 / 7 | 2 / 2 | 2 / 4 | +0 / +7 |
+| smoke-seed1-A | 12 / 16 | 39 / 17 | 10 / 2 | 4 / 9 | 10 / 15 | +10 / +2 |
+| smoke-seed0-B | 8 / 10 | 15 / 2 | 0 / 0 | 0 / 2 | 2 / 4 | +0 / +0 |
+| smoke-seed1-B | 2 / 8 | 9 / 0 | 0 / 5 | 2 / 0 | 0 / 4 | +0 / +5 |
 | smoke-seed0-C | 51 / 43 | 70 / 43 | 12 / 5 | 17 / 9 | 10 / 13 | +12 / +5 |
 | smoke-seed1-C | 49 / 37 | 65 / 41 | 10 / 10 | 17 / 13 | 10 / 12 | +10 / +10 |
 | smoke-seed0-E | 43 / 24 | 59 / 35 | 10 / 5 | 4 / 9 | 8 / 12 | +10 / +5 |
@@ -113,34 +115,36 @@ Guessing floors by form (same order / reordered): validation 18 / 18, seen 30 / 
 
 | Run id | Training tokens | Supervised tokens | Padded tokens | Est. operations | Training seconds | Confident errors, unseen | Tool calls per answer | Router accuracy, validation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| smoke-seed0-A-ops | 5,146,323 | 1,429,443 | 8,424,832 | 8.70e+12 | 230 | 85 | 0.97 | 99 |
-| smoke-seed1-A-ops | 5,140,793 | 1,431,060 | 8,420,832 | 8.70e+12 | 256 | 79 | 0.85 | 100 |
-| smoke-seed0-B-ops | 7,903,848 | 2,187,019 | 11,214,624 | 8.70e+12 | 262 | 64 | 0.78 | 88 |
-| smoke-seed1-B-ops | 7,902,148 | 2,199,184 | 11,211,360 | 8.70e+12 | 283 | 70 | 0.95 | 78 |
-| smoke-seed0-C-ops | 2,976,107 | 682,828 | 4,991,808 | 8.70e+12 | 199 | 80 | 0.32 | n/a |
-| smoke-seed1-C-ops | 2,969,332 | 679,417 | 4,993,568 | 8.71e+12 | 206 | 83 | 0.27 | n/a |
-| smoke-seed0-E-ops | 2,768,709 | 2,610,603 | 4,548,160 | 1.07e+13 | 237 | 81 | 1.04 | n/a |
-| smoke-seed1-E-ops | 2,761,720 | 2,602,948 | 4,545,952 | 1.07e+13 | 246 | 83 | 1.01 | n/a |
-| smoke-seed0-M-ops | 3,023,989 | 840,037 | 4,960,864 | 8.70e+12 | 180 | 84 | 0.88 | n/a |
-| smoke-seed1-M-ops | 3,021,666 | 841,484 | 4,961,280 | 8.70e+12 | 190 | 84 | 0.99 | n/a |
-| smoke-seed0-T-ops | 2,930,020 | 734,516 | 4,972,672 | 8.70e+12 | 196 | 86 | 0.29 | n/a |
+| smoke-seed0-A-ops | 5,146,323 | 1,429,443 | 8,424,832 | 8.70e+12 | 221 | 85 | 0.88 | 99 |
+| smoke-seed1-A-ops | 5,140,793 | 1,431,060 | 8,420,832 | 8.70e+12 | 249 | 79 | 0.80 | 100 |
+| smoke-seed0-B-ops | 7,903,848 | 2,187,019 | 11,214,624 | 8.70e+12 | 268 | 78 | 0.89 | 88 |
+| smoke-seed1-B-ops | 7,902,148 | 2,199,184 | 11,211,360 | 8.70e+12 | 239 | 86 | 1.04 | 78 |
+| smoke-seed0-C-ops | 2,976,107 | 682,828 | 4,991,808 | 8.70e+12 | 183 | 80 | 0.32 | n/a |
+| smoke-seed1-C-ops | 2,969,332 | 679,417 | 4,993,568 | 8.71e+12 | 194 | 83 | 0.27 | n/a |
+| smoke-seed0-E-ops | 2,768,709 | 2,610,603 | 4,548,160 | 1.07e+13 | 224 | 81 | 1.04 | n/a |
+| smoke-seed1-E-ops | 2,761,720 | 2,602,948 | 4,545,952 | 1.07e+13 | 251 | 83 | 1.01 | n/a |
+| smoke-seed0-M-ops | 3,023,989 | 840,037 | 4,960,864 | 8.70e+12 | 196 | 84 | 0.88 | n/a |
+| smoke-seed1-M-ops | 3,021,666 | 841,484 | 4,961,280 | 8.70e+12 | 191 | 84 | 0.99 | n/a |
+| smoke-seed0-T-ops | 2,930,020 | 734,516 | 4,972,672 | 8.70e+12 | 217 | 86 | 0.29 | n/a |
 | smoke-seed1-T-ops | 2,941,050 | 735,786 | 4,972,768 | 8.70e+12 | 185 | 80 | 0.32 | n/a |
-| smoke-seed0-A | 3,001,592 | 836,517 | 4,917,888 | 5.08e+12 | 142 | 88 | 1.06 | 100 |
-| smoke-seed1-A | 3,000,441 | 830,301 | 4,921,536 | 5.08e+12 | 126 | 90 | 0.92 | 100 |
-| smoke-seed0-B | 3,000,908 | 838,642 | 4,267,456 | 3.32e+12 | 102 | 64 | 0.88 | 79 |
-| smoke-seed1-B | 3,000,423 | 831,796 | 4,254,592 | 3.30e+12 | 84 | 60 | 0.86 | 76 |
-| smoke-seed0-C | 3,000,201 | 687,259 | 5,034,528 | 8.78e+12 | 194 | 83 | 0.33 | n/a |
-| smoke-seed1-C | 3,001,696 | 686,329 | 5,036,064 | 8.78e+12 | 172 | 83 | 0.27 | n/a |
-| smoke-seed0-E | 4,500,468 | 4,241,444 | 7,392,192 | 1.73e+13 | 382 | 66 | 0.96 | n/a |
-| smoke-seed1-E | 4,502,002 | 4,243,502 | 7,388,672 | 1.73e+13 | 334 | 70 | 0.86 | n/a |
-| smoke-seed0-M | 3,001,788 | 833,751 | 4,943,648 | 8.67e+12 | 177 | 82 | 1.08 | n/a |
-| smoke-seed1-M | 3,001,186 | 834,884 | 4,927,488 | 8.64e+12 | 202 | 83 | 0.99 | n/a |
-| smoke-seed0-T | 3,000,340 | 752,618 | 5,081,792 | 8.89e+12 | 194 | 81 | 0.27 | n/a |
-| smoke-seed1-T | 3,000,292 | 753,168 | 5,071,520 | 8.87e+12 | 175 | 86 | 0.31 | n/a |
+| smoke-seed0-A | 3,001,592 | 836,517 | 4,917,888 | 5.08e+12 | 137 | 88 | 1.00 | 100 |
+| smoke-seed1-A | 3,000,441 | 830,301 | 4,921,536 | 5.08e+12 | 135 | 89 | 0.88 | 100 |
+| smoke-seed0-B | 3,000,908 | 838,642 | 4,267,456 | 3.32e+12 | 94 | 75 | 0.89 | 79 |
+| smoke-seed1-B | 3,000,423 | 831,796 | 4,254,592 | 3.30e+12 | 89 | 74 | 1.00 | 76 |
+| smoke-seed0-C | 3,000,201 | 687,259 | 5,034,528 | 8.78e+12 | 177 | 83 | 0.33 | n/a |
+| smoke-seed1-C | 3,001,696 | 686,329 | 5,036,064 | 8.78e+12 | 188 | 83 | 0.27 | n/a |
+| smoke-seed0-E | 4,500,468 | 4,241,444 | 7,392,192 | 1.73e+13 | 366 | 66 | 0.96 | n/a |
+| smoke-seed1-E | 4,502,002 | 4,243,502 | 7,388,672 | 1.73e+13 | 379 | 70 | 0.86 | n/a |
+| smoke-seed0-M | 3,001,788 | 833,751 | 4,943,648 | 8.67e+12 | 196 | 82 | 1.08 | n/a |
+| smoke-seed1-M | 3,001,186 | 834,884 | 4,927,488 | 8.64e+12 | 192 | 83 | 0.99 | n/a |
+| smoke-seed0-T | 3,000,340 | 752,618 | 5,081,792 | 8.89e+12 | 187 | 81 | 0.27 | n/a |
+| smoke-seed1-T | 3,000,292 | 753,168 | 5,071,520 | 8.87e+12 | 210 | 86 | 0.31 | n/a |
 
-At equal compute arm E gets the core's measured operations as well as arm_ops, so its total is about 1.07×10¹³. Measured training seconds at equal compute ranged from 180 to 283. They vary with the machine from one set of runs to the next, so they say nothing about the arms.
+At equal compute arm E gets the core's measured operations as well as arm_ops, so its total is about 1.07×10¹³. Measured training seconds at equal compute ranged from 183 to 268 (180 to 283 in version 9, for the same weights). They vary with the machine from one set of runs to the next, so they say nothing about the arms.
 
 Money spent: $0. The runs took about four and a half hours on 2 CPU cores, one at a time, in four batches of six.
+
+Against version 9's runs at `ffad924`, all 24 trained to exactly the same weights (by checkpoint hash): the copy head's normalisation fix subtracts the same constant from every log-probability, which does not change training. Only arms A and B scored differently, because their modules are now mixed correctly: B's validation score rose in three of four runs (9 to 14 at equal compute, seed 0), and A's fell from 18 to 17 in one. No finding below changes.
 
 ## 4. Findings
 
@@ -200,6 +204,16 @@ The redesign removed the structural zero: the primary metric can now move. At sm
 - The name probe in 4.1 is a script run for this report, not part of the ledger or the tests.
 
 ## 7. Review history
+
+### Review of the redesign at `8a5c5d8` (PR #4)
+
+| Finding | Reproduced here | Change |
+|---|---|---|
+| P1 Arms A and B mixed their modules' log-probabilities linearly, so the chosen word could differ from the probability mixture | Yes, with the review's numbers | The evaluation code mixes probabilities: log of the router-weighted sum, computed stably |
+| P1 The exam command, with both gates and final-exam scoring, was in neither fingerprint | Yes | `train/exam.py` and `train/rescore.py` are in the evaluation fingerprint; changing the gate threshold changes it (test) |
+| P2 A rescore interrupted between result file and ledger line left no current ledger record | Yes, by reading; a test now interrupts it | A run found already current is registered again |
+| P2 Scoring code in the training file forced retraining for scoring changes | Yes | Scoring moved to `train/evaluate.py`, rescoring to `train/rescore.py`; the training file only trains |
+| P3 The copy head's floor made probabilities sum to slightly more than one | Yes: 1.0002 with 200,000 words | The floor's total is divided out |
 
 The reviews below are of the prototype before the redesign (PR #2). Their scores are from the runs of their day.
 
