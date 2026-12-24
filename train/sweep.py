@@ -28,7 +28,7 @@ ROOT = common.ROOT
 SWEEP = ROOT / "experiments" / "sweep_m"
 CONFIG = SWEEP / "config.json"
 OUT = ROOT / "runs" / "sweep_m"
-EXAMS = ("val", "dev_seen", "dev_renamed", "dev_unseen", "dev_transfer")
+EXAMS = ("val", "dev_seen", "dev_harder", "dev_combo", "dev_cross", "dev_renamed", "dev_unseen", "dev_transfer")
 
 
 def load_sweep(path=CONFIG):

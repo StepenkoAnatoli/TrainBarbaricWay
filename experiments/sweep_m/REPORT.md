@@ -60,8 +60,44 @@ What this says:
 ### Floors
 
 - **With fresh data arm M beats its floor on the validation split and on the seen exam, for the first time.** With the two smallest modules at the top budget: validation 35–44 against a floor of 13.3, and seen 39–43 against 12. Every run but one (640k at the lowest budget) is above both floors. In the smoke runs M was at or below the floor even on seen items.
-- **It still does not generalise.** Renamed 4–10 against 15, unseen 4–10 against 13, and transfer 3–13 against 12. Only one run is above a transfer floor, by one point, within noise. More data teaches the rules M has seen. It does not teach M to handle new names or new rules. That is still the job of the other arms.
+- **It does not generalise to new rules or names.** Renamed 4–10 against 15, unseen 4–10 against 13, and transfer 3–13 against 12. Only one run is above a transfer floor, by one point, within noise. More data teaches the rules M has seen. It does not teach M to handle new names or new rules. That is still the job of the other arms.
 - These floors are lower than in the smoke runs (seen 12 here against 31 there). The large pool uses up most of the instances of one-rule chains, which a blind guess gets right, so the exams drawn after it have fewer of them. Scores here are not directly comparable with smoke scores.
+
+### The other three exams
+
+The first version of this report left out three development exams. `results.json` now has them for every run:
+
+- **harder**: chains of three training rules, with numbers up to 999.
+- **combo**: held-out pairs of seen rules.
+- **cross**: pairs that mix professions.
+
+| C | N | seed | harder / floor | combo / floor | cross / floor |
+|---|---|---|---|---|---|
+| 2.4e11 | 80,053 | 0 | 1 / 4 | 4 / 6 | 6 / 4 |
+| 2.4e11 | 160,033 | 0 | 0 / 4 | 1 / 6 | 7 / 4 |
+| 2.4e11 | 319,993 | 0 | 1 / 4 | 1 / 6 | 5 / 4 |
+| 2.4e11 | 640,042 | 0 | 0 / 4 | 0 / 6 | 2 / 4 |
+| 7.2e11 | 80,053 | 0 | 0 / 4 | 6 / 6 | 12 / 4 |
+| 7.2e11 | 160,033 | 0 | 0 / 4 | 6 / 6 | 12 / 4 |
+| 7.2e11 | 319,993 | 0 | 0 / 4 | 2 / 6 | 13 / 4 |
+| 7.2e11 | 640,042 | 0 | 0 / 4 | 3 / 6 | 6 / 4 |
+| 2.16e12 | 80,053 | 0 | 0 / 4 | 4 / 6 | 9 / 4 |
+| 2.16e12 | 80,053 | 1 | 0 / 4 | 13 / 6 | 9 / 4 |
+| 2.16e12 | 160,033 | 0 | 2 / 4 | 1 / 6 | 12 / 4 |
+| 2.16e12 | 160,033 | 1 | 0 / 4 | 21 / 6 | 18 / 4 |
+| 2.16e12 | 319,993 | 0 | 0 / 4 | 5 / 6 | 10 / 4 |
+| 2.16e12 | 319,993 | 1 | 0 / 4 | 14 / 6 | 12 / 4 |
+| 2.16e12 | 640,042 | 0 | 0 / 4 | 4 / 6 | 12 / 4 |
+| 2.16e12 | 640,042 | 1 | 0 / 4 | 17 / 6 | 16 / 4 |
+
+- **Cross**: above the floor in 15 of 16 runs. Arm M can combine rules from different professions when it has seen each rule.
+- **Combo**: depends on the seed. All four seed-1 runs at the top budget are well above the floor (13–21 against 6), and all four seed-0 runs are at or below it (1–5). Two seeds cannot say which is typical.
+- **Harder**: at or below the floor in every run. A check on the smoke checkpoints (arms M, C and E, seed 0) and on two of these runs separates its causes:
+  - **Length:** not the cause. Harder items that are no longer than the longest training item fail as badly as longer ones (0 of 35 for both sweep models checked).
+  - **Depth** (three-rule chains with ordinary numbers, 100 items, floor 4): M, C and E all score 0.
+  - **Size** (seen chains with numbers up to 999, 100 items, floor 26): C 59, E 25, M 18.
+
+  So the harder exam fails on depth. No training item has three rules, and no arm learns to extend from one or two rules to three. Large numbers hurt M and E, but not C, whose interpreter does the arithmetic. The scripts and their outputs are in `experiments/diagnostics/`. They are diagnostics, not ledger runs.
 
 ## Limits
 
