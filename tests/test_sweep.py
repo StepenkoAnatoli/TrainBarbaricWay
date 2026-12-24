@@ -125,3 +125,19 @@ def test_plan_shares_every_unfinished_point_out_once(tmp_path):
     top = max(sweep.load_sweep()["budgets_nd"])
     only = [n for lane in sweep.plan(1, 1, out=tmp_path, budget=top) for n in lane]
     assert only and sorted(only) == sorted(p[0] for p in sweep.points(sweep.load_sweep()) if p[1] == top)
+
+
+def test_loss_model_recovers_known_exponents_and_optimal_split():
+    e, a, alpha, b, beta = 0.2, 40.0, 0.5, 300.0, 0.4
+    rows = []
+    for c in (1e11, 1e12, 1e13):
+        for n in (3e4, 1e5, 3e5, 1e6):
+            d = c / n
+            rows.append({"C": c, "N": n, "D": d, "seed": 0, "val_loss": e + a / n ** alpha + b / d ** beta})
+    m = sweep.fit_loss_model(rows)
+    assert abs(m["alpha"] - alpha) < 0.011 and abs(m["beta"] - beta) < 0.011 and m["rms_error"] < 1e-3
+    # The optimum minimises the fitted loss along N x D = C.
+    for c in (1e12, 1e14):
+        n, d = sweep.optimal_split(m, c)
+        loss = lambda n: m["E"] + m["A"] / n ** m["alpha"] + m["B"] / (c / n) ** m["beta"]
+        assert loss(n) <= min(loss(n * 1.05), loss(n / 1.05)) and abs(n * d - c) / c < 1e-9

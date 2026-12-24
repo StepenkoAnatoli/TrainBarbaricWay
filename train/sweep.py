@@ -260,6 +260,43 @@ def fit(rows):
     return {"per_budget": per_budget, "scaling": scaling}
 
 
+def fit_loss_model(rows, alphas=None, betas=None):
+    """Chinchilla's approach 3: L(N, D) = E + A / N^alpha + B / D^beta, least squares on every run.
+
+    For fixed alpha and beta the model is linear in E, A and B, so those are solved exactly on a
+    grid of exponents and the best pair is kept. Returns the fit, or None if no fit has E, A, B >= 0.
+    """
+    import numpy as np
+    alphas = np.arange(0.05, 2.0001, 0.01) if alphas is None else alphas
+    betas = np.arange(0.05, 2.0001, 0.01) if betas is None else betas
+    n = np.array([r["N"] for r in rows], float)
+    d = np.array([r["D"] for r in rows], float)
+    y = np.array([r["val_loss"] for r in rows], float)
+    best = None
+    for a in alphas:
+        for b in betas:
+            x = np.stack([np.ones_like(n), n ** -a, d ** -b], 1)
+            coef, *_ = np.linalg.lstsq(x, y, rcond=None)
+            if (coef < 0).any():
+                continue
+            err = float(((x @ coef - y) ** 2).sum())
+            if best is None or err < best[0]:
+                best = (err, float(a), float(b), coef)
+    if best is None:
+        return None
+    err, a, b, (e, big_a, big_b) = best
+    return {"E": float(e), "A": float(big_a), "alpha": round(a, 3), "B": float(big_b), "beta": round(b, 3),
+            "rms_error": round(math.sqrt(err / len(rows)), 5), "runs": len(rows)}
+
+
+def optimal_split(model, c):
+    """N and D that minimise the fitted loss at budget C = N x D."""
+    a, b = model["alpha"], model["beta"]
+    g = (a * model["A"] / (b * model["B"])) ** (1 / (a + b))
+    n = g * c ** (b / (a + b))
+    return n, c / n
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--config", default=str(CONFIG))
@@ -270,6 +307,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=1, help="processes side by side; each needs about 3 GB")
     ap.add_argument("--budget", type=float, default=None, help="train only the points of this budget C")
     ap.add_argument("--report", action="store_true", help="write results.json from the finished runs")
+    ap.add_argument("--write", default=str(SWEEP / "results.json"), help="where --report writes")
     args = ap.parse_args()
     sweep = load_sweep(args.config)
     if args.list:
@@ -279,10 +317,18 @@ def main():
     if args.report:
         rows = results(args.out, args.config)
         summary = {"config": sweep, "config_hash": common.sha(sweep), "runs": rows, "fit": fit(rows)}
-        path = Path(args.out) / "results.json"
+        model = fit_loss_model(rows) if len(rows) >= 6 else None
+        if model:
+            model["compute_optimal"] = []
+            for c in sorted({r["C"] for r in rows}) + [1e13, 1e14, 1e15]:
+                n, d = optimal_split(model, c)
+                model["compute_optimal"].append({"C": c, "N": round(n), "D": round(d), "tokens_per_param": round(d / n, 1),
+                                                 "measured": c in {r["C"] for r in rows}})
+        summary["loss_model"] = model
+        path = Path(args.write)
         path.parent.mkdir(parents=True, exist_ok=True)
         common_write(path, json.dumps(summary, indent=1))
-        print(json.dumps(summary["fit"], indent=1))
+        print(json.dumps({"fit": summary["fit"], "loss_model": model}, indent=1))
         print(f"{len(rows)} runs; written to {path}")
         return
     if args.points:
