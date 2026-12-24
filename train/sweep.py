@@ -125,11 +125,28 @@ def train_points(names, seed, out=OUT, sweep_path=CONFIG):
     results = []
     with configs(table, Path(out) / "start_cache") as run:
         for name in names:
+            release_memory()
             r = run.run_arm("M", seed, name, out)
             print(name, "seed", seed, "val_loss", r["final"]["val_loss"], "val", r["final"]["val"]["score"],
                   f"{r['train']['seconds']:.0f}s", flush=True)
             results.append(r)
     return results
+
+
+def release_memory():
+    """Give freed memory back to the system between points, so two processes fit side by side.
+    Each point builds and drops about a gigabyte of training examples for its core."""
+    import ctypes
+    import gc
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except OSError:  # not glibc
+        pass
+
+
+def finished(name, seed, out=OUT):
+    return (Path(out) / name / f"seed{seed}" / "M" / "result.json").exists()
 
 
 def estimated_seconds(cfg):
@@ -139,9 +156,10 @@ def estimated_seconds(cfg):
     return cfg["arm_tokens"] / speed + 360
 
 
-def plan(seed, jobs, sweep_path=CONFIG):
-    """The points shared out between `jobs` processes, longest first onto the least loaded."""
-    pts = sorted(points(load_sweep(sweep_path)), key=lambda p: -estimated_seconds(p[3]))
+def plan(seed, jobs, sweep_path=CONFIG, out=OUT):
+    """The unfinished points shared out between `jobs` processes, longest first onto the least loaded."""
+    pts = sorted((p for p in points(load_sweep(sweep_path)) if not finished(p[0], seed, out)),
+                 key=lambda p: -estimated_seconds(p[3]))
     lanes = [[0.0, []] for _ in range(jobs)]
     for name, _, _, cfg in pts:
         lane = min(lanes, key=lambda x: x[0])
@@ -153,7 +171,7 @@ def plan(seed, jobs, sweep_path=CONFIG):
 def train_all(seed, jobs, out=OUT, sweep_path=CONFIG):
     """Every point of one seed in `jobs` processes, each with one thread."""
     procs = []
-    for names in plan(seed, jobs, sweep_path):
+    for names in plan(seed, jobs, sweep_path, out):
         cmd = [sys.executable, "-m", "train.sweep", "--points", ",".join(names), "--seed", str(seed),
                "--out", str(out), "--config", str(sweep_path)]
         procs.append((names, subprocess.Popen(cmd, cwd=ROOT)))

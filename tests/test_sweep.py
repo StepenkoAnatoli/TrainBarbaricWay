@@ -113,7 +113,12 @@ def test_fit_reports_no_minimum_when_the_curve_has_none():
     assert sweep.fit(rows)["scaling"] is None
 
 
-def test_plan_shares_every_point_out_once():
-    lanes = sweep.plan(0, 2)
-    names = [n for lane in lanes for n in lane]
-    assert sorted(names) == sorted(p[0] for p in sweep.points(sweep.load_sweep()))
+def test_plan_shares_every_unfinished_point_out_once(tmp_path):
+    every = sorted(p[0] for p in sweep.points(sweep.load_sweep()))
+    lanes = sweep.plan(0, 2, out=tmp_path)
+    assert len(lanes) == 2 and sorted(n for lane in lanes for n in lane) == every
+    done = tmp_path / every[0] / "seed0" / "M" / "result.json"
+    done.parent.mkdir(parents=True)
+    done.write_text("{}")
+    assert sorted(n for lane in sweep.plan(0, 2, out=tmp_path) for n in lane) == every[1:]
+    assert sorted(n for lane in sweep.plan(1, 2, out=tmp_path) for n in lane) == every
