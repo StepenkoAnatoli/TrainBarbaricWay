@@ -1,6 +1,6 @@
 # EXP-001: Which architecture gains the most verified capability per GPU-hour?
 
-Status: specification only. Nothing in this document has been built or run.
+Status: CPU prototype built and run at smoke scale (see `SMOKE.md`, report v10). No GPU run has been made or approved. Sections 1–16 are the original specification; section 20 changes it, and where they differ, section 20 is current.
 Written: 22 December 2026. Revision 15, 23 December 2026 (changes listed in section 17; the redesign is section 20).
 Owner decisions this spec follows: Aidal's own neural parameters trained from scratch, no Kaggle, commercially usable, no full-scale training until an architecture shows a measured advantage. TrainBarbaricWay is the experimental repository; only methods proven here move into Aidal.
 
@@ -12,7 +12,7 @@ The experiment does not assume a winner. "No architecture helps" is a valid resu
 
 ## 2. What is compared
 
-Five arms. Three were proposed; two are controls.
+Five arms. Three were proposed; two are controls. Revision 14 adds a sixth, arm E, a plain end-to-end model trained from scratch (section 20.5).
 
 | Arm | Name | What is trained |
 |---|---|---|
