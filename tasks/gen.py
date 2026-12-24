@@ -675,10 +675,59 @@ def build(split, count, seed, exclude=(), name=None, stream=None):
     return items
 
 
-def build_all(seed, n_train, n_val, n_exam):
+def decoy_line(rng, avoid, form):
+    """An unused rule line for a training prompt (EXP-002 prompt width): the shape of a random
+    template, with every name replaced by a training-pool name not in `avoid`. No real rule name
+    is ever printed, so a decoy can never show a reserved or cross-profession pair together."""
+    t = rng.choice(TEMPLATES)
+    names = [t.name, t.slot, *t.others]
+    fresh = rng.sample([n for n in NAME_POOL if n not in avoid], len(names))
+    m = dict(zip(names, fresh))
+    formula = [m.get(t.slot if tok == "X" else tok, tok) for tok in t.formula]
+    return render_rule(m[t.name], formula, form), set(fresh)
+
+
+def add_decoys(items, seed, most):
+    """Training items with 0 to `most` decoy rule lines each, inserted at random places among the
+    rule lines. Twins of a check pair get the same decoys. Uses its own random stream, so the
+    pool's problems, answers and instances are unchanged; only the prompt grows."""
+    out, done = [], {}
+    for item in items:
+        key = item["pair"] or item["id"]
+        if key not in done:
+            rng = random.Random(f"decoys/{seed}/{key}")
+            avoid = set(item_names(item)) | set(item["prompt"])
+            lines = []
+            for _ in range(rng.randint(0, most)):
+                line, used = decoy_line(rng, avoid, item["form"])
+                avoid |= used
+                lines.append(line)
+            done[key] = (lines, [rng.random() for _ in lines])
+        lines, places = done[key]
+        if not lines:
+            out.append(item)
+            continue
+        cut = item["prompt"].index("facts")
+        rules, rest = item["prompt"][2:cut], item["prompt"][cut:]
+        shown = []
+        for tok in rules:
+            if not shown or shown[-1][-1:] == ["."]:
+                shown.append([])
+            shown[-1].append(tok)
+        for line, place in zip(lines, places):
+            shown.insert(int(place * (len(shown) + 1)), line + ["."])
+        new = dict(item)
+        new["prompt"] = ["rules", ":"] + [tok for line in shown for tok in line] + rest
+        new["decoys"] = len(lines)
+        out.append(new)
+    return out
+
+
+def build_all(seed, n_train, n_val, n_exam, decoy_lines=0):
     """Training pool, validation split and development exams, with no shared instances.
 
-    The final exams are not made here; see build_final.
+    The final exams are not made here; see build_final. decoy_lines > 0 adds up to that many
+    decoy rule lines to each training prompt (add_decoys); every other split is unchanged.
     """
     data = {"train": build("train", n_train, seed)}
     seen = {canonical(i) for i in data["train"]}
@@ -688,6 +737,8 @@ def build_all(seed, n_train, n_val, n_exam):
         name = "dev_" + exam
         data[name] = build(exam, n_exam, seed, seen, name=name)
         seen |= {canonical(i) for i in data[name]}
+    if decoy_lines:
+        data["train"] = add_decoys(data["train"], seed, decoy_lines)
     return data
 
 

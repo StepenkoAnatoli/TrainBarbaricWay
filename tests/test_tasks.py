@@ -1166,3 +1166,57 @@ def test_the_vocabulary_holds_every_name_whether_or_not_training_shows_it(data):
             assert set(item["prompt"]) <= full, (split, item["id"])
             for style in gen.STYLES:
                 assert set(gen.target_for(item, style)[0]) <= full, (split, item["id"], style)
+
+
+# --- EXP-002a: decoy rule lines in training prompts ---
+
+def _decoy_data():
+    return gen.build_all(0, 400, 20, 20), gen.build_all(0, 400, 20, 20, decoy_lines=2)
+
+
+def test_decoys_change_only_training_prompts():
+    plain, wide = _decoy_data()
+    assert all(plain[k] == wide[k] for k in plain if k != "train")
+    for a, b in zip(plain["train"], wide["train"]):
+        assert gen.canonical(a) == gen.canonical(b)
+        assert {k: v for k, v in a.items() if k != "prompt"} == {k: v for k, v in b.items() if k not in ("prompt", "decoys")}
+        for style in gen.STYLES:
+            assert gen.target_for(a, style) == gen.target_for(b, style)
+        # The original prompt survives, in order, with only whole rule lines inserted.
+        cut_a, cut_b = a["prompt"].index("facts"), b["prompt"].index("facts")
+        assert a["prompt"][cut_a:] == b["prompt"][cut_b:]
+        lines = lambda p: [tuple(l.split()) for l in " ".join(p[2:p.index("facts")]).split(" .") if l.strip()]
+        old, new = lines(a["prompt"]), lines(b["prompt"])
+        assert len(new) - len(old) == b.get("decoys", 0) and all(line in new for line in old)
+        it = iter(new)
+        assert all(line in it for line in old)  # same relative order
+
+
+def test_decoys_never_print_a_real_rule_name_or_reuse_a_name_in_the_prompt():
+    plain, wide = _decoy_data()
+    real = set(gen.all_nouns())
+    counts = {0: 0, 1: 0, 2: 0}
+    for a, b in zip(plain["train"], wide["train"]):
+        added = [tok for tok in b["prompt"] if tok not in a["prompt"]]
+        counts[b.get("decoys", 0)] += 1
+        assert not set(added) & real
+        assert set(added) & set(a["prompt"]) == set()
+    assert all(v > 50 for v in counts.values()), counts
+
+
+def test_check_twins_get_the_same_decoys_and_off_means_unchanged():
+    _, wide = _decoy_data()
+    pairs = {}
+    for item in wide["train"]:
+        if item["pair"]:
+            pairs.setdefault(item["pair"], []).append(item)
+    assert pairs
+    for a, b in pairs.values():
+        strip = lambda p: p[:p.index("facts")]
+        assert strip(a["prompt"]) == strip(b["prompt"])
+    assert gen.build_all(0, 400, 20, 20, decoy_lines=0) == gen.build_all(0, 400, 20, 20)
+
+
+def test_decoy_vocabulary_is_unchanged():
+    plain, wide = _decoy_data()
+    assert gen.vocabulary(plain["train"]) == gen.vocabulary(wide["train"])
