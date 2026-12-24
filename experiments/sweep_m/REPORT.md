@@ -1,0 +1,87 @@
+# Sweep M: how many tokens per parameter arm M wants
+
+A compute-optimal sweep of arm M on CPU, in the style of the Chinchilla paper (Hoffmann et al. 2022). The question is how to split a fixed training budget between a bigger module and more training tokens for this task. A second question is whether more fresh data lets arm M beat its guessing floors at all. In the smoke runs it never did.
+
+Cost: $0. Two CPU cores, no GPU. 16 runs, 1.8 CPU hours of training plus scoring, about 4 hours of wall time.
+
+## Setup
+
+- Arm M exactly as in EXP-001 (`train.run.run_arm`, unchanged): a frozen core with the smoke shape (dim 64, 2 layers, 153,374 parameters, 1.5M tokens) and one trainable module with a copy head, trained on worked answers with the calc tool.
+- Only the module's size changes: 80k, 160k, 320k and 640k trainable parameters. At dim 64 the smallest possible module is about 60k, because the output layer alone is 64 × 542 + 542 = 35k. So 80k is near the floor.
+- Budget C = N × D (trainable parameters × training tokens). Three budgets: 2.4e11, 7.2e11 and 2.16e12 (the middle one is the smoke budget of 240k × 3M). At each budget every size gets D = C / N tokens.
+- Fresh data: 400,000 generated training items instead of 6,000. The longest run (80k at the top budget, 27M tokens) sees the pool about once. Every other run sees part of it. The validation split has 300 items instead of 100.
+- Everything else is the smoke config: AdamW, learning rate 3e-3 with cosine decay to the budget, batch 32. Warm-up is 20 steps instead of 30, because the shortest runs have about 85 steps.
+- Seeds: seed 0 at all 12 points, and seed 1 at the 4 points of the top budget.
+- Main measure: validation loss (cross-entropy on the answer tokens arm M writes). Scores are the grounded scores from the usual checkers, beside their guessing floors.
+
+Config: `experiments/sweep_m/config.json`. Driver: `train/sweep.py`. Every run: `experiments/sweep_m/ledger.jsonl`. Table and fits: `experiments/sweep_m/results.json`.
+
+## Results
+
+| C | N | seed | tokens D | D/N | passes over pool | val loss | val / floor | seen / floor | renamed / floor | unseen / floor | transfer / floor | train seconds |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2.4e11 | 80,053 | 0 | 3,001,417 | 37.5 | 0.11 | **0.5098** | 20 / 13.3 | 21 / 12 | 4 / 15 | 5 / 13 | 3 / 12 | 112 |
+| 2.4e11 | 160,033 | 0 | 1,500,493 | 9.4 | 0.06 | 0.5703 | 19.7 / 13.3 | 21 / 12 | 10 / 15 | 5 / 13 | 7 / 12 | 85 |
+| 2.4e11 | 319,993 | 0 | 750,171 | 2.3 | 0.03 | 0.6748 | 14.3 / 13.3 | 14 / 12 | 6 / 15 | 6 / 13 | 7 / 12 | 53 |
+| 2.4e11 | 640,042 | 0 | 375,661 | 0.6 | 0.01 | 0.8058 | 10 / 13.3 | 10 / 12 | 7 / 15 | 4 / 13 | 7 / 12 | 53 |
+| 7.2e11 | 80,053 | 0 | 9,002,091 | 112.5 | 0.34 | **0.3268** | 29 / 13.3 | 31 / 12 | 4 / 15 | 4 / 13 | 3 / 12 | 341 |
+| 7.2e11 | 160,033 | 0 | 4,502,216 | 28.1 | 0.17 | 0.3532 | 25.7 / 13.3 | 29 / 12 | 6 / 15 | 9 / 13 | 11 / 12 | 223 |
+| 7.2e11 | 319,993 | 0 | 2,252,160 | 7.0 | 0.09 | 0.5029 | 22.3 / 13.3 | 22 / 12 | 5 / 15 | 9 / 13 | 9 / 12 | 153 |
+| 7.2e11 | 640,042 | 0 | 1,125,584 | 1.8 | 0.04 | 0.5682 | 19.3 / 13.3 | 14 / 12 | 5 / 15 | 10 / 13 | 11 / 12 | 139 |
+| 2.16e12 | 80,053 | 0 | 27,000,687 | 337.3 | 1.02 | 0.2611 | 38 / 13.3 | 40 / 12 | 7 / 15 | 4 / 13 | 4 / 12 | 1077 |
+| 2.16e12 | 80,053 | 1 | 27,002,058 | 337.3 | 1.02 | 0.2369 | 40.3 / 13.3 | 43 / 12 | 4 / 15 | 9 / 13 | 10 / 12 | 1067 |
+| 2.16e12 | 160,033 | 0 | 13,501,008 | 84.4 | 0.51 | 0.2625 | 35 / 13.3 | 39 / 12 | 6 / 15 | 5 / 13 | 11 / 12 | 681 |
+| 2.16e12 | 160,033 | 1 | 13,500,545 | 84.4 | 0.51 | **0.2089** | 44.3 / 13.3 | 39 / 12 | 4 / 15 | 9 / 13 | 13 / 12 | 741 |
+| 2.16e12 | 319,993 | 0 | 6,752,202 | 21.1 | 0.26 | 0.2931 | 33.7 / 13.3 | 34 / 12 | 6 / 15 | 9 / 13 | 9 / 12 | 514 |
+| 2.16e12 | 319,993 | 1 | 6,752,219 | 21.1 | 0.26 | 0.3067 | 32.3 / 13.3 | 33 / 12 | 6 / 15 | 8 / 13 | 11 / 12 | 536 |
+| 2.16e12 | 640,042 | 0 | 3,375,882 | 5.3 | 0.13 | 0.3831 | 24.3 / 13.3 | 29 / 12 | 10 / 15 | 7 / 13 | 9 / 12 | 429 |
+| 2.16e12 | 640,042 | 1 | 3,377,129 | 5.3 | 0.13 | 0.3977 | 25 / 13.3 | 28 / 12 | 4 / 15 | 6 / 13 | 8 / 12 | 404 |
+
+Bold: the lowest loss at each budget.
+
+### The best split
+
+Two fits, both computed by `python -m train.sweep --report`:
+
+| Budget C | Lowest measured loss | Parabola in log N (Chinchilla approach 2) | Loss model (approach 3) |
+|---|---|---|---|
+| 2.4e11 | 80k, 37 tokens/param | minimum below the grid (no answer) | 70k, 49 tokens/param |
+| 7.2e11 | 80k, 112 tokens/param | minimum below the grid (no answer) | 88k, 93 tokens/param |
+| 2.16e12 (2 seeds) | 160k, 84 tokens/param (mean loss 0.2357 against 0.2490 for 80k) | 118k, 156 tokens/param | 110k, 178 tokens/param |
+
+The loss model fitted to all 16 runs is L = 0.0017 + 738,600 / N^1.42 + 97.8 / D^0.37, with an RMS error of 0.026.
+
+What this says:
+
+1. **At these budgets arm M wants far more tokens per parameter than Chinchilla's 20.** At the top budget, the only one with two seeds and a minimum inside the grid, both fits put the best split at about 110k–120k parameters on about 18–20M tokens: roughly 150–180 tokens per parameter. That is 8–9 times Chinchilla's ratio. At the two lower budgets the smallest module tested is best, so their best ratio is at least the one measured (37 and 112).
+2. **The best ratio grows with the budget in this fit** (N_opt ∝ C^0.21, D_opt ∝ C^0.79), unlike Chinchilla's equal growth. Do not extrapolate it. It rests on three budgets, only one with two seeds. The largest modules at the lowest budget trained for only 85–170 steps, which may say more about their optimiser than their size. And the learning rate was the same for every size (see the limits below).
+3. **Seed noise is about as large as the gap between neighbouring sizes.** The 160k module at the top budget gave 0.2625 with seed 0 and 0.2089 with seed 1. 80k and 160k are not reliably told apart. 320k and 640k are clearly worse at every budget with both seeds.
+
+### Floors
+
+- **With fresh data arm M beats its floor on the validation split and on the seen exam, for the first time.** With the two smallest modules at the top budget: validation 35–44 against a floor of 13.3, and seen 39–43 against 12. Every run but one (640k at the lowest budget) is above both floors. In the smoke runs M was at or below the floor even on seen items.
+- **It still does not generalise.** Renamed 4–10 against 15, unseen 4–10 against 13, and transfer 3–13 against 12. Only one run is above a transfer floor, by one point, within noise. More data teaches the rules M has seen. It does not teach M to handle new names or new rules. That is still the job of the other arms.
+- These floors are lower than in the smoke runs (seen 12 here against 31 there). The large pool uses up most of the instances of one-rule chains, which a blind guess gets right, so the exams drawn after it have fewer of them. Scores here are not directly comparable with smoke scores.
+
+## Limits
+
+- One learning rate (3e-3) for every size. Larger modules often want a lower rate, so this may favour small ones. A real sweep tunes it per size.
+- N counts only the trainable module. The frozen core (153k) is the same in every run. Counted with the core and its 1.5M tokens, the best split at the top budget is about 260k–270k parameters on about 20–21M tokens: 75–80 tokens per parameter.
+- At dim 64 the module cannot be made smaller than about 60k, so the two lower budgets have no measured minimum.
+- One task family, generated data, and models thousands of times smaller than the full scale. Ratios found at this size do not transfer directly.
+- Three seed-1 runs record `git_dirty: true`. During those runs only `train/sweep.py` and `tests/test_sweep.py` had uncommitted edits (the fitting code and the `--budget` option). Neither file is in either fingerprint, and the processes had loaded the driver before the edits.
+
+## What it means for the full-scale plan
+
+The spec's full-scale module has 3M parameters. Chinchilla's ratio would give it about 60M tokens. This sweep says that ratio is too low for this task, so the GPU pilot sweep (Stage 0c) should start its grid around 100–200 tokens per parameter and measure from there, not assume 20. Generated data costs nothing, so the cheap direction is a smaller module on more tokens. A smaller model is also cheaper to run afterwards.
+
+## How it was run
+
+    python -m train.sweep --list
+    python -m train.sweep --seed 0 --jobs 1
+    python -m train.sweep --seed 1 --budget 2.16e12 --jobs 1
+    python -m train.sweep --report --out runs/sweep_m
+
+Each process needs about 3 GB at its peak. Two side by side were killed twice for lack of memory on this 8 GB machine, so most of the runs ran one at a time. Stopped points resumed from their checkpoints.
+
+The driver calls `train.run.run_arm` unchanged and changes three things for its own process only. It reads the generated configs by scale name. It builds the data once per process. It keeps the untrained arm's scores on disk, because they are the same at every budget of a module size and slow to compute. `tests/test_sweep.py` checks that the cached scoring gives exactly what `train.evaluate.score_run` gives, and that the cache key changes with the module size, seed, core, data and evaluation code.

@@ -17,9 +17,10 @@ This repository is where unconventional training methods are tested. Aidal is th
 |---|---|
 | `experiments/exp001/SPEC.md` | The experiment: six ways to train a small model at an equal budget, with success and failure criteria fixed in advance |
 | `experiments/exp001/SMOKE.md` | What the CPU prototype measured, and what failed |
+| `experiments/sweep_m/REPORT.md` | Compute-optimal sweep of arm M on CPU: how many training tokens per parameter it wants (Chinchilla-style) |
 | `tasks/` | Business task generator, the calc tool and program interpreter, and two independently written checkers |
 | `model/` | The core model, the modules with their copy heads, and the six arms |
-| `train/` | Training loop with checkpoints and resume (`run.py`, `common.py`), generation and scoring (`evaluate.py`), rescoring (`rescore.py`), the run ledger (`records.py`) |
+| `train/` | Training loop with checkpoints and resume (`run.py`, `common.py`), generation and scoring (`evaluate.py`), rescoring (`rescore.py`), the run ledger (`records.py`), the arm M sweep (`sweep.py`) |
 | `tests/` | Leakage, rule-combination, checker-agreement, resume and reproducibility tests |
 | `docs/METHODS.md` | Other unconventional training methods found in a literature search, as leads for later experiments |
 
@@ -36,6 +37,7 @@ CPU only. Python 3.11 or later.
     python -m train.report runs/smoke/ledger.jsonl
     python -m train.run --scale smoke --rescore                # after a change to grading code only: score again, no retraining
     python -m train.exam --scale smoke --budget ops            # final exams: refuses until the validity gate passes
+    python -m train.sweep --seed 0 && python -m train.sweep --report   # arm M sweep, about 3 hours on one core
 
 The final exams of a real experiment are drawn from a secret only the owner holds. Before any training, the owner runs `python -m train.exam --make-secret PATH` with a path outside the repository, and puts the printed commitment in the config. Nobody else should ever see that file. Calling the generator with any other secret produces different, unrelated exams; it never produces the committed ones.
 
@@ -50,3 +52,5 @@ The `full` scale in `experiments/exp001/config.json` is the size the spec descri
 ## Status
 
 Specification at revision 15: the redesign of section 20 (rules in words in two forms, random training names with a copy head, check programs that show their values, a core trained on answers, arm E, explicit optimiser settings, split fingerprints) is built on the `exp001-redesign` branch. CPU prototype built, reviewed independently ten times, fixed and smoke-tested again. Training reads only development copies of the exams; the final copies stay sealed until the validity gate passes. No GPU run has been made and no architecture has been compared yet: the smoke runs only prove that everything works end to end.
+
+Arm M sweep (`experiments/sweep_m/REPORT.md`, 16 CPU runs): at the largest CPU budget arm M does best with about 150–180 training tokens per trainable parameter, 8–9 times Chinchilla's 20. With fresh data it beats its guessing floor on seen items for the first time, but stays below the floor on renamed and unseen rules.
