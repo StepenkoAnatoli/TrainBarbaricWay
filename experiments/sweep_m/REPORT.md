@@ -2,7 +2,7 @@
 
 A compute-optimal sweep of arm M on CPU, in the style of the Chinchilla paper (Hoffmann et al. 2022). The question is how to split a fixed training budget between a bigger module and more training tokens for this task. A second question is whether more fresh data lets arm M beat its guessing floors at all. In the smoke runs it never did.
 
-Cost: $0. Two CPU cores, no GPU. 16 runs, 1.8 CPU hours of training plus scoring, about 4 hours of wall time.
+Cost: $0. Two CPU cores, no GPU. 16 runs. The module training loops took 1.8 hours in all (the sum of the recorded `train.seconds`). Building the data, training the cores and scoring are not in that figure. With them the sweep took about 4 hours of wall time.
 
 ## Setup
 
@@ -55,7 +55,7 @@ What this says:
 
 1. **At these budgets arm M wants far more tokens per parameter than Chinchilla's 20.** At the top budget, the only one with two seeds and a minimum inside the grid, both fits put the best split at about 110k–120k parameters on about 18–20M tokens: roughly 150–180 tokens per parameter. That is 8–9 times Chinchilla's ratio. At the two lower budgets the smallest module tested is best, so their best ratio is at least the one measured (37 and 112).
 2. **The best ratio grows with the budget in this fit** (N_opt ∝ C^0.21, D_opt ∝ C^0.79), unlike Chinchilla's equal growth. Do not extrapolate it. It rests on three budgets, only one with two seeds. The largest modules at the lowest budget trained for only 85–170 steps, which may say more about their optimiser than their size. And the learning rate was the same for every size (see the limits below).
-3. **Seed noise is about as large as the gap between neighbouring sizes.** The 160k module at the top budget gave 0.2625 with seed 0 and 0.2089 with seed 1. 80k and 160k are not reliably told apart. 320k and 640k are clearly worse at every budget with both seeds.
+3. **Seed noise is about as large as the gap between neighbouring sizes.** The 160k module at the top budget gave 0.2625 with seed 0 and 0.2089 with seed 1. 80k and 160k are not reliably told apart. 320k and 640k are worse than the smaller modules at every budget. At the two lower budgets that rests on seed 0 alone. At the top budget both seeds agree: every 320k or 640k run (best 0.2931) is worse than every 80k or 160k run (worst 0.2625).
 
 ### Floors
 
@@ -74,6 +74,14 @@ What this says:
 ## What it means for the full-scale plan
 
 The spec's full-scale module has 3M parameters. Chinchilla's ratio would give it about 60M tokens. This sweep says that ratio is too low for this task, so the GPU pilot sweep (Stage 0c) should start its grid around 100–200 tokens per parameter and measure from there, not assume 20. Generated data costs nothing, so the cheap direction is a smaller module on more tokens. A smaller model is also cheaper to run afterwards.
+
+## Review fixes after the runs
+
+The first review of PR #5 found three problems in the driver. None of them touched the 16 runs, and all of the runs still count as current under the new checks.
+
+- The start-score cache key now covers the training and model code (the training fingerprint's files) as well as the evaluation code.
+- A point counts as finished only if its result matches the current settings and code and its ledger line exists. A result whose ledger line was lost is planned again, and `run_arm` writes the line without retraining. A result made with other settings or code stops the plan and is left out of the report.
+- `train.records.atomic_write_text` writes each call to its own temporary file, so two processes writing the same cache entry cannot break each other.
 
 ## How it was run
 

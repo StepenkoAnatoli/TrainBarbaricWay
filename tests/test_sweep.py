@@ -117,10 +117,13 @@ def test_plan_shares_every_unfinished_point_out_once(tmp_path):
     every = sorted(p[0] for p in sweep.points(sweep.load_sweep()))
     lanes = sweep.plan(0, 2, out=tmp_path)
     assert len(lanes) == 2 and sorted(n for lane in lanes for n in lane) == every
+    # A result file that does not match the current fingerprints is never counted as finished.
     done = tmp_path / every[0] / "seed0" / "M" / "result.json"
     done.parent.mkdir(parents=True)
     done.write_text("{}")
-    assert sorted(n for lane in sweep.plan(0, 2, out=tmp_path) for n in lane) == every[1:]
+    import pytest
+    with pytest.raises(sweep.StaleResults, match=every[0]):
+        sweep.plan(0, 2, out=tmp_path)
     assert sorted(n for lane in sweep.plan(1, 2, out=tmp_path) for n in lane) == every
     top = max(sweep.load_sweep()["budgets_nd"])
     only = [n for lane in sweep.plan(1, 1, out=tmp_path, budget=top) for n in lane]
@@ -141,3 +144,91 @@ def test_loss_model_recovers_known_exponents_and_optimal_split():
         n, d = sweep.optimal_split(m, c)
         loss = lambda n: m["E"] + m["A"] / n ** m["alpha"] + m["B"] / (c / n) ** m["beta"]
         assert loss(n) <= min(loss(n * 1.05), loss(n / 1.05)) and abs(n * d - c) / c < 1e-9
+
+
+# --- review of PR #5: cache key, stale and unregistered results, concurrent writes ---
+
+def test_the_start_cache_key_follows_the_training_and_model_code(monkeypatch):
+    cfg, data, core, _ = _setup()
+    before = sweep.start_key(core, data, cfg, "M", 0)
+    monkeypatch.setattr(common, "train_source_hash", lambda root=common.ROOT: "other model code")
+    assert sweep.start_key(core, data, cfg, "M", 0) != before
+
+
+def _tiny_sweep(tmp_path, **overrides):
+    path = tmp_path / "sweep.json"
+    path.write_text(json.dumps({"base_scale": "tiny", "overrides": overrides, "module_params": [120000],
+                                "budgets_nd": [120000 * 20000], "seeds": [0]}))
+    return path
+
+
+def test_a_crash_before_the_ledger_line_is_repaired_on_resume_and_never_skipped(tmp_path):
+    import subprocess
+    import sys
+    cfg_path, out = _tiny_sweep(tmp_path), tmp_path / "runs"
+    (name, _, _, cfg), = sweep.points(sweep.load_sweep(cfg_path))
+    crash = (f"from train import sweep\n"
+             f"table = {{p[0]: p[3] for p in sweep.points(sweep.load_sweep({str(cfg_path)!r}))}}\n"
+             f"with sweep.configs(table, {str(out / 'start_cache')!r}) as run:\n"
+             f"    run.run_arm('M', 0, {name!r}, {str(out)!r}, crash_before_ledger=True)\n")
+    proc = subprocess.run([sys.executable, "-c", crash], cwd=common.ROOT, capture_output=True, text=True)
+    assert proc.returncode == 9, proc.stderr[-2000:]
+    assert sweep.check_result(name, 0, cfg, out) == "unregistered"
+    # The point is planned (not skipped) and resuming writes the lost line without retraining.
+    assert sweep.plan(0, 1, cfg_path, out) == [[name]]
+    saved = sweep.result_path(name, 0, out).read_text()
+    sweep.train_points([name], 0, out, cfg_path)
+    assert sweep.result_path(name, 0, out).read_text() == saved
+    from train.records import read_ledger
+    records, _ = read_ledger(out / name / "ledger.jsonl")
+    assert len(records) == 1 and sweep.check_result(name, 0, cfg, out) == "current"
+    assert sweep.plan(0, 1, cfg_path, out) == []
+    assert [r["point"] for r in sweep.results(out, cfg_path)] == [name]
+
+    # Changed settings: the old result is stale. Planning stops, and the report leaves it out.
+    stale_path = _tiny_sweep(tmp_path, lr=0.001)
+    stale_cfg = sweep.points(sweep.load_sweep(stale_path))[0][3]
+    assert sweep.check_result(name, 0, stale_cfg, out).startswith("stale: trained")
+    import pytest
+    with pytest.raises(sweep.StaleResults):
+        sweep.plan(0, 1, stale_path, out)
+    excluded = []
+    assert sweep.results(out, stale_path, excluded) == [] and excluded[0]["state"].startswith("stale")
+    # Changed evaluation settings: stale too, for the other reason.
+    eval_cfg = sweep.points(sweep.load_sweep(_tiny_sweep(tmp_path, max_new=cfg["max_new"] + 1)))[0][3]
+    assert sweep.check_result(name, 0, eval_cfg, out).startswith("stale: scored")
+
+
+def _write_many(path, text, n):
+    from train.records import atomic_write_text
+    for _ in range(n):
+        atomic_write_text(path, text)
+
+
+def test_writers_of_the_same_file_in_several_processes_never_fail_or_mix(tmp_path):
+    import multiprocessing as mp
+    path = tmp_path / "start-x.json"
+    texts = [json.dumps({"writer": i, "pad": "x" * 200000}) for i in range(4)]
+    ctx = mp.get_context("fork")
+    procs = [ctx.Process(target=_write_many, args=(path, t, 150)) for t in texts]
+    for p in procs:
+        p.start()
+    for p in procs:
+        p.join()
+    assert [p.exitcode for p in procs] == [0, 0, 0, 0]
+    assert path.read_text() in texts
+    assert list(tmp_path.glob("*.tmp")) == []
+    assert oct(path.stat().st_mode & 0o777) == oct(0o644)
+
+
+def test_noisy_losses_still_give_exponents_near_the_truth():
+    import random
+    rng = random.Random(0)
+    e, a, alpha, b, beta = 0.2, 40.0, 0.5, 300.0, 0.4
+    rows = []
+    for c in (1e11, 1e12, 1e13):
+        for n in (3e4, 1e5, 3e5, 1e6):
+            loss = e + a / n ** alpha + b / (c / n) ** beta
+            rows.append({"C": c, "N": n, "D": c / n, "seed": 0, "val_loss": loss * (1 + rng.gauss(0, 0.01))})
+    m = sweep.fit_loss_model(rows)
+    assert abs(m["alpha"] - alpha) < 0.15 and abs(m["beta"] - beta) < 0.15

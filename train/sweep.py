@@ -65,10 +65,12 @@ def shared_data(cfg, pool_frac=1.0):
 
 def start_key(core, data, cfg, name, seed):
     """Everything an untrained arm's scores depend on: its starting weights (the arm, the seed and
-    the module size), the frozen core's weights, the data, and the evaluation code and settings."""
+    the module size), the frozen core's weights, the data, the code that builds and runs the model
+    (the training fingerprint's files), and the evaluation code and settings."""
     from train.records import state_hash
     return common.sha({"arm": name, "seed": seed, "module_params": cfg["module_params"],
                        "core": state_hash(core.state_dict()), "data": data.hashes,
+                       "train_source": common.train_source_hash(),
                        "eval_source": common.eval_source_hash(), "eval_settings": common.eval_settings(cfg),
                        "shape": [cfg[k] for k in ("dim", "heads", "core_layers", "core_hidden", "max_len")]})
 
@@ -145,8 +147,48 @@ def release_memory():
         pass
 
 
-def finished(name, seed, out=OUT):
-    return (Path(out) / name / f"seed{seed}" / "M" / "result.json").exists()
+def result_path(name, seed, out=OUT):
+    return Path(out) / name / f"seed{seed}" / "M" / "result.json"
+
+
+def check_result(name, seed, cfg, out=OUT):
+    """State of a point's saved result: "missing", "current" (fingerprints match the current
+    settings and code, and the ledger has it), "unregistered" (current, but its ledger line was
+    lost, for example to a crash between writing the result and registering it), or "stale: ..."
+    (made with other settings or code).
+
+    The expected fingerprints are computed as train.run.run_arm computes them, from the current
+    config and code. The data hashes are taken from the result: they follow from the data settings
+    and the generator, which the config and the training fingerprint already cover.
+    """
+    from types import SimpleNamespace
+    from train.records import read_ledger
+    path = result_path(name, seed, out)
+    if not path.exists():
+        return "missing"
+    r = json.loads(path.read_text())
+    data = SimpleNamespace(hashes=r.get("data_hashes"))
+    tag = common.run_tag("M", 1.0, "tokens")
+    _, fp = common.fingerprints(cfg, data, seed, "M", tag, 1.0, "tokens")
+    if r.get("fingerprint") != fp:
+        return "stale: trained with other settings, data or training code"
+    if r.get("eval_fingerprint") != common.eval_fingerprint(fp, cfg):
+        return "stale: scored with other evaluation code or settings"
+    records, _ = read_ledger(Path(out) / name / "ledger.jsonl")
+    if not any(x.get("run_id") == r.get("run_id") and x.get("fingerprint") == fp
+               and x.get("eval_fingerprint") == r.get("eval_fingerprint") for x in records):
+        return "unregistered"
+    return "current"
+
+
+def states(seed, sweep_path=CONFIG, out=OUT, budget=None):
+    """{point name: state} for the points of one seed (and budget, if given)."""
+    return {name: check_result(name, seed, cfg, out) for name, nd, _, cfg in points(load_sweep(sweep_path))
+            if seed in cfg["seeds"] and (budget is None or math.isclose(nd, budget, rel_tol=1e-9))}
+
+
+class StaleResults(RuntimeError):
+    """Saved results that no longer match the sweep's settings or code."""
 
 
 def estimated_seconds(cfg):
@@ -157,15 +199,24 @@ def estimated_seconds(cfg):
 
 
 def plan(seed, jobs, sweep_path=CONFIG, out=OUT, budget=None):
-    """The unfinished points (of one budget, if given) shared out between `jobs` processes,
-    longest first onto the least loaded."""
-    pts = sorted((p for p in points(load_sweep(sweep_path))
-                  if not finished(p[0], seed, out) and (budget is None or p[1] == budget)),
-                 key=lambda p: -estimated_seconds(p[3]))
+    """The points of one seed (and budget, if given) that need work, shared out between `jobs`
+    processes, longest first onto the least loaded.
+
+    A missing result is trained. An unregistered one is handed to run_arm too, which checks it and
+    writes its lost ledger line; it costs almost nothing. A current one needs no work. A stale one
+    stops the plan: it must be moved away or retrained in a new --out folder, never counted.
+    """
+    found = states(seed, sweep_path, out, budget)
+    stale = {n: st for n, st in found.items() if st.startswith("stale")}
+    if stale:
+        raise StaleResults("; ".join(f"{n}: {st}" for n, st in sorted(stale.items()))
+                           + f". Use a new --out folder or move these results away from {out}.")
+    cfgs = {p[0]: p[3] for p in points(load_sweep(sweep_path))}
+    cost = {n: estimated_seconds(cfgs[n]) if st == "missing" else 1.0 for n, st in found.items() if st != "current"}
     lanes = [[0.0, []] for _ in range(jobs)]
-    for name, _, _, cfg in pts:
+    for name in sorted(cost, key=lambda n: -cost[n]):
         lane = min(lanes, key=lambda x: x[0])
-        lane[0] += estimated_seconds(cfg)
+        lane[0] += cost[name]
         lane[1].append(name)
     return [lane[1] for lane in lanes if lane[1]]
 
@@ -181,15 +232,20 @@ def train_all(seed, jobs, out=OUT, sweep_path=CONFIG, budget=None):
     return [(names, p.wait()) for names, p in procs if p.wait()]
 
 
-def results(out=OUT, sweep_path=CONFIG):
-    """Finished runs of the sweep, one row per (point, seed)."""
+def results(out=OUT, sweep_path=CONFIG, excluded=None):
+    """Finished runs of the sweep, one row per (point, seed). Only results that match the current
+    settings and code and are in their ledger count; the others go into `excluded`, if given."""
     rows = []
     for name, nd, n, cfg in points(load_sweep(sweep_path)):
         for seed in cfg["seeds"]:
-            path = Path(out) / name / f"seed{seed}" / "M" / "result.json"
-            if not path.exists():
+            state = check_result(name, seed, cfg, out)
+            if state == "missing":
                 continue
-            r = json.loads(path.read_text())
+            if state != "current":
+                if excluded is not None:
+                    excluded.append({"point": name, "seed": seed, "state": state})
+                continue
+            r = json.loads(result_path(name, seed, out).read_text())
             final, floors = r["final"], r["floors"]
             rows.append({
                 "point": name, "seed": seed, "C": nd, "N_target": n, "N": r["params"]["trainable"],
@@ -315,8 +371,12 @@ def main():
             print(f"{name:28} C={nd:.2e}  N={n:>8}  D={cfg['arm_tokens']:>10,}  D/N={cfg['arm_tokens'] / n:7.1f}")
         return
     if args.report:
-        rows = results(args.out, args.config)
-        summary = {"config": sweep, "config_hash": common.sha(sweep), "runs": rows, "fit": fit(rows)}
+        excluded = []
+        rows = results(args.out, args.config, excluded)
+        for e in excluded:
+            print(f"left out {e['point']} seed {e['seed']}: {e['state']}")
+        summary = {"config": sweep, "config_hash": common.sha(sweep), "runs": rows, "excluded": excluded,
+                   "fit": fit(rows)}
         model = fit_loss_model(rows) if len(rows) >= 6 else None
         if model:
             model["compute_optimal"] = []
@@ -339,7 +399,10 @@ def main():
             print(f"{args.points}: {stop}; run again to resume")
             raise SystemExit(143)
         return
-    failed = train_all(args.seed, args.jobs, args.out, args.config, args.budget)
+    try:
+        failed = train_all(args.seed, args.jobs, args.out, args.config, args.budget)
+    except StaleResults as stale:
+        raise SystemExit(f"stale results: {stale}")
     if failed:
         raise SystemExit(f"failed: {failed}")
 
