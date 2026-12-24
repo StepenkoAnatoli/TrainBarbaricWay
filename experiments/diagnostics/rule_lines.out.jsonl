@@ -1,0 +1,19 @@
+train max prompt len 71 train prompt len pctiles [18, 31, 36, 39, 42, 44, 47, 50, 53, 58]
+plain1 (depth1, <=2 rule lines) n 100 rule lines {1: 59, 2: 41} prompt>trainmax 0
+plain2 (depth2, 2 lines) n 100 rule lines {2: 100} prompt>trainmax 0
+wide1 (depth1, 3 lines) n 100 rule lines {3: 100} prompt>trainmax 0
+wide2 (depth2, 3 lines) n 100 rule lines {3: 100} prompt>trainmax 0
+deep (depth3, hi99) n 128 rule lines {3: 128} prompt>trainmax 6
+big (seen chains, hi999) n 116 rule lines {2: 82, 1: 34} prompt>trainmax 0
+{"arm": "C", "set": "plain1 (depth1, <=2 rule lines)", "plan": "42/45", "plan/prompt<=trainmax": "42/45", "solve": "47/55", "solve/prompt<=trainmax": "47/55"}
+{"arm": "C", "set": "plain2 (depth2, 2 lines)", "plan": "43/47", "plan/prompt<=trainmax": "43/47", "solve": "53/53", "solve/prompt<=trainmax": "53/53"}
+{"arm": "C", "set": "wide1 (depth1, 3 lines)", "plan": "9/58", "plan/prompt<=trainmax": "9/58", "solve": "2/42", "solve/prompt<=trainmax": "2/42"}
+{"arm": "C", "set": "wide2 (depth2, 3 lines)", "plan": "23/44", "plan/prompt<=trainmax": "23/44", "solve": "9/56", "solve/prompt<=trainmax": "9/56"}
+{"arm": "C", "set": "deep (depth3, hi99)", "plan": "0/52", "plan/prompt<=trainmax": "0/49", "plan/prompt>trainmax": "0/3", "plan: names written=1": "0/8", "plan: names written=2": "0/34", "plan: names written=3": "0/9", "plan: names written=4": "0/1", "solve": "0/76", "solve/prompt<=trainmax": "0/73", "solve/prompt>trainmax": "0/3", "solve: statements written=1": "0/4", "solve: statements written=2": "0/39", "solve: statements written=3": "0/17", "solve: statements written=4": "0/9", "solve: statements written=5": "0/5", "solve: statements written=6": "0/1", "solve: statements written=7": "0/1"}
+{"arm": "C", "set": "big (seen chains, hi999)", "plan": "41/50", "plan/prompt<=trainmax": "41/50", "solve": "59/66", "solve/prompt<=trainmax": "59/66"}
+{"arm": "E", "set": "plain1 (depth1, <=2 rule lines)", "plan": "44/45", "plan/prompt<=trainmax": "44/45", "solve": "25/55", "solve/prompt<=trainmax": "25/55"}
+{"arm": "E", "set": "plain2 (depth2, 2 lines)", "plan": "44/47", "plan/prompt<=trainmax": "44/47", "solve": "19/53", "solve/prompt<=trainmax": "19/53"}
+{"arm": "E", "set": "wide1 (depth1, 3 lines)", "plan": "3/58", "plan/prompt<=trainmax": "3/58", "solve": "0/42", "solve/prompt<=trainmax": "0/42"}
+{"arm": "E", "set": "wide2 (depth2, 3 lines)", "plan": "19/44", "plan/prompt<=trainmax": "19/44", "solve": "2/56", "solve/prompt<=trainmax": "2/56"}
+{"arm": "E", "set": "deep (depth3, hi99)", "plan": "0/52", "plan/prompt<=trainmax": "0/49", "plan/prompt>trainmax": "0/3", "plan: names written=1": "0/3", "plan: names written=2": "0/49", "solve": "0/76", "solve/prompt<=trainmax": "0/73", "solve/prompt>trainmax": "0/3", "solve: statements written=0": "0/1", "solve: statements written=1": "0/1", "solve: statements written=2": "0/60", "solve: statements written=3": "0/10", "solve: statements written=4": "0/3", "solve: statements written=6": "0/1"}
+{"arm": "E", "set": "big (seen chains, hi999)", "plan": "44/50", "plan/prompt<=trainmax": "44/50", "solve": "1/66", "solve/prompt<=trainmax": "1/66"}
