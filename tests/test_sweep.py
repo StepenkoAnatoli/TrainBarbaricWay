@@ -122,3 +122,6 @@ def test_plan_shares_every_unfinished_point_out_once(tmp_path):
     done.write_text("{}")
     assert sorted(n for lane in sweep.plan(0, 2, out=tmp_path) for n in lane) == every[1:]
     assert sorted(n for lane in sweep.plan(1, 2, out=tmp_path) for n in lane) == every
+    top = max(sweep.load_sweep()["budgets_nd"])
+    only = [n for lane in sweep.plan(1, 1, out=tmp_path, budget=top) for n in lane]
+    assert only and sorted(only) == sorted(p[0] for p in sweep.points(sweep.load_sweep()) if p[1] == top)

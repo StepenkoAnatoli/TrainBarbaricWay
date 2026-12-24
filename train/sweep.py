@@ -156,9 +156,11 @@ def estimated_seconds(cfg):
     return cfg["arm_tokens"] / speed + 360
 
 
-def plan(seed, jobs, sweep_path=CONFIG, out=OUT):
-    """The unfinished points shared out between `jobs` processes, longest first onto the least loaded."""
-    pts = sorted((p for p in points(load_sweep(sweep_path)) if not finished(p[0], seed, out)),
+def plan(seed, jobs, sweep_path=CONFIG, out=OUT, budget=None):
+    """The unfinished points (of one budget, if given) shared out between `jobs` processes,
+    longest first onto the least loaded."""
+    pts = sorted((p for p in points(load_sweep(sweep_path))
+                  if not finished(p[0], seed, out) and (budget is None or p[1] == budget)),
                  key=lambda p: -estimated_seconds(p[3]))
     lanes = [[0.0, []] for _ in range(jobs)]
     for name, _, _, cfg in pts:
@@ -168,10 +170,11 @@ def plan(seed, jobs, sweep_path=CONFIG, out=OUT):
     return [lane[1] for lane in lanes if lane[1]]
 
 
-def train_all(seed, jobs, out=OUT, sweep_path=CONFIG):
-    """Every point of one seed in `jobs` processes, each with one thread."""
+def train_all(seed, jobs, out=OUT, sweep_path=CONFIG, budget=None):
+    """Every point of one seed (and budget, if given) in `jobs` processes, each with one thread.
+    Each process needs about 3 GB at its peak."""
     procs = []
-    for names in plan(seed, jobs, sweep_path, out):
+    for names in plan(seed, jobs, sweep_path, out, budget):
         cmd = [sys.executable, "-m", "train.sweep", "--points", ",".join(names), "--seed", str(seed),
                "--out", str(out), "--config", str(sweep_path)]
         procs.append((names, subprocess.Popen(cmd, cwd=ROOT)))
@@ -264,7 +267,8 @@ def main():
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--points", help="train these points, comma-separated, in one process (used by --jobs)")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--jobs", type=int, default=1, help="processes side by side; each needs about 3 GB")
+    ap.add_argument("--budget", type=float, default=None, help="train only the points of this budget C")
     ap.add_argument("--report", action="store_true", help="write results.json from the finished runs")
     args = ap.parse_args()
     sweep = load_sweep(args.config)
@@ -289,7 +293,7 @@ def main():
             print(f"{args.points}: {stop}; run again to resume")
             raise SystemExit(143)
         return
-    failed = train_all(args.seed, args.jobs, args.out, args.config)
+    failed = train_all(args.seed, args.jobs, args.out, args.config, args.budget)
     if failed:
         raise SystemExit(f"failed: {failed}")
 
