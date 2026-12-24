@@ -1,0 +1,285 @@
+"""Compute-optimal sweep of arm M on CPU (experiments/sweep_m).
+
+    python -m train.sweep --list                 # the grid
+    python -m train.sweep --seed 0 --jobs 2      # train every point of a seed, two at a time
+    python -m train.sweep --report               # table, fit and summary from the finished runs
+
+Each point is arm M with one module size N, trained on D = C / N tokens, for
+one budget C = N x D. Everything else is the smoke scale with the sweep's
+overrides, so the frozen core is the same at every point of a seed. Each point
+is its own scale, with its own run folder and ledger under runs/sweep_m/, and
+uses train.run.run_arm unchanged: checkpoints, resume and fingerprints work as
+in EXP-001. A stopped sweep resumes where it stopped when run again.
+
+This file is not part of either fingerprint: it only chooses settings, and the
+settings are in every run's fingerprint.
+"""
+import argparse
+import json
+import math
+import subprocess
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+
+from train import common
+
+ROOT = common.ROOT
+SWEEP = ROOT / "experiments" / "sweep_m"
+CONFIG = SWEEP / "config.json"
+OUT = ROOT / "runs" / "sweep_m"
+EXAMS = ("val", "dev_seen", "dev_renamed", "dev_unseen", "dev_transfer")
+
+
+def load_sweep(path=CONFIG):
+    return json.loads(Path(path).read_text())
+
+
+def point_name(nd, n):
+    return f"sweepM-c{nd:.2e}-n{n // 1000}k".replace("+", "")
+
+
+def points(sweep):
+    """[(scale name, budget C, module size N, config)] in a fixed order."""
+    base = dict(common.load_config(sweep["base_scale"]), **sweep["overrides"])
+    out = []
+    for nd in sweep["budgets_nd"]:
+        for n in sweep["module_params"]:
+            cfg = dict(base, module_params=n, arm_tokens=int(round(nd / n)), seeds=sweep["seeds"],
+                       note=f"sweep_m point: C={nd:.3g}, N={n}")
+            out.append((point_name(nd, n), nd, n, cfg))
+    return out
+
+
+_DATA = {}
+
+
+def shared_data(cfg, pool_frac=1.0):
+    """train.common.Data, built once per process for each data setting. Data depends only on
+    these keys, and the sweep's points of a seed share them."""
+    key = (cfg["data_seed"], cfg["n_train"], cfg["n_val"], cfg["n_exam"], pool_frac)
+    if key not in _DATA:
+        _DATA[key] = common.Data(cfg, pool_frac)
+    return _DATA[key]
+
+
+def start_key(core, data, cfg, name, seed):
+    """Everything an untrained arm's scores depend on: its starting weights (the arm, the seed and
+    the module size), the frozen core's weights, the data, and the evaluation code and settings."""
+    from train.records import state_hash
+    return common.sha({"arm": name, "seed": seed, "module_params": cfg["module_params"],
+                       "core": state_hash(core.state_dict()), "data": data.hashes,
+                       "eval_source": common.eval_source_hash(), "eval_settings": common.eval_settings(cfg),
+                       "shape": [cfg[k] for k in ("dim", "heads", "core_layers", "core_hidden", "max_len")]})
+
+
+def cached_score_run(cache_dir):
+    """train.evaluate.score_run, with the untrained arm's scores kept on disk.
+
+    The untrained arm is the same at every budget of a module size, and scoring it is slow
+    (it rarely stops writing). The steps are those of score_run; tests check the two agree.
+    """
+    from train import evaluate as ev
+
+    def score_run(arm, core, data, cfg, name, seed, state_curve=None):
+        path = Path(cache_dir) / f"start-{start_key(core, data, cfg, name, seed)}.json"
+        if path.exists():
+            start = json.loads(path.read_text())
+        else:
+            untrained = ev.new_arm(name, seed, data, cfg).eval()
+            start = {e: ev.evaluate_split(untrained, core, data, e, cfg) for e in ev.PHASES}
+            start["val_loss"] = round(ev.val_loss(untrained, core, data, cfg), 5)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            common_write(path, json.dumps(start))
+        arm.eval()
+        final = {e: ev.evaluate_split(arm, core, data, e, cfg) for e in ev.PHASES}
+        final["val_loss"] = round(ev.val_loss(arm, core, data, cfg), 5)
+        gains = {f: round(final["dev_unseen"]["score_by_form"][f] - start["dev_unseen"]["score_by_form"][f], 2)
+                 for f in ev.gen.FORMS}
+        return start, final, {e: ev.floors.guessing_floor(data.splits[e]) for e in ev.PHASES}, gains
+
+    return score_run
+
+
+@contextmanager
+def configs(table, cache_dir):
+    """Let train.run read the sweep's generated configs by scale name, share the data across
+    points, and keep the untrained arms' scores."""
+    from train import run
+    saved = run.load_config, run.Data, run.score_run
+    original = saved[0]
+    run.load_config = lambda scale: table[scale] if scale in table else original(scale)
+    run.Data = shared_data
+    run.score_run = cached_score_run(cache_dir)
+    try:
+        yield run
+    finally:
+        run.load_config, run.Data, run.score_run = saved
+
+
+def train_points(names, seed, out=OUT, sweep_path=CONFIG):
+    table = {p[0]: p[3] for p in points(load_sweep(sweep_path))}
+    missing = [n for n in names if n not in table]
+    if missing:
+        raise SystemExit(f"no sweep point {missing}")
+    results = []
+    with configs(table, Path(out) / "start_cache") as run:
+        for name in names:
+            r = run.run_arm("M", seed, name, out)
+            print(name, "seed", seed, "val_loss", r["final"]["val_loss"], "val", r["final"]["val"]["score"],
+                  f"{r['train']['seconds']:.0f}s", flush=True)
+            results.append(r)
+    return results
+
+
+def estimated_seconds(cfg):
+    """Rough CPU time of a point, for sharing the points out between processes: training at a
+    speed measured on this machine for each module size, plus a fixed cost for data, core and scoring."""
+    speed = 18800 * (80000 / cfg["module_params"]) ** 0.45  # tokens per second, fitted to 80k..640k
+    return cfg["arm_tokens"] / speed + 360
+
+
+def plan(seed, jobs, sweep_path=CONFIG):
+    """The points shared out between `jobs` processes, longest first onto the least loaded."""
+    pts = sorted(points(load_sweep(sweep_path)), key=lambda p: -estimated_seconds(p[3]))
+    lanes = [[0.0, []] for _ in range(jobs)]
+    for name, _, _, cfg in pts:
+        lane = min(lanes, key=lambda x: x[0])
+        lane[0] += estimated_seconds(cfg)
+        lane[1].append(name)
+    return [lane[1] for lane in lanes if lane[1]]
+
+
+def train_all(seed, jobs, out=OUT, sweep_path=CONFIG):
+    """Every point of one seed in `jobs` processes, each with one thread."""
+    procs = []
+    for names in plan(seed, jobs, sweep_path):
+        cmd = [sys.executable, "-m", "train.sweep", "--points", ",".join(names), "--seed", str(seed),
+               "--out", str(out), "--config", str(sweep_path)]
+        procs.append((names, subprocess.Popen(cmd, cwd=ROOT)))
+    return [(names, p.wait()) for names, p in procs if p.wait()]
+
+
+def results(out=OUT, sweep_path=CONFIG):
+    """Finished runs of the sweep, one row per (point, seed)."""
+    rows = []
+    for name, nd, n, cfg in points(load_sweep(sweep_path)):
+        for seed in cfg["seeds"]:
+            path = Path(out) / name / f"seed{seed}" / "M" / "result.json"
+            if not path.exists():
+                continue
+            r = json.loads(path.read_text())
+            final, floors = r["final"], r["floors"]
+            rows.append({
+                "point": name, "seed": seed, "C": nd, "N_target": n, "N": r["params"]["trainable"],
+                "D": r["train"]["tokens"], "tokens_per_param": round(r["train"]["tokens"] / r["params"]["trainable"], 2),
+                "passes": round(r["train"]["tokens"] / pool_tokens(cfg), 3),
+                "seconds": r["train"]["seconds"], "est_operations": r["train"]["est_operations"],
+                "val_loss": final["val_loss"], "start_val_loss": r["start"]["val_loss"],
+                **{f"{e}": final[e]["score"] for e in EXAMS},
+                **{f"{e}_floor": floors[e]["grounded"] for e in EXAMS},
+                "fingerprint": r["fingerprint"], "eval_fingerprint": r["eval_fingerprint"],
+                "git_commit": r["git_commit"], "git_dirty": r["git_dirty"],
+            })
+    return rows
+
+
+_POOL = {}
+
+
+def pool_tokens(cfg):
+    """Tokens in one pass over arm M's training pool, estimated from a fixed sample of it."""
+    key = (cfg["data_seed"], cfg["n_train"])
+    if key not in _POOL:
+        from tasks import gen
+        sample = gen.build("train", 4000, cfg["data_seed"])
+        lengths = [len(i["prompt"]) + len(gen.target_for(i, "worked")[0]) for i in sample]
+        _POOL[key] = sum(lengths) / len(lengths) * cfg["n_train"]
+    return _POOL[key]
+
+
+def fit_parabola(xs, ys):
+    """Least-squares y = a x^2 + b x + c. Returns (a, b, c)."""
+    import numpy as np
+    a, b, c = np.polyfit(np.asarray(xs, float), np.asarray(ys, float), 2)
+    return float(a), float(b), float(c)
+
+
+def fit(rows):
+    """Per budget: the size with the lowest validation loss, measured and from a parabola in log N.
+    Across budgets: N_opt and D_opt as powers of C (Chinchilla's approach 2)."""
+    by_c = {}
+    for r in rows:
+        by_c.setdefault(r["C"], {}).setdefault(r["N"], []).append(r)
+    per_budget = []
+    for c, sizes in sorted(by_c.items()):
+        ns = sorted(sizes)
+        loss = [sum(x["val_loss"] for x in sizes[n]) / len(sizes[n]) for n in ns]
+        best = ns[loss.index(min(loss))]
+        entry = {"C": c, "sizes": ns, "mean_val_loss": [round(v, 5) for v in loss], "best_measured_N": best,
+                 "best_measured_tokens_per_param": round(c / best ** 2, 2), "seeds": sorted({x["seed"] for n in ns for x in sizes[n]})}
+        if len(ns) >= 3:
+            a, b, _ = fit_parabola([math.log(n) for n in ns], loss)
+            if a > 0:
+                n_opt = math.exp(-b / (2 * a))
+                entry.update(fitted_N=round(n_opt), fitted_D=round(c / n_opt),
+                             fitted_tokens_per_param=round(c / n_opt ** 2, 2),
+                             inside_grid=ns[0] <= n_opt <= ns[-1])
+            else:
+                entry["fitted_N"] = None  # no minimum: the curve bends the wrong way
+        per_budget.append(entry)
+    usable = [e for e in per_budget if e.get("fitted_N") and e.get("inside_grid")]
+    scaling = None
+    if len(usable) >= 2:
+        import numpy as np
+        lc = np.log([e["C"] for e in usable])
+        a_n = float(np.polyfit(lc, np.log([e["fitted_N"] for e in usable]), 1)[0])
+        a_d = float(np.polyfit(lc, np.log([e["fitted_D"] for e in usable]), 1)[0])
+        scaling = {"N_opt_exponent": round(a_n, 3), "D_opt_exponent": round(a_d, 3), "budgets_used": len(usable)}
+    return {"per_budget": per_budget, "scaling": scaling}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--config", default=str(CONFIG))
+    ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--points", help="train these points, comma-separated, in one process (used by --jobs)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--report", action="store_true", help="write results.json from the finished runs")
+    args = ap.parse_args()
+    sweep = load_sweep(args.config)
+    if args.list:
+        for name, nd, n, cfg in points(sweep):
+            print(f"{name:28} C={nd:.2e}  N={n:>8}  D={cfg['arm_tokens']:>10,}  D/N={cfg['arm_tokens'] / n:7.1f}")
+        return
+    if args.report:
+        rows = results(args.out, args.config)
+        summary = {"config": sweep, "config_hash": common.sha(sweep), "runs": rows, "fit": fit(rows)}
+        path = Path(args.out) / "results.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        common_write(path, json.dumps(summary, indent=1))
+        print(json.dumps(summary["fit"], indent=1))
+        print(f"{len(rows)} runs; written to {path}")
+        return
+    if args.points:
+        from train.common import Stopped
+        try:
+            train_points(args.points.split(","), args.seed, args.out, args.config)
+        except Stopped as stop:
+            print(f"{args.points}: {stop}; run again to resume")
+            raise SystemExit(143)
+        return
+    failed = train_all(args.seed, args.jobs, args.out, args.config)
+    if failed:
+        raise SystemExit(f"failed: {failed}")
+
+
+def common_write(path, text):
+    from train.records import atomic_write_text
+    atomic_write_text(path, text)
+
+
+if __name__ == "__main__":
+    main()
