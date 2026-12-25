@@ -165,7 +165,7 @@ Before the redesign, every decline on `dev_renamed` named a training input the p
 
 ### 4.2 But no arm applies an unfamiliar rule yet
 
-- Every unseen, renamed and transfer score is at or below its guessing floor. On the unseen exam almost every point comes from plan items; no arm solves an unseen calculation (one exception: C, 4% once). This is the same at both budgets.
+- Every unseen and renamed score is at or below its guessing floor. Three of the 24 transfer scores are above theirs, by 1 to 4 points: C seed 0 at equal compute (13 against 12), T seed 0 at equal compute (16 against 12) and A seed 1 at equal tokens (13 against 12). Almost all of their points come from plan items (9, 14 and 13 of 24); they solve 3, 1 and 0 of 39 transfer calculations, so none of them applies a transferred rule. On the unseen exam almost every point comes from plan items; no arm solves an unseen calculation (one exception: C, 4% once). This is the same at both budgets.
 - Arm M is at or near its floor even on validation and the seen exam (15 to 20, against 18; 25 to 30, against 31). Its validation loss is lower than before the redesign (0.53 against 0.76), so it fits training answers better, but it copies the wrong digits from the facts and almost never declines an unanswerable problem (0 to 10% on validation, against 53% in the last version's seed 0). A likely reason: half the training items now have random names, so a model can no longer memorise which inputs each rule needs; it has to check the facts, and a model of this size has not learned to.
 - So the redesign's first check (20.1: arm M beats its floor on `dev_renamed`) fails at smoke scale, but for a different reason than before: the names can be written, the reasoning is missing.
 
