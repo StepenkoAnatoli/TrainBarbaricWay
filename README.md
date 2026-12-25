@@ -29,7 +29,7 @@ This repository is where unconventional training methods are tested. Aidal is th
 CPU only. Python 3.11 or later.
 
     pip install torch --index-url https://download.pytorch.org/whl/cpu
-    pip install pytest
+    pip install numpy pytest
 
     python -m pytest tests -q                       # about 30 minutes on 2 CPU cores
     python -m train.run --scale smoke --arm all --budget ops   # equal compute, the spec's main comparison
