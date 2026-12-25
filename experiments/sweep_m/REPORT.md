@@ -94,10 +94,21 @@ The first version of this report left out three development exams. `results.json
 - **Combo**: depends on the seed. All four seed-1 runs at the top budget are well above the floor (13–21 against 6), and all four seed-0 runs are at or below it (1–5). Two seeds cannot say which is typical.
 - **Harder**: at or below the floor in every run. A check on the smoke checkpoints and on two of these runs (scripts and outputs in `experiments/diagnostics/`) narrowed down why:
   - **Length:** not the cause. Harder items no longer than the longest training item fail as badly as longer ones (0 of 35 for both sweep models checked).
-  - **A third rule line breaks reading before depth can be tested.** Training prompts print one or two rule lines, never three. Every harder item prints three, because each profession has three rules. Printing a profession's third rule as an unused extra line, on problems of depth 1 and 2 with ordinary numbers and prompts within the training length, collapses even arm C, the arm that solves best. On solve items at depth 1 it goes from 47 of 55 to 2 of 42. On plan items at depth 1 it goes from 42 of 45 to 9 of 58. Arm E and sweep M fall the same way.
-  - So depth itself is **not measured yet**. The harder exam fails first because the prompt is wider than anything in training. An earlier version of this section said harder fails on depth. That was wrong: the three-rule-chain set it rested on always prints three rule lines too.
-  - **Large numbers** (seen chains with numbers up to 999): on solve items arm E drops to about 0 and sweep M to 0, while arm C, whose interpreter does the arithmetic, is unaffected.
-  - Totals on these sets hide that most task types score near zero even on seen items. On the seen exam, smoke arms M, C and E all score 0 on check items and 1–5 of 23 on unanswerable ones (seed 0). Smoke M scores 0 of 24 on solve items, so its seen score is almost all plan items. That is why the solve and plan figures above are given per task.
+  - **A third rule line breaks reading before depth can be tested.**
+    - **How it was tested:** `experiments/diagnostics/rule_lines.py` builds 300 answerable solve and plan problems at each depth (1 and 2, numbers up to 99, no training, validation or exam instance). It scores each problem twice: as generated, and with all three rules of its profession printed. Only the printed rule lines differ. The instance, task, facts, answer and rule form are the same.
+    - **Training prompts** print one or two rule lines, never three. Every harder item prints three, because each profession has three rules.
+
+    | Solve items, same problems | one rule: normal → three lines | two rules: normal → three lines |
+    |---|---|---|
+    | sweep M (160k, top budget, seed 1) | 68 → 1 of 153 | 58 → 1 of 158 |
+    | smoke C (seed 0) | 137 → 6 of 151 | 153 → 25 of 160 |
+    | smoke E (seed 0) | 86 → 1 of 151 | 55 → 4 of 160 |
+
+    - **What it shows:** of the 137 one-rule problems smoke C solves normally, 132 turn wrong when the two unused rules are printed. Plan items fall too, less steeply: sweep M goes from 144 to 90 of 147 at one rule, and from 138 to 72 of 142 at two. Smoke M (left out of the table) solves only 3 of 151 even normally, so it says nothing here.
+  - So depth itself is **not measured yet**. The harder exam fails first because the prompt is wider than anything in training. An earlier version of this section said harder fails on depth. That was wrong: the three-rule-chain set it rested on always prints three rule lines too. On that set (`deep`, numbers up to 99), every model checked, sweep M included, scores 0 on solve and plan items.
+  - **Large numbers** (seen chains, numbers up to 999, solve items): sweep M solves 0 of 158 and smoke E 2 of 161, while smoke C, whose interpreter does the arithmetic, solves 146 of 161.
+  - Totals on these sets hide that most task types score near zero even on seen items. On the seen exam, smoke arms M, C and E all score 0 on check items and 1–5 of 23 on unanswerable ones (seed 0). Smoke M scores 0 of 24 on solve items, so its seen score is almost all plan items. That is why the figures above are per task.
+  - **Earlier version of this check:** it used separately generated normal and three-line sets, with different problems and task mixes (independent review of PR #5). The paired version replaces it, and its outputs are in `experiments/diagnostics/rule_lines.out.jsonl`.
 
 ## Limits
 
