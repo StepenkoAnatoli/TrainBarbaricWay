@@ -31,7 +31,7 @@ CPU only. Python 3.11 or later.
     pip install torch --index-url https://download.pytorch.org/whl/cpu
     pip install numpy pytest
 
-    python -m pytest tests -q                       # about 30 minutes on 2 CPU cores
+    python -m pytest tests -q                       # about 60 to 80 minutes on 2 CPU cores (205 tests)
     python -m train.run --scale smoke --arm all --budget ops   # equal compute, the spec's main comparison
     python -m train.run --scale smoke --arm all                # equal training tokens
     python -m train.report runs/smoke/ledger.jsonl
