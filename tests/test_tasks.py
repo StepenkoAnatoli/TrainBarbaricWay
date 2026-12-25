@@ -1192,7 +1192,7 @@ def test_decoys_change_only_training_prompts():
         assert all(line in it for line in old)  # same relative order
 
 
-def _rule_lines(prompt):
+def _decoy_rule_lines(prompt):
     """The prompt's rule lines, in order, as tuples of tokens (without the closing ".")."""
     lines, current = [], []
     for tok in prompt[2:prompt.index("facts")]:
@@ -1227,7 +1227,7 @@ def test_decoys_never_print_a_real_rule_name_or_reuse_a_name_in_the_prompt():
     pool = set(gen.NAME_POOL)
     counts = {0: 0, 1: 0, 2: 0}
     for a, b in zip(plain["train"], wide["train"]):
-        decoys = _inserted(_rule_lines(a["prompt"]), _rule_lines(b["prompt"]))
+        decoys = _inserted(_decoy_rule_lines(a["prompt"]), _decoy_rule_lines(b["prompt"]))
         counts[len(decoys)] += 1
         assert len(decoys) == b.get("decoys", 0)
         names = [tok for line in decoys for tok in line if tok not in NON_NAMES]

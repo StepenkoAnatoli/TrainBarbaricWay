@@ -4,6 +4,8 @@ Plan, written before the runs: `PLAN.md`. Measurement: `probe.py`. One line per 
 
 12 runs, all at commit `d6da954` with clean trees, CPU only, $0. Each run took about 10–15 minutes with two running side by side, plus about 45 seconds each to score the control sets.
 
+**Note on the plan's motivating figure:** PLAN.md cites arm C at depth 1 going from 47/55 to 2/42. That came from the first, unpaired version of the rule-line check. The paired version (PR #5, `experiments/diagnostics/rule_lines.py`) scores the same problems both ways and gives 137/151 → 6/151 for the same checkpoint. The plan is left as it was written before the runs.
+
 ## Verdict under the pre-registered rule
 
 | Arm | Verdict | Why |
