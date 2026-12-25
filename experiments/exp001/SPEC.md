@@ -592,7 +592,7 @@ The review of `80a3c92` found that, as designed, the primary metric could not mo
 
 ### 20.4 The core learns from prompts with answers
 
-- The frozen core is trained as before but on full examples: each prompt with one answer, its style chosen at random among the three answer styles, with tool replies not trained on. So the core has seen every answer word and every position an answer reaches. It is shared by every arm, as before.
+- The frozen core is trained as before but on full examples: each training prompt appears once with each of the three answer styles, and the core samples its training batches from that pool of three examples per prompt, with tool replies not trained on. (Revision 15 said one style chosen at random per prompt; the code, `train/run.py` `lm_examples`, has always built all three, and the smoke runs used it. The text is corrected to match rather than the code, which would change every run's training fingerprint.) So the core has seen every answer word and every position an answer reaches. It is shared by every arm, as before.
 
 ### 20.5 Arm E: a plain model trained end to end
 
