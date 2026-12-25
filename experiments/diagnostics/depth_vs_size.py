@@ -1,6 +1,6 @@
 """Separate the two things the harder exam changes: three-rule chains (depth) and numbers up to 999 (size).
 
-Superseded by rule_lines.py, which scores the same deep and big sets per task, for sweep M too.
+Superseded by rule_lines.py, which builds its own deep and big sets (300 items) and scores them per task, for sweep M too.
 Kept because it was the first, aggregate version. Diagnostic for experiments/sweep_m/REPORT.md. Needs runs/smoke. Builds two extra 100-item sets in memory
 (no generator file changes) and excludes every training instance.
 Usage: python -I experiments/diagnostics/depth_vs_size.py M C E
