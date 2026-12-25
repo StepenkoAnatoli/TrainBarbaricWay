@@ -8,7 +8,7 @@ Plan, written before the runs: `PLAN.md`. Measurement: `probe.py`. One line per 
 
 | Arm | Verdict | Why |
 |---|---|---|
-| C | **inconclusive** | Three-line solve rose in every seed (4–11% → 22–28%) but stayed below half of its own plain solve rate (84–86%), and seed 0's plain solve fell 11 points against its baseline (limit 10). |
+| C | **inconclusive** | Three-line solve rose in every seed (5–11% → 22–28%) but stayed below half of its own plain solve rate (84–86%), and seed 0's plain solve fell 11 points against its baseline (limit 10). |
 | E | **negative** | Three-line solve stayed below 20% in every seed (9–13%). It did rise from 0–2%. |
 
 Because the result is not positive, the plan does not read the deep set as a verdict on depth. It is reported below anyway.

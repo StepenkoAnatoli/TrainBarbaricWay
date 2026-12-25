@@ -1192,15 +1192,54 @@ def test_decoys_change_only_training_prompts():
         assert all(line in it for line in old)  # same relative order
 
 
+def _rule_lines(prompt):
+    """The prompt's rule lines, in order, as tuples of tokens (without the closing ".")."""
+    lines, current = [], []
+    for tok in prompt[2:prompt.index("facts")]:
+        if tok == ".":
+            lines.append(tuple(current))
+            current = []
+        else:
+            current.append(tok)
+    assert not current
+    return lines
+
+
+def _inserted(old, new):
+    """The lines of `new` that are not the original lines, matching the originals in order."""
+    rest, i = [], 0
+    for line in new:
+        if i < len(old) and line == old[i]:
+            i += 1
+        else:
+            rest.append(line)
+    assert i == len(old), "an original rule line was lost or reordered"
+    return rest
+
+
+# Tokens a rendered rule may hold that are not names: grammar, operations, symbols and constants.
+NON_NAMES = set(gen.FORM_WORDS) | set(gen.SYMBOL_WORDS) | set(gen.OPERATION_WORDS) | {"0", "1", "is"}
+
+
 def test_decoys_never_print_a_real_rule_name_or_reuse_a_name_in_the_prompt():
     plain, wide = _decoy_data()
     real = set(gen.all_nouns())
+    pool = set(gen.NAME_POOL)
     counts = {0: 0, 1: 0, 2: 0}
     for a, b in zip(plain["train"], wide["train"]):
-        added = [tok for tok in b["prompt"] if tok not in a["prompt"]]
-        counts[b.get("decoys", 0)] += 1
-        assert not set(added) & real
-        assert set(added) & set(a["prompt"]) == set()
+        decoys = _inserted(_rule_lines(a["prompt"]), _rule_lines(b["prompt"]))
+        counts[len(decoys)] += 1
+        assert len(decoys) == b.get("decoys", 0)
+        names = [tok for line in decoys for tok in line if tok not in NON_NAMES]
+        assert all(line[1] == "is" for line in decoys)  # every decoy is a whole rule: NAME is ...
+        assert set(names) <= pool, set(names) - pool
+        assert not set(names) & real
+        assert not set(names) & set(a["prompt"])
+        assert not set(names) & set(gen.item_names(a))
+        # Within one decoy a name may appear more than once (the defined name never does);
+        # across decoys of one prompt no name is shared.
+        per_line = [set(tok for tok in line if tok not in NON_NAMES) for line in decoys]
+        assert sum(len(x) for x in per_line) == len(set().union(*per_line)) if per_line else True
     assert all(v > 50 for v in counts.values()), counts
 
 
