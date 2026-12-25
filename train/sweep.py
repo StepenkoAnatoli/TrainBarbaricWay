@@ -48,6 +48,11 @@ def points(sweep):
             cfg = dict(base, module_params=n, arm_tokens=int(round(nd / n)), seeds=sweep["seeds"],
                        note=f"sweep_m point: C={nd:.3g}, N={n}")
             out.append((point_name(nd, n), nd, n, cfg))
+    names = [o[0] for o in out]
+    twice = sorted({x for x in names if names.count(x) > 1})
+    if twice:  # one name is one run folder and ledger: two points there would overwrite or block each other
+        raise ValueError(f"sweep points share a name {twice}: give module sizes in different thousands "
+                         f"and budgets that differ in their first three figures")
     return out
 
 
@@ -191,6 +196,10 @@ class StaleResults(RuntimeError):
     """Saved results that no longer match the sweep's settings or code."""
 
 
+class NoPoints(ValueError):
+    """A seed or budget that matches no point of the sweep."""
+
+
 def estimated_seconds(cfg):
     """Rough CPU time of a point, for sharing the points out between processes: training at a
     speed measured on this machine for each module size, plus a fixed cost for data, core and scoring."""
@@ -207,6 +216,10 @@ def plan(seed, jobs, sweep_path=CONFIG, out=OUT, budget=None):
     stops the plan: it must be moved away or retrained in a new --out folder, never counted.
     """
     found = states(seed, sweep_path, out, budget)
+    if not found:  # a seed or budget the sweep does not have: nothing to do is not "done"
+        sweep = load_sweep(sweep_path)
+        raise NoPoints(f"no sweep point for seed {seed}" + ("" if budget is None else f" and budget {budget:g}")
+                       + f"; the sweep has seeds {sweep['seeds']} and budgets {sweep['budgets_nd']}")
     stale = {n: st for n, st in found.items() if st.startswith("stale")}
     if stale:
         raise StaleResults("; ".join(f"{n}: {st}" for n, st in sorted(stale.items()))
@@ -403,6 +416,8 @@ def main():
         failed = train_all(args.seed, args.jobs, args.out, args.config, args.budget)
     except StaleResults as stale:
         raise SystemExit(f"stale results: {stale}")
+    except NoPoints as none:
+        raise SystemExit(str(none))
     if failed:
         raise SystemExit(f"failed: {failed}")
 
