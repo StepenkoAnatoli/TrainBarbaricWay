@@ -32,3 +32,23 @@ The files in `reruns/` were made on 2026-12-27, each with the commit, interprete
 at its top. Not kept: the run that the background time limit stopped (the first counterexample run, rerun as `ce2`), and
 the output of the first F1 check, H11/H14 check and three solo R1 runs made on 2026-12-25, which `reruns/` replaces. Also not kept: the first versions of counterexamples H1, H6 and H8 and their output (the kept test file
 shows the corrected forms), and the time limit set for the `ce2` run.
+
+## Procedure: what is kept and what is not
+
+Kept, in `procedure/`:
+
+- `gate.sh`, `contain.sh`, `probe-c.sh`, `lo-up.py`: the scripts that ran the full runs, as they were at the end of the
+  run. They show what each run was meant to do (a new temporary directory per run, `CI=true`, the byte-code cache outside
+  the clone, each run as process 1 of a new PID namespace). They are the procedure, not a record that it was followed.
+- `github-pr6-read.txt`: a read of PR #6 from GitHub on 2026-12-27, made for this index: head `d21bbcf`, base `b4adb3b`,
+  last updated 2026-12-25T13:00:48Z, which is before the break test began (13:14 UTC that day).
+
+Not kept (the checks were made in the session and their output was not saved):
+
+- the GitHub reads of PR #6's head and base at the start (2026-12-25) and at the end check of the first final gate;
+- the checks that each PID namespace held no process after its run, and that no test process was left between runs;
+- the environment of each run's test process (`TZ`, `LANG`, `LC_ALL`, `HOME`), except probe C's, in `p-c/probe-c.out`;
+- that each home directory was new and empty before its run;
+- the record of the checkout as it was at the start (its file list and its hooks and configuration) and the comparisons
+  with it that found it unchanged;
+- the comparison of each run's executed tests with baseline run 1, other than what each `junit.xml` lets anyone redo.

@@ -1,0 +1,2 @@
+# gh api repos/StepenkoAnatoli/TrainBarbaricWay/pulls/6, read 2026-12-27T05:18:51Z
+{"base_ref":"exp001-sweep","base_sha":"b4adb3bae04a97f8c2072669a01ba395cd847fb1","draft":true,"head_ref":"exp002-width","head_sha":"d21bbcf61b6b21f713d6dce1119154c4b8e42f0d","merged":false,"number":6,"state":"open","updated_at":"2026-12-25T13:00:48Z"}
