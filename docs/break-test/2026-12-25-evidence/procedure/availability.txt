@@ -1,7 +1,35 @@
-# availability checks, rerun 2026-12-27T05:48:39Z; the checks of 2026-12-25 were not kept
-$ ls -d "$HOME/.agents/fetchproof" (the kit's deployed location)
+# availability checks, rerun 2026-12-27T05:55:53Z; the checks of 2026-12-25 were not kept
+
+$ ls -d "$HOME/.agents/fetchproof"   (where the kit is deployed: the path its doctor command uses)
 ls: cannot access '/root/.agents/fetchproof': No such file or directory
-$ find / -maxdepth 4 -type d -iname "*fetchproof*" -not -path "/proc/*" (a checkout of the kit anywhere near the top)
-# exit 1 (no lines: none found)
-$ command -v pip-audit safety osv-scanner
-# exit 1 (no lines: none installed)
+# exit 2
+
+$ find / /opt/claude-code /opt/env-runner /mnt/attach/outputs /mnt/user-data/uploads -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -iname "*fetchproof*" -print
+#   every mounted filesystem but tmpfs and devtmpfs (df), any depth, by name; /proc, /sys and /dev left out
+/root/.claude/skills/synced/a99f1788-3b7d-44e9-a4bc-8257320719a6_dec55551-7c40-48fa-be32-d5a0c6a6ba10/lead-orchestrator/references/fetchproof.md
+/root/.claude/skills/synced/a99f1788-3b7d-44e9-a4bc-8257320719a6_dec55551-7c40-48fa-be32-d5a0c6a6ba10/break-test/references/fetchproof.md
+/root/.claude/skills/synced/a99f1788-3b7d-44e9-a4bc-8257320719a6_dec55551-7c40-48fa-be32-d5a0c6a6ba10/auto-build/references/fetchproof.md
+/root/bt/out/break-test-review/patches/0019-Break-test-report-Fetchproof-and-audit-availability-.patch
+/root/bt/out/break-test-review/patches/0018-Break-test-evidence-availability-of-Fetchproof-and-a.patch
+# exit 0; error lines: 0
+#   The matches are three skills' notes on how to use the kit (references/fetchproof.md) and this review's own patch
+#   files: no deployment or checkout of the kit (it would hold bin/doctor.mjs).
+$ find (same scope) -path "*/bin/doctor.mjs" -print
+# exit 0 (no lines: none)
+#   Not searched: the tmpfs mounts in the df list below (/dev/shm, /mnt/sandboxing/model_tools_env/v1/python,
+#   /sys/fs/cgroup, /run/sandbox-telemetry). /tmp is on the root filesystem and was searched.
+
+$ df --output=fstype,target
+Type        Mounted on
+tmpfs       /dev/shm
+ext4        /
+ext4        /opt/claude-code
+ext4        /opt/env-runner
+tmpfs       /mnt/sandboxing/model_tools_env/v1/python
+tmpfs       /sys/fs/cgroup
+tmpfs       /run/sandbox-telemetry
+fuse.rclone /mnt/attach/outputs
+overlay     /mnt/user-data/uploads
+
+$ command -v pip-audit safety osv-scanner   (audit tools on PATH, before pip-audit was installed into a separate venv for probe 12)
+# exit 1 (no lines: none on PATH)
