@@ -145,17 +145,17 @@ def _run(tokens, facts):
     last = parts[-1]
     if not last or last[0] != "out" or len(last) < 2:
         raise ValueError("no out")
-    if last == ["out", "ok"]:
-        return "ok"
-    if last[1] == "wrong":
-        if len(last) != 3 or last[2] not in scope or not re.fullmatch(r"[a-z]+", last[2]) or last[2] in NOT_NAMES:
-            raise ValueError("bad verdict")
-        return ("wrong", last[2], scope[last[2]])
     return _eval(ast.parse(_join(last[1:]), mode="eval").body, scope)
 
 
 NOT_NAMES = {"if", "else", "out", "end", "run", "calc", "missing", "plan", "then", "work",
-             "answer", "is", "ok", "wrong"}
+             "answer", "is", "ok", "wrong", "show",
+             "plus", "minus", "times", "over", "open", "close", "below", "above", "equals",
+             "sum", "difference", "product", "quotient", "of", "and", "otherwise", "negative"}
+
+
+def _is_name(word):
+    return re.fullmatch(r"[a-z]+", word) is not None and word not in NOT_NAMES
 NUMBER = re.compile(r"-?(0|[1-9][0-9]*)")
 
 
@@ -221,6 +221,66 @@ def _read_work(words, item):
     return answer, answer == str(steps[-1][1])
 
 
+def _verdict_tail(tail):
+    """The answer a `answer ...` tail gives: ok, wrong NAME VALUE, a number, or none."""
+    if tail == ["ok"]:
+        return "ok"
+    if tail[:1] == ["wrong"]:
+        value = _digits(tail[2:]) if len(tail) >= 3 else None
+        return f"wrong {tail[1]} {value}" if len(tail) >= 3 and _is_name(tail[1]) and value is not None else "none"
+    value = _digits(tail)
+    return "none" if value is None else str(value)
+
+
+def _show_statements(words):
+    """[(name, expression words)] of `run : ... show end ...`, or None if malformed."""
+    if words[:2] != ["run", ":"] or words.count("end") != 1:
+        return None
+    end = words.index("end")
+    if words[end - 1: end + 1] != ["show", "end"]:
+        return None
+    body = words[2: end - 1]
+    if not body:
+        return []
+    if body[-1] != ";":
+        return None
+    out = []
+    for part in " ".join(body[:-1]).split(" ; "):
+        part = part.split()
+        if part == [";"] or len(part) < 3 or part[1] != "=" or not _is_name(part[0]):
+            return None
+        out.append((part[0], part[2:]))
+    return out
+
+
+def _read_show(words, item):
+    """A check program: `run : S ; ... show end = N V ; ... answer VERDICT` (spec 20.2)."""
+    statements = _show_statements(words)
+    if statements is None:
+        return "error", False
+    rest = words[words.index("end") + 1:]
+    if rest[:1] != ["="] or "answer" not in rest:
+        return "error", False
+    reply = " ".join(rest[1: rest.index("answer")])
+    if not re.fullmatch(r"(?:[a-z]+ (?:- )?[0-9](?: [0-9])* ; )*", reply + " " if reply else ""):
+        return "error", False
+    printed = []
+    for name, number in re.findall(r"([a-z]+) ((?:- )?[0-9](?: [0-9])*) ;", reply):
+        value = _digits(number.split())
+        if not _is_name(name) or value is None:
+            return "error", False
+        printed.append((name, value))
+    answer = _verdict_tail(rest[rest.index("answer") + 1:])
+    scope, real = dict(item["facts"]), []
+    try:
+        for name, expr in statements:
+            scope[name] = _eval(ast.parse(_join(expr), mode="eval").body, scope)
+            real.append((name, scope[name]))
+    except Exception:
+        return answer, False
+    return answer, printed == real and answer == _first_wrong(printed, _proposal(item))
+
+
 def _read(output, item):
     words = list(output)
     if "<eos>" not in words:
@@ -238,32 +298,114 @@ def _read(output, item):
             return "none", False
         return "plan " + m.group(1), True
     if words[0] == "run":
+        if item["task"] == "check":
+            return _read_show(words, item)
         if words[1:2] != [":"]:
             return "error", False
         try:
             value = _run(words[2:], item["facts"])
         except Exception:
             return "error", False
-        if value == "ok":
-            return "ok", True
-        if isinstance(value, tuple):
-            return f"wrong {value[1]} {value[2]}", True
         return str(value), True
     if words[0] == "work":
         return _read_work(words, item)
     return "none", False
 
 
+_SYMBOL = {"plus": "+", "minus": "-", "times": "*", "over": "/", "open": "(", "close": ")",
+           "below": "<", "above": ">", "equals": "=="}
+_OPERATION = {"sum": "+", "difference": "-", "product": "*", "quotient": "/"}
+_COMPARE = {"below": "<", "above": ">", "equals": "=="}
+_LEVEL = {"+": 2, "-": 2, "*": 3, "/": 3}
+
+
+def _from_reordered(words):
+    """Symbols, with the fewest brackets, of a rule written operation-first. Raises ValueError."""
+    words = list(words)
+
+    def expr(i):
+        w = words[i]
+        if w in _OPERATION:
+            if words[i + 1] != "of":
+                raise ValueError("expected of")
+            left, i = expr(i + 2)
+            if words[i] != "and":
+                raise ValueError("expected and")
+            right, i = expr(i + 1)
+            return ("op", _OPERATION[w], left, right), i
+        if w == "negative":
+            if words[i + 1] != "of":
+                raise ValueError("expected of")
+            inner, i = expr(i + 2)
+            return ("neg", inner), i
+        if w == "if":
+            a, i = expr(i + 1)
+            if words[i] not in _COMPARE:
+                raise ValueError("expected a comparison")
+            op = _COMPARE[words[i]]
+            b, i = expr(i + 1)
+            if words[i] != "then":
+                raise ValueError("expected then")
+            yes, i = expr(i + 1)
+            if words[i] != "otherwise":
+                raise ValueError("expected otherwise")
+            no, i = expr(i + 1)
+            return ("choose", ("compare", op, a, b), yes, no), i
+        if w.isdigit():
+            j = i
+            while j < len(words) and words[j].isdigit():
+                j += 1
+            return ("leaf", words[i:j]), j
+        if _is_name(w):
+            return ("leaf", [w]), i + 1
+        raise ValueError(f"unexpected {w!r}")
+
+    def text(node, need=0, right=False):
+        kind = node[0]
+        if kind == "leaf":
+            return list(node[1])
+        if kind == "neg":
+            return ["-"] + text(node[1], 4)
+        if kind == "op":
+            level = _LEVEL[node[1]]
+            out = text(node[2], level) + [node[1]] + text(node[3], level, True)
+        elif kind == "compare":
+            level, out = 1, text(node[2], 2) + [node[1]] + text(node[3], 2)
+        else:
+            level, out = 0, text(node[2], 1) + ["if"] + text(node[1], 1) + ["else"] + text(node[3], 0)
+        return ["("] + out + [")"] if level < need or (right and level == need) else out
+
+    try:
+        tree, end = expr(0)
+    except IndexError:
+        raise ValueError("unexpected end")
+    if end != len(words):
+        raise ValueError("trailing words")
+    return text(tree)
+
+
 def _prompt_rules(item):
-    """Rule formulas as the prompt states them: {name: [formula words]}."""
+    """Rule formulas as the prompt states them, in symbols: {name: [formula words]}.
+
+    Both rule forms are read (spec 20.3): words in the program's order, and
+    operation-first. A line that reads as neither is left out, so its rule has
+    no formula and nothing can match it.
+    """
     words = item["prompt"]
     text = " ".join(words[words.index(":") + 1: words.index("facts")])
     rules = {}
     for line in text.split(" . "):
-        line = line.strip(" .")
-        if " = " in line:
-            name, formula = line.split(" = ", 1)
-            rules[name] = formula.split()
+        line = line.strip(" .").split()
+        if len(line) < 3 or line[1] != "is":
+            continue
+        name, body = line[0], line[2:]
+        if body[0] in _OPERATION or body[0] in ("if", "negative"):
+            try:
+                rules[name] = _from_reordered(body)
+            except ValueError:
+                continue
+        else:
+            rules[name] = [_SYMBOL.get(w, w) for w in body]
     return rules
 
 
@@ -305,19 +447,23 @@ def _grounded(output, item):
             return False
         for name, part in zip(chain, raw):
             m = re.fullmatch(r"([a-z]+) = calc \( (.+) \) = .+", part)
-            if not m or m.group(1) != name or m.group(2) not in _spellings(rules[name], values):
+            if not m or m.group(1) != name or m.group(2) not in _spellings(rules.get(name, []), values):
                 return False
         return True
+    if words[0] == "run" and item["task"] == "check":
+        statements = _show_statements(words)
+        if statements is None or len(statements) != len(chain):
+            return False
+        return all(name == want and " ".join(expr) in _spellings(rules.get(want, []), values)
+                   for (name, expr), want in zip(statements, chain))
     if words[0] == "run":
         parts = " ".join(words[2:])[: -len(" end")].split(" ; ")
         if len(parts) != len(chain) + 1:
             return False
         for name, part in zip(chain, parts):
             left, _, right = part.partition(" = ")
-            if left != name or right not in _spellings(rules[name], values):
+            if left != name or right not in _spellings(rules.get(name, []), values):
                 return False
-        if item["task"] == "check":
-            return parts[-1] == "out ok" or parts[-1] in {"out wrong " + n for n in chain}
         return parts[-1] in {"out " + s for s in _spellings([target], values)}
     return False
 

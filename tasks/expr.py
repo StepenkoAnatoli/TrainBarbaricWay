@@ -22,10 +22,12 @@ Rules that are easy to get wrong, fixed here on purpose:
 import re
 
 MAX_ABS = 10**12
-# Words of the output grammar. None of them may be used as a name anywhere.
-# "same" is deliberately not reserved: it names the comparison step.
+# Words of the output grammar and of the rule forms (spec 20.3). None of them
+# may be used as a name anywhere.
 RESERVED = {"if", "else", "out", "end", "run", "calc", "missing", "plan", "then", "work",
-            "answer", "is", "ok", "wrong"}
+            "answer", "is", "ok", "wrong", "show",
+            "plus", "minus", "times", "over", "open", "close", "below", "above", "equals",
+            "sum", "difference", "product", "quotient", "of", "and", "otherwise", "negative"}
 NAME = re.compile(r"[a-z]+")
 
 
@@ -159,46 +161,59 @@ def evaluate(tokens, env=None):
     return value
 
 
-def run_program(tokens, env=None):
-    """Run `name = expr ; ... ; out expr end` and return the out value.
-
-    For check items a program may instead end `out ok end`, returning "ok", or
-    `out wrong NAME end`, returning ("wrong", NAME, the value NAME holds).
-
-    `tokens` is everything after "run :". Raises ExprError if the program is
-    malformed or never reaches a complete `out ... end`.
-    """
-    scope = dict(env or {})
+def _statements(tokens):
+    """Split a program (everything after "run :") into statements, up to its single end."""
     tokens = list(tokens)
-    if "end" not in tokens:
-        raise ExprError("no end")
-    body = tokens[: tokens.index("end")]
+    if tokens.count("end") != 1 or tokens[-1] != "end":
+        raise ExprError("a program finishes with a single end")
     statements, current = [], []
-    for tok in body:
+    for tok in tokens[:-1]:
         if tok == ";":
             statements.append(current)
             current = []
         else:
             current.append(tok)
     statements.append(current)
-    for index, stmt in enumerate(statements):
-        if not stmt:
-            raise ExprError("empty statement")
-        if stmt[0] == "out":
-            if index != len(statements) - 1:
-                raise ExprError("out must be last")
-            if stmt[1:] == ["ok"]:
-                return "ok"
-            if stmt[1:2] == ["wrong"]:
-                # A check verdict: the first wrong step, whose value the program computed.
-                if len(stmt) != 3 or not is_name(stmt[2]) or stmt[2] not in scope:
-                    raise ExprError("expected out wrong NAME with NAME computed")
-                return ("wrong", stmt[2], scope[stmt[2]])
-            return evaluate(stmt[1:], scope)
+    if any(not stmt for stmt in statements):
+        raise ExprError("empty statement")
+    return statements
+
+
+def _assign(statements, scope):
+    """Run `name = expr` statements in order; returns [(name, value)] in assignment order."""
+    made = []
+    for stmt in statements:
         if len(stmt) < 3 or stmt[1] != "=":
             raise ExprError("expected name = expr")
-        name = stmt[0]
-        if not is_name(name):
-            raise ExprError(f"bad name {name!r}")
-        scope[name] = evaluate(stmt[2:], scope)
-    raise ExprError("no out statement")
+        if not is_name(stmt[0]):
+            raise ExprError(f"bad name {stmt[0]!r}")
+        scope[stmt[0]] = evaluate(stmt[2:], scope)
+        made.append((stmt[0], scope[stmt[0]]))
+    return made
+
+
+def run_program(tokens, env=None):
+    """Run `name = expr ; ... ; out expr end` and return the out value.
+
+    `tokens` is everything after "run :". Raises ExprError if the program is
+    malformed or does not finish with `out EXPR end`.
+    """
+    statements = _statements(tokens)
+    if statements[-1][0] != "out" or len(statements[-1]) < 2:
+        raise ExprError("a solve program finishes with out EXPR end")
+    scope = dict(env or {})
+    _assign(statements[:-1], scope)
+    return evaluate(statements[-1][1:], scope)
+
+
+def show_program(tokens, env=None):
+    """Run `name = expr ; ... ; show end` and return [(name, value)] for every step, in order.
+
+    This is what the interpreter prints for a check item (spec 20.2). The model
+    writes its verdict after seeing it. Raises ExprError if the program is
+    malformed or does not finish with `show end`.
+    """
+    statements = _statements(tokens)
+    if statements[-1] != ["show"]:
+        raise ExprError("a check program finishes with show end")
+    return _assign(statements[:-1], dict(env or {}))

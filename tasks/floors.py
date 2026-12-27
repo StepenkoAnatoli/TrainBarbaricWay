@@ -24,13 +24,13 @@ def blind_output(item):
     if item["task"] == "plan":
         return ["plan", ":", target, EOS]
     if item["task"] == "check":
-        return ["run", ":", "out", "ok", "end", EOS]
+        return ["run", ":", "show", "end", "=", "answer", "ok", EOS]
     return [EOS]
 
 
 def guessing_floor(items):
     """{"grounded": percent, "answer": percent} for the blind strategies on `items`."""
-    from train.run import paired
+    from train.evaluate import paired
     grades = paired(items, [check1.grade(blind_output(item), item) for item in items])
     grounded = sum(g[4] for g in grades)
     answer = sum(g[0] for g in grades)

@@ -8,12 +8,14 @@ Three judgements come out of grading, each including the one before:
 - consistent: the arithmetic shown checks out. For worked answers every calc
   result equals its expression, and the answer follows from the results: the
   last result for a solve item, or for a check item the verdict that comparing
-  each result with the proposed value gives. For programs, the program runs.
+  each result with the proposed value gives. For a solve program, the program
+  runs. For a check program, the values printed after `show end` are the ones
+  the program really computes, and the verdict is what comparing them with the
+  proposed values gives (spec 20.2).
 - grounded: the reasoning follows the problem's own rules. There is one step
   per rule to apply, in order, named after the rule, and each step's
   expression is that rule's formula with every input written either as its
-  name or as its value. A check program ends `out ok` or `out wrong NAME` with
-  NAME one of the steps. A decline or a plan has no reasoning to check, so for
+  name or as its value. A decline or a plan has no reasoning to check, so for
   those grounded means correct.
 
 A check item's answer is `ok`, or `wrong NAME VALUE`: the first wrong step of
@@ -23,10 +25,14 @@ Output grammar. Anything else reads as "none" (or "error" for a program).
 Every output must end with <eos>; an output that never ends is not an answer.
     missing NAME <eos>
     plan : NAME ( then NAME )* <eos>
-    run : PROGRAM end <eos>          PROGRAM ends `out EXPR`, `out ok` or `out wrong NAME`
+    run : PROGRAM ; out EXPR end <eos>                          solve items
+    run : PROGRAM ; show end = ( NAME NUMBER ; )* answer VERDICT <eos>   check items; the
+                                     interpreter writes everything from "=" to "answer"
     work : STEP ( ; STEP )* ; answer VALUE <eos>   VALUE is a number, `ok` or `wrong NAME NUMBER`
+A check item answered by a solve program, or a solve item by a check program,
+reads as "error".
 """
-from .expr import ExprError, digits, evaluate, is_name, run_program
+from .expr import ExprError, digits, evaluate, is_name, run_program, show_program
 from .gen import EOS, instantiate
 
 
@@ -80,6 +86,63 @@ def _program_parts(toks):
     return statements, parts[-1][1:]
 
 
+def _show_parts(toks):
+    """Split `run : S ; ... ; show end = N V ; ... answer TAIL` into
+    (statements as (name, expression), the program tokens, printed pairs, verdict tail).
+    Returns None if the output does not have that shape."""
+    if toks[:2] != ["run", ":"] or toks.count("end") != 1:
+        return None
+    end = toks.index("end")
+    program, rest = toks[2:end + 1], toks[end + 1:]
+    if program[-2:] != ["show", "end"] or rest[:1] != ["="] or "answer" not in rest:
+        return None
+    cut = rest.index("answer")
+    reply, tail = rest[1:cut], rest[cut + 1:]
+    printed, current = [], []
+    for tok in reply:
+        if tok == ";":
+            if len(current) < 2 or not is_name(current[0]) or _number(current[1:]) is None:
+                return None
+            printed.append((current[0], _number(current[1:])))
+            current = []
+        else:
+            current.append(tok)
+    if current:
+        return None  # an unterminated pair, or the interpreter's `err`
+    statements = []
+    body = program[:-2]
+    if body:
+        if body[-1] != ";":
+            return None
+        parts, current = [], []
+        for tok in body[:-1]:
+            if tok == ";":
+                parts.append(current)
+                current = []
+            else:
+                current.append(tok)
+        parts.append(current)
+        for part in parts:
+            if len(part) < 3 or part[1] != "=" or not is_name(part[0]):
+                return None
+            statements.append((part[0], part[2:]))
+    return statements, program, printed, tail
+
+
+def _read_show(toks, item):
+    parsed = _show_parts(toks)
+    if parsed is None:
+        return "error", False, None
+    statements, program, printed, tail = parsed
+    answer = _work_answer(tail)
+    try:
+        real = show_program(program, item["facts"])
+    except ExprError:
+        return answer, False, ("run", (statements, None))
+    consistent = printed == real and answer == _verdict_from(printed, item["proposed"])
+    return answer, consistent, ("run", (statements, None))
+
+
 def _read_run(toks, item):
     if toks[:2] != ["run", ":"] or toks[-1:] != ["end"] or toks.count("end") != 1:
         return "error"
@@ -87,10 +150,6 @@ def _read_run(toks, item):
         value = run_program(toks[2:], item["facts"])
     except ExprError:
         return "error"
-    if value == "ok":
-        return "ok"
-    if isinstance(value, tuple):
-        return f"wrong {value[1]} {value[2]}"
     return str(value)
 
 
@@ -174,6 +233,8 @@ def _read(output, item):
         answer = _read_plan(toks)
         return answer, answer != "none", None
     if head == "run":
+        if item["task"] == "check":
+            return _read_show(toks, item)
         answer = _read_run(toks, item)
         return answer, answer != "error", ("run", _program_parts(toks))
     if head == "work":
@@ -228,7 +289,7 @@ def _grounded(structure, item):
         if name != want or not _matches(expr, formula, values):
             return False
     if item["task"] == "check":
-        return out == ["ok"] or (len(out) == 2 and out[0] == "wrong" and out[1] in item["chain"])
+        return out is None  # a show program: its verdict was checked as part of consistent
     return _matches(out, [target], values)
 
 

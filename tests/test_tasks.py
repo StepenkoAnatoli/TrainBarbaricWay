@@ -6,7 +6,7 @@ import pytest
 
 from tasks import check1, check2, gen
 from conftest import TEST_SECRET
-from tasks.expr import ExprError, digits, evaluate, run_program
+from tasks.expr import ExprError, digits, evaluate, run_program, show_program
 from train.run import calc_reply
 
 
@@ -18,7 +18,13 @@ def data():
 
 
 def _all(data):
-    return [item for split in data.values() for item in split]
+    """Every item with its real names. Training items with random names (spec 20.1) are
+    never graded; test_random_names_* cover them."""
+    return [item for split in data.values() for item in split if not item["random_names"]]
+
+
+def _train(data):
+    return [i for i in data["train"] if not i["random_names"]]
 
 
 def _pairs(chain):
@@ -26,8 +32,9 @@ def _pairs(chain):
 
 
 def test_ten_thousand_items_and_both_checkers_agree_on_the_truth(data):
+    assert sum(len(split) for split in data.values()) == 3400 + 600 + 300 * len(gen.DEV_EXAMS) + 300 * len(gen.EXAMS)
     items = _all(data)
-    assert len(items) == 3400 + 600 + 300 * len(gen.DEV_EXAMS) + 300 * len(gen.EXAMS)
+    assert len(items) > 5000
     for item in items:
         assert check2.truth(item) == item["answer"], item["id"]
 
@@ -91,11 +98,11 @@ def test_the_same_rules_and_values_are_one_instance_whatever_the_task():
 
 
 def test_no_exam_reuses_a_training_instance_under_another_task(data):
-    train = {(tuple(i["chain"]), tuple(sorted(i["inputs"].items()))) for i in data["train"]}
+    train = {gen.canonical(i) for i in data["train"]}  # a renamed item counts as the problem it was made from
     for split, items in data.items():
         if split != "train":
             for item in items:
-                assert (tuple(item["chain"]), tuple(sorted(item["inputs"].items()))) not in train, item["id"]
+                assert gen.canonical(item) not in train, item["id"]
 
 
 def test_development_and_final_exams_are_separate_draws(data):
@@ -207,7 +214,7 @@ def test_tool_replies_are_masked_out_of_training(data):
     answer) are trained on: the model learns to copy tool results. The ledger
     records supervised tokens per arm so the amount of supervision is visible.
     """
-    for item in data["train"][:1500] + data["dev_harder"][:200]:
+    for item in _train(data)[:1500] + data["dev_harder"][:200]:
         tokens, mask = gen.target_for(item, "worked")
         i = 0
         while i < len(tokens):
@@ -221,11 +228,19 @@ def test_tool_replies_are_masked_out_of_training(data):
         expected = sum(len(calc_reply(tokens[: j + 1], item["facts"]) or []) for j, t in enumerate(tokens) if t == ")")
         assert mask.count(0) == expected
         for style in ("numeric", "rules"):
-            assert 0 not in gen.target_for(item, style)[1]
+            tokens, mask = gen.target_for(item, style)
+            if item["task"] == "check" and item["answerable"]:
+                # only the interpreter's reply after `show end` is unlearned (spec 20.2)
+                start = tokens.index("end") + 1
+                reply = gen.interpreter_reply(tokens[2:start], item["facts"])
+                assert tokens[start:start + len(reply)] == reply
+                assert mask == [1] * start + [0] * len(reply) + [1] * (len(tokens) - start - len(reply))
+            else:
+                assert 0 not in mask
 
 
 def test_fabricated_reasoning_gets_no_verified_credit(data):
-    item = next(i for i in data["train"] if i["task"] == "solve" and i["answerable"])
+    item = next(i for i in _train(data) if i["task"] == "solve" and i["answerable"])
     answer = " ".join(digits(int(item["answer"])))
     for fake in (f"work : x = calc ( 1 + 1 ) = 9 9 9 ; answer {answer}",
                  f"work : x = calc ( 1 + 1 ) = 2 ; answer {answer}",
@@ -237,7 +252,7 @@ def test_fabricated_reasoning_gets_no_verified_credit(data):
 
 
 def _solve_item(data):
-    return next(i for i in data["train"] if i["task"] == "solve" and i["answerable"] and len(i["chain"]) == 2)
+    return next(i for i in _train(data) if i["task"] == "solve" and i["answerable"] and len(i["chain"]) == 2)
 
 
 def test_shortcuts_to_the_right_answer_are_not_grounded(data):
@@ -261,7 +276,7 @@ def test_shortcuts_to_the_right_answer_are_not_grounded(data):
 
 
 def _check_items(data, wrong=True, steps=2):
-    return [i for i in data["train"] if i["task"] == "check" and i["answerable"]
+    return [i for i in _train(data) if i["task"] == "check" and i["answerable"]
             and (i["wrong_step"] is not None) == wrong and len(i["chain"]) == steps]
 
 
@@ -288,9 +303,10 @@ def test_check_items_are_still_about_three_in_ten(data):
     assert 0.26 < share < 0.36, share
 
 
-def _rules_before_out(item):
+def _program_up_to_verdict(item):
+    """A check item's rules-style answer up to and including `answer`: steps, show, the interpreter's reply."""
     tokens = gen.target_for(item, "rules")[0]
-    return " ".join(tokens[: tokens.index("out")])
+    return " ".join(tokens[: tokens.index("answer") + 1])
 
 
 def test_fixed_check_answers_score_nothing_once_paired(data):
@@ -298,11 +314,14 @@ def test_fixed_check_answers_score_nothing_once_paired(data):
     items = [i for i in data["dev_seen"] if i["task"] == "check" and i["answerable"]]
     assert items
     strategies = {
-        "always ok, program": lambda i: "run : out ok end",
+        "always ok, program": lambda i: "run : show end = answer ok",
         "always ok, worked": lambda i: "work : x = calc ( 1 ) = 1 ; answer ok",
-        # the shortcut arm C found: copy the rules, then name the last step as wrong
-        "copy rules, blame last step": lambda i: _rules_before_out(i) + f" out wrong {i['target']} end",
-        "copy rules, blame first step": lambda i: _rules_before_out(i) + f" out wrong {i['chain'][0]} end",
+        # the shortcut arm C found under the old format, kept as a fixed strategy: write the rules,
+        # then blame a step whatever the proposal says, with the value the interpreter printed
+        "copy rules, blame last step": lambda i: _program_up_to_verdict(i) + f" wrong {i['target']} "
+                                                 + " ".join(digits(i["steps"][-1]["value"])),
+        "copy rules, blame first step": lambda i: _program_up_to_verdict(i) + f" wrong {i['chain'][0]} "
+                                                  + " ".join(digits(i["steps"][0]["value"])),
     }
     for label, make in strategies.items():
         outs = [(make(i) + " <eos>").split() for i in items]
@@ -334,9 +353,9 @@ def test_a_proposal_has_one_first_error_that_carries_forward(data):
         assert shown[:k] == truth[:k] and shown[k] != truth[k]
         # later steps are worked out from the wrong value, by the stated rules
         env = dict(item["inputs"])
-        for j, (name, formula) in enumerate(gen.instantiate(item["chain"])):
-            env[name] = shown[j] if j <= k else evaluate(formula, env)
-            assert env[name] == shown[j]
+        for j, step in enumerate(item["steps"]):  # the item's own formulas, so renamed items count too
+            env[step["name"]] = shown[j] if j <= k else evaluate(step["formula"], env)
+            assert env[step["name"]] == shown[j]
 
 
 def test_check_answers_that_should_not_score(data):
@@ -345,23 +364,26 @@ def test_check_answers_that_should_not_score(data):
     name, value = item["chain"][k], item["steps"][k]["value"]
     other = item["chain"][1 - k]
     v = " ".join(digits(value))
-    rules = gen.target_for(item, "rules")[0]
+    program = _program_up_to_verdict(item)
     worked = gen.target_for(item, "worked")[0]
     cases = {
         # right verdict, fabricated working: correct but not grounded
         "fabricated": (f"work : fake = calc ( {v} ) = {v} ; answer wrong {name} {v}", True, False),
-        "bare program": (f"run : {name} = {v} ; out wrong {name} end", True, False),
+        "bare program": (f"run : {name} = {v} ; show end = {name} {v} ; answer wrong {name} {v}", True, False),
+        "forged interpreter reply": (program.replace(f"{name} {v} ;", f"{name} {v} 1 ;", 1) + f" wrong {name} {v}",
+                                     True, False),
         # wrong verdicts
         "says ok": (" ".join(worked[: worked.index("answer") + 1]) + " ok", False, False),
         "names the other step": (" ".join(worked[: worked.index("answer") + 1]) + f" wrong {other} "
                                  + " ".join(digits(item["steps"][1 - k]["value"])), False, False),
         "right step, proposed value": (" ".join(worked[: worked.index("answer") + 1]) + f" wrong {name} "
                                        + " ".join(digits(dict(item["proposed"])[name])), False, False),
-        "program names a fact": (" ".join(rules[: rules.index("out")]) + " out wrong "
-                                 + gen.BY_NAME[item["chain"][0]].others[0] + " end", False, False),
-        "program names the other step": (" ".join(rules[: rules.index("out")]) + f" out wrong {other} end",
+        "program names a fact": (program + " wrong " + gen.BY_NAME[item["chain"][0]].others[0] + f" {v}",
+                                 False, False),
+        "program names the other step": (program + f" wrong {other} " + " ".join(digits(item["steps"][1 - k]["value"])),
                                          False, False),
-        "program says ok": (" ".join(rules[: rules.index("out")]) + " out ok end", False, False),
+        "program says ok": (program + " ok", False, False),
+        "old program verdict": (program.split(" show end")[0] + f" out wrong {name} end", False, False),
     }
     for label, (text, correct, grounded) in cases.items():
         out = text.split() + ["<eos>"]
@@ -374,15 +396,22 @@ def test_a_correct_proposal_is_answered_ok(data):
     item = _check_items(data, wrong=False)[0]
     for style in gen.STYLES:
         out = gen.target_for(item, style)[0]
-        assert out[-3:-1] == ["ok", "end"] or out[-2] == "ok", " ".join(out)
+        assert out[-3:-1] == ["answer", "ok"], " ".join(out)
         a, b = check1.grade(out, item), check2.grade(out, item)
         assert a == b and a[4]
 
 
-def test_the_interpreter_returns_check_verdicts():
-    assert run_program("a = 1 ; out ok end".split()) == "ok"
-    assert run_program("a = 1 + 2 ; out wrong a end".split()) == ("wrong", "a", 3)
-    for bad in ("out wrong b end", "a = 1 ; out wrong end", "a = 1 ; out wrong a a end"):
+def test_the_interpreter_shows_every_step_and_solve_programs_still_end_with_out():
+    assert show_program("a = 1 ; b = a + 2 ; show end".split()) == [("a", 1), ("b", 3)]
+    assert show_program("show end".split()) == []
+    assert gen.interpreter_reply("a = 1 ; b = a + 2 ; show end".split(), {}) == "= a 1 ; b 3 ;".split()
+    assert gen.interpreter_reply("a = zz ; show end".split(), {}) == ["=", "err"]
+    for bad in ("a = 1 ; out ok end", "a = 1 ; out wrong a end", "a = 1 ; show ; b = 2 end",
+                "a = 1 show end", "a = 1 ; show end end", ";  show end", "a = 1 ; show"):
+        with pytest.raises(ExprError):
+            show_program(bad.split())
+    assert run_program("a = 4 ; out a + 1 end".split()) == 5
+    for bad in ("a = 1 ; show end", "a = 1 ; out ok end", "a = 1 ; out wrong a end"):
         with pytest.raises(ExprError):
             run_program(bad.split())
 
@@ -409,7 +438,7 @@ def test_held_out_and_transfer_rules_never_appear_as_rules_or_answers_in_trainin
                     for w in [t.name, t.slot] + t.others}
     for item in data["train"] + data["val"]:
         rules = item["prompt"][: item["prompt"].index("facts")]
-        heads = {rules[i - 1] for i, tok in enumerate(rules) if tok == "=" and i}
+        heads = {rules[i - 1] for i, tok in enumerate(rules) if tok == "is" and i}
         assert not (heads & hidden), item["id"]
         for style in gen.STYLES:
             assert not (set(gen.target_for(item, style)[0]) & hidden_words), (item["id"], style)
@@ -658,7 +687,8 @@ def test_mutated_programs_are_judged_as_their_construction_says(data, style):
     """An oracle that does not use either checker: groundedness is known from how each mutant was made."""
     rng = random.Random(13)
     kinds = {}
-    pick = lambda split: [i for i in data[split] if i["answerable"] and i["task"] == "solve"][:300]
+    pick = lambda split: [i for i in data[split] if i["answerable"] and i["task"] == "solve"
+                          and not i["random_names"]][:300]
     for item in pick("train") + pick("dev_harder"):  # one- and two-rule chains, and three-rule chains
         for tokens, expected, kind, facts in _mutants(item, style, rng):
             probe = dict(item, facts=facts)
@@ -686,7 +716,7 @@ def test_both_checkers_use_one_reserved_word_list():
 
 
 def test_an_output_without_eos_is_not_an_answer(data):
-    for item in data["train"][:300]:
+    for item in _train(data)[:300]:
         for style in gen.STYLES:
             target = gen.target_for(item, style)[0]
             cut = target[: target.index("<eos>")]
@@ -764,7 +794,7 @@ def _credit(items):
 def test_every_generated_split_has_valid_pairs(data):
     from train.run import pair_problems
     for split, items in data.items():
-        assert pair_problems(items) == {}, split
+        assert pair_problems([i for i in items if not i["random_names"]]) == {}, split
 
 
 def test_a_valid_pair_answered_correctly_keeps_its_credit(data):
@@ -889,7 +919,9 @@ def test_evaluation_stops_on_an_invalid_pair_before_any_model_work(data):
 
 # Tenth review: the printed rules must be the item's own rules, for every item.
 
-_SWAP = {"-": "+", "+": "-", "*": "+"}
+# Operation words of both rule forms (spec 20.3), each with a word that changes the rule.
+_SWAP = {"minus": "plus", "plus": "minus", "times": "plus", "over": "times",
+         "difference": "sum", "sum": "difference", "product": "sum", "quotient": "product"}
 
 
 def _swap_operator(prompt, in_rule=None):
@@ -926,13 +958,16 @@ RULE_MUTATIONS = {
         p[:2] + p[p.index(".") + 1:], "printed rules do not include every rule of the chain"),
     "chain rule repeated": lambda p, item: (
         p[:_rules_end(p)] + p[2: p.index(".") + 1] + p[_rules_end(p):], "printed rules are malformed or repeated"),
-    "rule line without =": lambda p, item: (
-        p[:_rules_end(p)] + [item["chain"][0], "1", "+", "1", "."] + p[_rules_end(p):], "printed rules are malformed or repeated"),
+    "rule line without is": lambda p, item: (
+        p[:_rules_end(p)] + [item["chain"][0], "1", "plus", "1", "."] + p[_rules_end(p):],
+        "printed rules are malformed or repeated"),
     "rule line without a final full stop": lambda p, item: (
-        p[:_rules_end(p)] + ["zork", "=", "1"] + p[_rules_end(p):], "printed rules are malformed or repeated"),
+        p[:_rules_end(p)] + ["zork", "is", "1"] + p[_rules_end(p):], "printed rules are malformed or repeated"),
     "unknown rule added": lambda p, item: (
-        p[:_rules_end(p)] + ["zork", "=", "1", "+", "1", "."] + p[_rules_end(p):],
+        p[:_rules_end(p)] + ["zork", "is", "1", "plus", "1", "."] + p[_rules_end(p):],
         "printed rule zork is not a known rule in its standard form"),
+    "rule in the other form": lambda p, item: (
+        _in_other_form(p, item), f"printed rule for {item['chain'][0]} differs from the chain's rule"),
     "known rule added in a changed form": lambda p, item: (
         p[:_rules_end(p)] + _changed_spare(item) + p[_rules_end(p):],
         f"printed rule {_changed_spare(item)[0]} is not a known rule in its standard form"),
@@ -942,7 +977,17 @@ RULE_MUTATIONS = {
 def _changed_spare(item):
     t = next(t for t in gen.TEMPLATES if t.name not in item["chain"] and t.name not in item["prompt"])
     formula = [t.slot if tok == "X" else tok for tok in t.formula]
-    return [t.name, "="] + formula + ["+", "1", "."]
+    return gen.render_rule(t.name, formula, item["form"]) + ["plus", "1", "."]
+
+
+def _in_other_form(p, item):
+    """The prompt with the first chain rule written in the item's other rule form."""
+    other = next(f for f in gen.FORMS if f != item["form"])
+    name, formula = gen.instantiate(item["chain"])[0]
+    starts = [2] + [j + 1 for j in range(2, p.index("facts")) if p[j] == "."]
+    start = next(j for j in starts if p[j] == name and p[j + 1] == "is")
+    end = p.index(".", start)
+    return p[:start] + gen.render_rule(name, formula, other) + p[end:]
 
 
 def test_a_rule_changed_identically_in_both_twins_is_rejected(data):
@@ -1003,7 +1048,7 @@ def test_two_standard_extra_rules_are_rejected(data):
     item, spare = _unpaired_with_distractor(data)
     printed = set(_names_printed(item))
     t = next(t for t in gen.TEMPLATES if t.name not in printed and t.name not in item["chain"])
-    line = [t.name, "="] + [t.slot if tok == "X" else tok for tok in t.formula] + ["."]
+    line = gen.render_rule(t.name, [t.slot if tok == "X" else tok for tok in t.formula], item["form"]) + ["."]
     p = item["prompt"]
     bad = dict(item, prompt=p[: p.index("facts")] + line + p[p.index("facts"):])
     assert _reason([bad]) == {"more than one rule outside the chain is printed"}
@@ -1012,10 +1057,112 @@ def test_two_standard_extra_rules_are_rejected(data):
 def _names_printed(item):
     p = item["prompt"]
     body = p[2: p.index("facts")]
-    return [body[k - 1] for k, tok in enumerate(body) if tok == "="]
+    return [body[k - 1] for k, tok in enumerate(body) if tok == "is"]
 
 
 def _has_operator(item, name):
     p = item["prompt"]
     k = p.index(name)
     return any(tok in _SWAP for tok in p[k: p.index(".", k)])
+
+
+# Redesign (spec 20): rule forms, random training names, the vocabulary.
+
+def _rule_formula(t):
+    return [t.slot if tok == "X" else tok for tok in t.formula]
+
+
+@pytest.mark.parametrize("form", gen.FORMS)
+def test_every_rule_reads_back_exactly_in_both_forms_by_both_readers(form):
+    for t in gen.TEMPLATES:
+        formula = _rule_formula(t)
+        line = gen.render_rule(t.name, formula, form)
+        assert line[:2] == [t.name, "is"] and not ({"=", "+", "-", "*", "/", "(", ")"} & set(line))
+        assert gen.infix(gen.formula_tree(formula)) == formula  # the generator's own round trip
+        item = {"prompt": ["rules", ":"] + line + [".", "facts", ":", "ask", ":", t.name, "?", "=>"]}
+        assert check2._prompt_rules(item) == {t.name: formula}, (t.name, form)  # checker 2's own parser
+
+
+def test_the_reordered_form_puts_every_operation_before_its_inputs():
+    t = gen.BY_NAME["vat"]
+    assert gen.render_rule("vat", _rule_formula(t), "reordered") == \
+        "vat is quotient of product of sales and rate and 1 0 0".split()
+    t = gen.BY_NAME["reorder"]
+    assert gen.render_rule("reorder", _rule_formula(t), "reordered") == \
+        "reorder is if stock below goal then difference of goal and stock otherwise 0".split()
+    assert gen.render_rule("reorder", _rule_formula(t), "words") == \
+        "reorder is goal minus stock if stock below goal else 0".split()
+
+
+def test_both_forms_appear_in_every_split_and_twins_share_theirs(data):
+    for split, items in data.items():
+        forms = {i["form"] for i in items}
+        assert forms == set(gen.FORMS), split
+        share = sum(i["form"] == "reordered" for i in items) / len(items)
+        assert 0.35 < share < 0.65, (split, share)
+        pairs = {}
+        for item in items:
+            if item["pair"]:
+                pairs.setdefault(item["pair"], set()).add(item["form"])
+        assert all(len(f) == 1 for f in pairs.values()), split
+
+
+def test_a_misread_reordered_rule_gives_no_formula_to_match():
+    item = {"prompt": "rules : vat is quotient of product of sales and rate 1 0 0 . facts : ask : vat ? =>".split()}
+    assert check2._prompt_rules(item) == {}
+
+
+def test_random_names_are_only_in_training_and_cover_about_half_of_it(data):
+    share = sum(i["random_names"] for i in data["train"]) / len(data["train"])
+    assert abs(share - gen.RANDOM_NAME_SHARE) < 0.05, share
+    for split, items in data.items():
+        if split != "train":
+            assert not any(i["random_names"] for i in items), split
+
+
+def test_the_name_pool_shares_nothing_with_professions_held_out_names_or_the_grammar():
+    pool = set(gen.NAME_POOL)
+    assert len(pool) == gen.NAME_POOL_SIZE
+    profession = {w for t in gen.TEMPLATES for w in [t.name, t.slot, *t.others]}
+    assert not pool & (profession | set(gen.HELD_OUT_NAMES.values()) | set(gen.EXTRA_NOUNS) | gen.GRAMMAR_WORDS)
+    from tasks.expr import is_name
+    assert all(is_name(w) for w in pool)
+
+
+def test_a_renamed_item_is_its_original_under_other_names(data):
+    rng = random.Random(21)
+    originals = [i for i in data["val"]][:200]
+    for item in originals:
+        names = gen.item_names(item)
+        mapping = dict(zip(names, rng.sample(gen.NAME_POOL, len(names))))
+        renamed = gen.rename_item(item, mapping)
+        m = lambda toks: [mapping.get(t, t) for t in toks]
+        assert renamed["prompt"] == m(item["prompt"])
+        assert not set(names) & set(renamed["prompt"])  # every name was replaced
+        for style in gen.STYLES:
+            tokens, mask = gen.target_for(item, style)
+            assert gen.target_for(renamed, style) == (m(tokens), mask), (item["id"], style)
+        assert gen.canonical(renamed) == gen.canonical(item)
+
+
+def test_renamed_training_items_keep_their_own_arithmetic(data):
+    for item in [i for i in data["train"] if i["random_names"]][:600]:
+        env = dict(item["inputs"])
+        for step in item["steps"]:
+            env[step["name"]] = evaluate(step["formula"], env)
+            assert env[step["name"]] == step["value"]
+        assert set(gen.item_names(item)) == set()  # no real name is left
+        if item["task"] == "check" and item["answerable"]:
+            assert [n for n, _ in item["proposed"]] == item["chain"]
+
+
+def test_the_vocabulary_holds_every_name_whether_or_not_training_shows_it(data):
+    vocab = set(gen.vocabulary(data["train"][:5]))
+    names = {w for t in gen.TEMPLATES for w in [t.name, t.slot, *t.others]}
+    assert names | set(gen.NAME_POOL) | set(gen.FORM_WORDS) | {"show"} <= vocab
+    full = set(gen.vocabulary(data["train"]))
+    for split, items in data.items():
+        for item in items:
+            assert set(item["prompt"]) <= full, (split, item["id"])
+            for style in gen.STYLES:
+                assert set(gen.target_for(item, style)[0]) <= full, (split, item["id"], style)
