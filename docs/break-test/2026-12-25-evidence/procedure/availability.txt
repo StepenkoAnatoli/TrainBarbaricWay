@@ -1,0 +1,7 @@
+# availability checks, rerun 2026-12-27T05:48:39Z; the checks of 2026-12-25 were not kept
+$ ls -d "$HOME/.agents/fetchproof" (the kit's deployed location)
+ls: cannot access '/root/.agents/fetchproof': No such file or directory
+$ find / -maxdepth 4 -type d -iname "*fetchproof*" -not -path "/proc/*" (a checkout of the kit anywhere near the top)
+# exit 1 (no lines: none found)
+$ command -v pip-audit safety osv-scanner
+# exit 1 (no lines: none installed)

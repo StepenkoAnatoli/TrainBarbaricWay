@@ -46,6 +46,10 @@ Kept, in `procedure/`:
   torch choosing AVX-512 kernels.
 - `static-checks.txt`: the searches for environment reads and network calls in the code at `d21bbcf`, and the locales and
   timezones installed, rerun on 2026-12-27; the run of 2026-12-25 was not kept.
+- `availability.txt`: whether the Fetchproof kit and any dependency-audit tool were present, rechecked on 2026-12-27
+  (neither was); the checks of 2026-12-25 were not kept.
+- `audit.txt`: probe 12, run on 2026-12-27 with pip-audit installed into a separate venv: the head's and the fix's
+  `requirements.txt`, the environment the suite ran in, and whether the flagged packages are in the project's tree.
 - `github-pr6-read.txt`: a read of PR #6 from GitHub on 2026-12-27, made for this index: head `d21bbcf`, base `b4adb3b`,
   last updated 2026-12-25T13:00:48Z, which is before the break test began (13:14 UTC that day).
 
