@@ -1,0 +1,8 @@
+{
+  "note": "Compute-optimal sweep of arm M on CPU (Chinchilla-style IsoFLOP). The frozen core is the smoke core's shape. Only the module's size changes. At each budget C = N x D (trainable parameters x training tokens), every module size N trains on D = C / N tokens. A bigger training pool than smoke, so the largest run sees each item about once.",
+  "base_scale": "smoke",
+  "overrides": {"n_train": 400000, "n_val": 300, "warmup": 20},
+  "module_params": [80000, 160000, 320000, 640000],
+  "budgets_nd": [2.4e11, 7.2e11, 2.16e12],
+  "seeds": [0, 1]
+}

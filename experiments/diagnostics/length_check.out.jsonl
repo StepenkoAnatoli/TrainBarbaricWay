@@ -1,0 +1,4 @@
+{"run": "smoke M seed0", "train_longest": 122, "dev_harder": {"within": "0/35", "beyond": "0/65"}, "dev_seen": {"within": "26/100", "beyond": "0/0"}, "dev_combo": {"within": "3/100", "beyond": "0/0"}}
+{"run": "smoke C seed0", "train_longest": 114, "dev_harder": {"within": "1/68", "beyond": "0/32"}, "dev_seen": {"within": "55/100", "beyond": "0/0"}, "dev_combo": {"within": "20/100", "beyond": "0/0"}}
+{"run": "sweep M 160k seed1", "train_longest": 122, "dev_harder": {"within": "0/35", "beyond": "0/65"}, "dev_seen": {"within": "39/100", "beyond": "0/0"}, "dev_combo": {"within": "21/100", "beyond": "0/0"}}
+{"run": "sweep M 80k seed1", "train_longest": 122, "dev_harder": {"within": "0/35", "beyond": "0/65"}, "dev_seen": {"within": "43/100", "beyond": "0/0"}, "dev_combo": {"within": "13/100", "beyond": "0/0"}}

@@ -43,10 +43,24 @@ def git_commit():
 
 
 def atomic_write_text(path, text):
+    """Write a file whole or not at all. Each call writes its own temporary file in the same
+    folder, so several processes writing the same path never touch each other's half-written
+    file; the last complete write wins."""
+    import tempfile
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text)
-    os.replace(tmp, path)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+        os.chmod(tmp, 0o644)  # mkstemp makes the file private; keep the usual permissions
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 class LedgerDamaged(RuntimeError):
