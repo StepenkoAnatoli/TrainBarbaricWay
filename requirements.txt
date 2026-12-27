@@ -1,0 +1,4 @@
+# CPU build of PyTorch is enough for everything in this repository so far:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.2
+pytest>=8
