@@ -1,0 +1,7 @@
+# machine, read 2026-12-27T05:39:36Z for this index; the machine at the time of each run was not recorded
+nproc: 2
+model name	: Intel(R) Xeon(R) Processor @ 2.30GHz
+avx512f in /proc/cpuinfo flags: 1
+kernel: Linux 6.18.44-fc-v5796
+gpu: none found (/dev/nvidia*)
+user: root (uid 0)

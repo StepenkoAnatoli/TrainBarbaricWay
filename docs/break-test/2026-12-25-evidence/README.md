@@ -3,8 +3,9 @@
 The raw output of each run cited in `../2026-12-25.md`, copied unchanged. Paths inside the logs are the
 session's scratch directory (`/root/bt`) and are not meaningful elsewhere. Each folder holds what that run
 produced: `gate.log` (each gate step and its exit status), `test.log` (pytest's output), `junit.xml`
-(one entry per test, with its time and any failure), the toolchain and install logs, and `exit.txt`
-(the gate's exit status and the UTC time it ended).
+(one entry per test, with its time and any failure), the toolchain logs, and `exit.txt`
+(the gate's exit status and the UTC time it ended). The install step's own log is not here: it was empty in every run
+(pip, run with `-q`, prints nothing on success), and the step's exit status is in `gate.log` (`### install rc=0`).
 
 | Folder | Run | Commit | Report row |
 |--------|-----|--------|------------|
@@ -40,6 +41,9 @@ Kept, in `procedure/`:
 - `gate.sh`, `contain.sh`, `probe-c.sh`, `lo-up.py`: the scripts that ran the full runs, as they were at the end of the
   run. They show what each run was meant to do (a new temporary directory per run, `CI=true`, the byte-code cache outside
   the clone, each run as process 1 of a new PID namespace). They are the procedure, not a record that it was followed.
+- `machine.txt`: the machine as read on 2026-12-27 (2 cores, an Intel Xeon with AVX-512, no GPU, running as root). The
+  machine at the time of each run was not recorded; for the counterexample run, `counterexamples/ce2.log` (H7) shows
+  torch choosing AVX-512 kernels.
 - `github-pr6-read.txt`: a read of PR #6 from GitHub on 2026-12-27, made for this index: head `d21bbcf`, base `b4adb3b`,
   last updated 2026-12-25T13:00:48Z, which is before the break test began (13:14 UTC that day).
 
@@ -51,4 +55,12 @@ Not kept (the checks were made in the session and their output was not saved):
 - that each home directory was new and empty before its run;
 - the record of the checkout as it was at the start (its file list and its hooks and configuration) and the comparisons
   with it that found it unchanged;
-- the comparison of each run's executed tests with baseline run 1, other than what each `junit.xml` lets anyone redo.
+- the comparison of each run's executed tests with baseline run 1, other than what each `junit.xml` lets anyone redo;
+- that `CI=true` was set in each run: `gate.sh` sets it unless the caller set `CI` already, and only probe C's environment
+  was saved (`p-c/probe-c.out`);
+- the machine at the time of each run (see `machine.txt` for what was read later);
+- the cause of each interruption: the session reported an environment restart for baseline run 2 and the first final gate
+  on `09b3401`, and its background time limit for the first counterexample run; those notices were not saved, and the
+  logs show only that each run stopped without an exit status;
+- the contract reviewer's run: its hand-off folder, its own output beyond `hypotheses.md`, and the check that it changed
+  nothing outside its folder except `/tmp/h_probe.py`, which it wrote and deleted (seen in its transcript, not saved).
