@@ -1,0 +1,149 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /root/bt/logs/base1/venv/bin/python
+rootdir: /root/bt
+plugins: platformdirs-4.13.5, anyio-4.15.1
+collecting ... collected 14 items
+
+../../counterexamples/test_counterexamples.py::test_H2a_final_commitment_cannot_be_changed_after_training FAILED [  7%]
+../../counterexamples/test_counterexamples.py::test_H2b_gate_threshold_is_bound_to_the_training_fingerprint FAILED [ 14%]
+../../counterexamples/test_counterexamples.py::test_H3_a_grading_edit_during_scoring_is_not_stamped_as_current FAILED [ 21%]
+../../counterexamples/test_counterexamples.py::test_H1_a_long_process_does_not_stamp_a_later_run_with_an_edited_files_fingerprint FAILED [ 28%]
+../../counterexamples/test_counterexamples.py::test_H4_final_exams_are_not_opened_a_second_time FAILED [ 35%]
+../../counterexamples/test_counterexamples.py::test_H5_rescoring_back_to_the_old_grading_leaves_a_usable_ledger FAILED [ 42%]
+../../counterexamples/test_counterexamples.py::test_H6_two_writers_of_one_checkpoint_folder_leave_a_readable_checkpoint FAILED [ 50%]
+../../counterexamples/test_counterexamples.py::test_H8_a_swapped_core_is_refused_by_the_exam FAILED [ 57%]
+../../counterexamples/test_counterexamples.py::test_H10_an_interrupted_arm_resumes_to_the_same_weights PASSED [ 64%]
+../../counterexamples/test_counterexamples.py::test_H11_sweep_points_never_share_a_name FAILED [ 71%]
+../../counterexamples/test_counterexamples.py::test_H12_the_exam_runs_no_code_from_a_checkpoint_file FAILED [ 78%]
+../../counterexamples/test_counterexamples.py::test_H13_a_new_secret_is_never_readable_by_others FAILED [ 85%]
+../../counterexamples/test_counterexamples.py::test_H14_a_sweep_for_a_seed_it_does_not_have_fails FAILED [ 92%]
+../../counterexamples/test_counterexamples.py::test_H7_weights_do_not_depend_on_the_cpu_kernels_chosen FAILED [100%]
+
+=================================== FAILURES ===================================
+__________ test_H2a_final_commitment_cannot_be_changed_after_training __________
+../../counterexamples/test_counterexamples.py:84: in test_H2a_final_commitment_cannot_be_changed_after_training
+    pytest.fail(f"REPRODUCED: exams under a commitment chosen after training opened for {len(opened)} runs "
+E   Failed: REPRODUCED: exams under a commitment chosen after training opened for 6 runs (rescored 6, refused 0); weights unchanged
+_________ test_H2b_gate_threshold_is_bound_to_the_training_fingerprint _________
+../../counterexamples/test_counterexamples.py:96: in test_H2b_gate_threshold_is_bound_to_the_training_fingerprint
+    assert not same, f"REPRODUCED: the training fingerprint does not change with {same}"
+E   AssertionError: REPRODUCED: the training fingerprint does not change with ['gate_score', 'transfer_margin', 'final_commitment']
+E   assert not ['gate_score', 'transfer_margin', 'final_commitment']
+_______ test_H3_a_grading_edit_during_scoring_is_not_stamped_as_current ________
+../../counterexamples/test_counterexamples.py:128: in test_H3_a_grading_edit_during_scoring_is_not_stamped_as_current
+    assert lines["EVAL_FP"] != lines["FP_NOW"], \
+E   AssertionError: REPRODUCED: the result is stamped with the evaluation fingerprint of the file edited after scoring
+E   assert '0aae33e21a0a8941' != '0aae33e21a0a8941'
+_ test_H1_a_long_process_does_not_stamp_a_later_run_with_an_edited_files_fingerprint _
+../../counterexamples/test_counterexamples.py:160: in test_H1_a_long_process_does_not_stamp_a_later_run_with_an_edited_files_fingerprint
+    assert lines["STAMPED"] == lines["LOADED"], \
+E   AssertionError: REPRODUCED: the second run carries the edited file's hash, not the hash of the code that trained it
+E   assert 'f5b1355ee89d7bc3' == '4f1d2c6353ac4b42'
+E     
+E     - 4f1d2c6353ac4b42
+E     + f5b1355ee89d7bc3
+_______________ test_H4_final_exams_are_not_opened_a_second_time _______________
+../../counterexamples/test_counterexamples.py:181: in test_H4_final_exams_are_not_opened_a_second_time
+    pytest.fail(f"REPRODUCED: the final exams opened a second time; exam ledger now has {len(lines)} records")
+E   Failed: REPRODUCED: the final exams opened a second time; exam ledger now has 12 records
+_______ test_H5_rescoring_back_to_the_old_grading_leaves_a_usable_ledger _______
+../../counterexamples/test_counterexamples.py:198: in test_H5_rescoring_back_to_the_old_grading_leaves_a_usable_ledger
+    run_exams("tiny", out, budget_by="tokens", secret_file=secret_file)
+train/exam.py:194: in run_exams
+    chosen = _evidence(out, scale, budget_by, cfg, data, source)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/exam.py:159: in _evidence
+    raise EvidenceMismatch(f"the ledger record for {c['result']['run_id']} differs from its result.json")
+E   train.exam.EvidenceMismatch: the ledger record for tiny-seed0-A differs from its result.json
+
+During handling of the above exception, another exception occurred:
+../../counterexamples/test_counterexamples.py:201: in test_H5_rescoring_back_to_the_old_grading_leaves_a_usable_ledger
+    pytest.fail(f"REPRODUCED: {type(exc).__name__}: {exc}; rescore back to A gave {len(second[0])} rescored, "
+E   Failed: REPRODUCED: EvidenceMismatch: the ledger record for tiny-seed0-A differs from its result.json; rescore back to A gave 6 rescored, and a further rescore says 6 current, 0 rescored
+___ test_H6_two_writers_of_one_checkpoint_folder_leave_a_readable_checkpoint ___
+../../counterexamples/test_counterexamples.py:251: in test_H6_two_writers_of_one_checkpoint_folder_leave_a_readable_checkpoint
+    assert not errors and readable is not None, f"REPRODUCED: {errors}; files left: {sorted(x.name for x in folder.iterdir())}"
+E   AssertionError: REPRODUCED: {'B': "FileNotFoundError: [Errno 2] No such file or directory: '/root/bt/tmp/3nkfql/pt/test_H6_two_writers_of_one_che0/ckpt/tmp.pt' -> '/root/bt/tmp/3nkfql/pt/test_H6_two_writers_of_one_che0/ckpt/latest.pt'", 'latest.pt': 'missing or unreadable: FileNotFoundError'}; files left: ['prev.pt']
+E   assert (not {'B': "FileNotFoundError: [Errno 2] No such file or directory: '/root/bt/tmp/3nkfql/pt/test_H6_two_writers_of_one_che0/ckpt/tmp.pt' -> '/root/bt/tmp/3nkfql/pt/test_H6_two_writers_of_one_che0/ckpt/latest.pt'", 'latest.pt': 'missing or unreadable: FileNotFoundError'})
+________________ test_H8_a_swapped_core_is_refused_by_the_exam _________________
+../../counterexamples/test_counterexamples.py:269: in test_H8_a_swapped_core_is_refused_by_the_exam
+    pytest.fail(f"REPRODUCED: the exams opened for {len(opened)} runs on a core none of them was trained with")
+E   Failed: REPRODUCED: the exams opened for 6 runs on a core none of them was trained with
+___________________ test_H11_sweep_points_never_share_a_name ___________________
+../../counterexamples/test_counterexamples.py:301: in test_H11_sweep_points_never_share_a_name
+    assert len(names) == len(set(names)), f"REPRODUCED: two points share the name {names}"
+E   AssertionError: REPRODUCED: two points share the name ['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k']
+E   assert 2 == 1
+E    +  where 2 = len(['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k'])
+E    +  and   1 = len({'sweepM-c1.00e09-n80k'})
+E    +    where {'sweepM-c1.00e09-n80k'} = set(['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k'])
+____________ test_H12_the_exam_runs_no_code_from_a_checkpoint_file _____________
+../../counterexamples/test_counterexamples.py:323: in test_H12_the_exam_runs_no_code_from_a_checkpoint_file
+    assert not marker.exists(), "REPRODUCED: loading the checkpoint ran code from it"
+E   AssertionError: REPRODUCED: loading the checkpoint ran code from it
+E   assert not True
+E    +  where True = exists()
+E    +    where exists = PosixPath('/root/bt/tmp/3nkfql/pt/test_H12_the_exam_runs_no_code0/MARKER-code-ran').exists
+______________ test_H13_a_new_secret_is_never_readable_by_others _______________
+../../counterexamples/test_counterexamples.py:346: in test_H13_a_new_secret_is_never_readable_by_others
+    assert not (seen.get("content") and int(seen["mode_before_chmod"], 8) & 0o044), \
+E   AssertionError: REPRODUCED: the secret was written readable by others first ({'mode_before_chmod': '0o644', 'content': True})
+E   assert not (True and (420 & 36))
+E    +  where True = <built-in method get of dict object at 0x7fc9129a3c40>('content')
+E    +    where <built-in method get of dict object at 0x7fc9129a3c40> = {'mode_before_chmod': '0o644', 'content': True}.get
+E    +  and   420 = int('0o644', 8)
+______________ test_H14_a_sweep_for_a_seed_it_does_not_have_fails ______________
+../../counterexamples/test_counterexamples.py:359: in test_H14_a_sweep_for_a_seed_it_does_not_have_fails
+    assert proc.returncode != 0, f"REPRODUCED: {' '.join(extra)} exited 0 having trained {len(trained)} points"
+E   AssertionError: REPRODUCED: --seed 5 exited 0 having trained 0 points
+E   assert 0 != 0
+E    +  where 0 = CompletedProcess(args=['/root/bt/logs/base1/venv/bin/python', '-m', 'train.sweep', '--seed', '5', '--out', '/root/bt/tmp/3nkfql/pt/test_H14_a_sweep_for_a_seed_it0/o'], returncode=0, stdout='', stderr='').returncode
+___________ test_H7_weights_do_not_depend_on_the_cpu_kernels_chosen ____________
+../../counterexamples/test_counterexamples.py:395: in test_H7_weights_do_not_depend_on_the_cpu_kernels_chosen
+    assert outs["native"][0] == outs["default"][0], f"REPRODUCED: weights differ by CPU kernel choice: {outs}"
+E   AssertionError: REPRODUCED: weights differ by CPU kernel choice: {'native': ['56050748626aadc54e7cc76527c78e9135e17b09f3920b729b402eaa72266b24', 'AVX512'], 'default': ['57830699632410daffd9d6cda6a2fc0a7585fab8d1e73f5056e65f3af761d02c', 'DEFAULT']}
+E   assert '56050748626a...02eaa72266b24' == '578306996324...65f3af761d02c'
+E     
+E     - 57830699632410daffd9d6cda6a2fc0a7585fab8d1e73f5056e65f3af761d02c
+E     + 56050748626aadc54e7cc76527c78e9135e17b09f3920b729b402eaa72266b24
+------------------ generated xml file: /root/bt/logs/ce2.xml -------------------
+=========================== short test summary info ============================
+FAILED ../../counterexamples/test_counterexamples.py::test_H2a_final_commitment_cannot_be_changed_after_training - Failed: REPRODUCED: exams under a commitment chosen after training opened for 6 runs (rescored 6, refused 0); weights unchanged
+FAILED ../../counterexamples/test_counterexamples.py::test_H2b_gate_threshold_is_bound_to_the_training_fingerprint - AssertionError: REPRODUCED: the training fingerprint does not change with ['gate_score', 'transfer_margin', 'final_commitment']
+assert not ['gate_score', 'transfer_margin', 'final_commitment']
+FAILED ../../counterexamples/test_counterexamples.py::test_H3_a_grading_edit_during_scoring_is_not_stamped_as_current - AssertionError: REPRODUCED: the result is stamped with the evaluation fingerprint of the file edited after scoring
+assert '0aae33e21a0a8941' != '0aae33e21a0a8941'
+FAILED ../../counterexamples/test_counterexamples.py::test_H1_a_long_process_does_not_stamp_a_later_run_with_an_edited_files_fingerprint - AssertionError: REPRODUCED: the second run carries the edited file's hash, not the hash of the code that trained it
+assert 'f5b1355ee89d7bc3' == '4f1d2c6353ac4b42'
+  
+  - 4f1d2c6353ac4b42
+  + f5b1355ee89d7bc3
+FAILED ../../counterexamples/test_counterexamples.py::test_H4_final_exams_are_not_opened_a_second_time - Failed: REPRODUCED: the final exams opened a second time; exam ledger now has 12 records
+FAILED ../../counterexamples/test_counterexamples.py::test_H5_rescoring_back_to_the_old_grading_leaves_a_usable_ledger - Failed: REPRODUCED: EvidenceMismatch: the ledger record for tiny-seed0-A differs from its result.json; rescore back to A gave 6 rescored, and a further rescore says 6 current, 0 rescored
+FAILED ../../counterexamples/test_counterexamples.py::test_H6_two_writers_of_one_checkpoint_folder_leave_a_readable_checkpoint - AssertionError: REPRODUCED: {'B': "FileNotFoundError: [Errno 2] No such file or directory: '/root/bt/tmp/3nkfql/pt/test_H6_two_writers_of_one_che0/ckpt/tmp.pt' -> '/root/bt/tmp/3nkfql/pt/test_H6_two_writers_of_one_che0/ckpt/latest.pt'", 'latest.pt': 'missing or unreadable: FileNotFoundError'}; files left: ['prev.pt']
+assert (not {'B': "FileNotFoundError: [Errno 2] No such file or directory: '/root/bt/tmp/3nkfql/pt/test_H6_two_writers_of_one_che0/ckpt/tmp.pt' -> '/root/bt/tmp/3nkfql/pt/test_H6_two_writers_of_one_che0/ckpt/latest.pt'", 'latest.pt': 'missing or unreadable: FileNotFoundError'})
+FAILED ../../counterexamples/test_counterexamples.py::test_H8_a_swapped_core_is_refused_by_the_exam - Failed: REPRODUCED: the exams opened for 6 runs on a core none of them was trained with
+FAILED ../../counterexamples/test_counterexamples.py::test_H11_sweep_points_never_share_a_name - AssertionError: REPRODUCED: two points share the name ['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k']
+assert 2 == 1
+ +  where 2 = len(['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k'])
+ +  and   1 = len({'sweepM-c1.00e09-n80k'})
+ +    where {'sweepM-c1.00e09-n80k'} = set(['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k'])
+FAILED ../../counterexamples/test_counterexamples.py::test_H12_the_exam_runs_no_code_from_a_checkpoint_file - AssertionError: REPRODUCED: loading the checkpoint ran code from it
+assert not True
+ +  where True = exists()
+ +    where exists = PosixPath('/root/bt/tmp/3nkfql/pt/test_H12_the_exam_runs_no_code0/MARKER-code-ran').exists
+FAILED ../../counterexamples/test_counterexamples.py::test_H13_a_new_secret_is_never_readable_by_others - AssertionError: REPRODUCED: the secret was written readable by others first ({'mode_before_chmod': '0o644', 'content': True})
+assert not (True and (420 & 36))
+ +  where True = <built-in method get of dict object at 0x7fc9129a3c40>('content')
+ +    where <built-in method get of dict object at 0x7fc9129a3c40> = {'mode_before_chmod': '0o644', 'content': True}.get
+ +  and   420 = int('0o644', 8)
+FAILED ../../counterexamples/test_counterexamples.py::test_H14_a_sweep_for_a_seed_it_does_not_have_fails - AssertionError: REPRODUCED: --seed 5 exited 0 having trained 0 points
+assert 0 != 0
+ +  where 0 = CompletedProcess(args=['/root/bt/logs/base1/venv/bin/python', '-m', 'train.sweep', '--seed', '5', '--out', '/root/bt/tmp/3nkfql/pt/test_H14_a_sweep_for_a_seed_it0/o'], returncode=0, stdout='', stderr='').returncode
+FAILED ../../counterexamples/test_counterexamples.py::test_H7_weights_do_not_depend_on_the_cpu_kernels_chosen - AssertionError: REPRODUCED: weights differ by CPU kernel choice: {'native': ['56050748626aadc54e7cc76527c78e9135e17b09f3920b729b402eaa72266b24', 'AVX512'], 'default': ['57830699632410daffd9d6cda6a2fc0a7585fab8d1e73f5056e65f3af761d02c', 'DEFAULT']}
+assert '56050748626a...02eaa72266b24' == '578306996324...65f3af761d02c'
+  
+  - 57830699632410daffd9d6cda6a2fc0a7585fab8d1e73f5056e65f3af761d02c
+  + 56050748626aadc54e7cc76527c78e9135e17b09f3920b729b402eaa72266b24
+================== 13 failed, 1 passed in 3925.81s (1:05:25) ===================
+exit 1

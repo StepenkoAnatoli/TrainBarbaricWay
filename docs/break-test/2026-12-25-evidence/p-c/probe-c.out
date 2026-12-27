@@ -1,0 +1,15 @@
+loopback ok
+offline, bare environment: CI=true HOME=/root/bt/layout.sh/none L=/root/bt/logs/p-c PATH=/usr/local/bin:/usr/bin:/bin PWD=/root/bt/p-c/clone SHLVL=1 _=/usr/bin/env 
+open files limit 256
+### commit d21bbcf61b6b21f713d6dce1119154c4b8e42f0d, 0 files changed, in /root/bt/p-c/clone
+### toolchain: python3 -c import sys, torch, numpy, pytest; print(sys.version); print('torch', torch.__version__, 'numpy', numpy.__version__, 'pytest', pytest.__version__)
+### toolchain rc=0
+### install: bash -c python3 -m venv --system-site-packages '/root/bt/logs/p-c/venv' && '/root/bt/logs/p-c/venv/bin/python' -m pip install -q --no-input --disable-pip-version-check -r requirements.txt
+### install rc=0
+### toolchain2: /root/bt/logs/p-c/venv/bin/python -c import sys, torch, pytest; print(sys.version); print('torch', torch.__version__, 'pytest', pytest.__version__)
+### toolchain2 rc=0
+### compile: /root/bt/logs/p-c/venv/bin/python -m compileall -q model tasks train tests experiments
+### compile rc=0
+### test: /root/bt/logs/p-c/venv/bin/python -m pytest tests -q -p no:cacheprovider -rfEs --basetemp=/root/bt/logs/p-c/tmp/pytest --junitxml=/root/bt/logs/p-c/junit.xml
+### test rc=0
+### gate rc=0
