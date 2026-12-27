@@ -46,8 +46,9 @@ Kept, in `procedure/`:
   torch choosing AVX-512 kernels.
 - `static-checks.txt`: the searches for environment reads and network calls in the code at `d21bbcf`, and the locales and
   timezones installed, rerun on 2026-12-27; the run of 2026-12-25 was not kept.
-- `availability.txt`: whether the Fetchproof kit and any dependency-audit tool were present, rechecked on 2026-12-27,
-  with the exact search scope (every mounted filesystem but tmpfs); the checks of 2026-12-25 were not kept.
+- `availability.txt`: rechecked on 2026-12-27: the Fetchproof kit searched for on every mounted filesystem but tmpfs
+  (matches: three skills' notes on the kit and this review's patch files; no checkout), and audit tools on `PATH` (none);
+  the checks of 2026-12-25 were not kept.
 - `audit-resolved.txt`: every package and version pip-audit resolved for the head's and the fix's requirements.
 - `dependency-tree.txt`: the recursive dependency tree of torch, numpy and pytest in the suite's environment, from installed
   metadata, with whether each package pip-audit flagged or skipped is in it.
