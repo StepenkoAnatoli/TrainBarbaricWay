@@ -44,6 +44,8 @@ Kept, in `procedure/`:
 - `machine.txt`: the machine as read on 2026-12-27 (2 cores, an Intel Xeon with AVX-512, no GPU, running as root). The
   machine at the time of each run was not recorded; for the counterexample run, `counterexamples/ce2.log` (H7) shows
   torch choosing AVX-512 kernels.
+- `static-checks.txt`: the searches for environment reads and network calls in the code at `d21bbcf`, and the locales and
+  timezones installed, rerun on 2026-12-27; the run of 2026-12-25 was not kept.
 - `github-pr6-read.txt`: a read of PR #6 from GitHub on 2026-12-27, made for this index: head `d21bbcf`, base `b4adb3b`,
   last updated 2026-12-25T13:00:48Z, which is before the break test began (13:14 UTC that day).
 
