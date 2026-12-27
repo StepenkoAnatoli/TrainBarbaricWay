@@ -1,0 +1,18 @@
+# commit d21bbcf61b6b21f713d6dce1119154c4b8e42f0d
+# python /root/bt/venv-readme/bin/python: /root/bt/venv-readme/lib/python3.13/site-packages/torch/_subclasses/functional_tensor.py:376: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+3.13.18 torch 2.16.0+cpu numpy ModuleNotFoundError: No module named 'numpy'
+# started 2026-12-27T04:40:13Z
+# command: /root/bt/venv-readme/bin/python -c import torch; from train.records import state_hash; print(state_hash({"w": torch.zeros(2)}))
+/root/bt/venv-readme/lib/python3.13/site-packages/torch/_subclasses/functional_tensor.py:376: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import torch; from train.records import state_hash; print(state_hash({"w": torch.zeros(2)}))
+                                                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/bt/ev-head/clone/train/records.py", line 23, in state_hash
+    digest.update(tensor.numpy().tobytes())
+                  ~~~~~~~~~~~~^^
+RuntimeError: Numpy is not available
+# exit 1
+# ended 2026-12-27T04:40:14Z

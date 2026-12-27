@@ -1,0 +1,8 @@
+# commit 09b340102879e35896ba9cde19732672b3bf2301
+# python /root/bt/venv-rand/bin/python: 3.13.18 torch 2.16.0+cpu numpy 2.5.3
+# started 2026-12-27T04:40:24Z
+# command: /root/bt/venv-rand/bin/python -m pytest /root/bt/counterexamples/test_counterexamples.py -q -p no:cacheprovider -p no:randomly -rfEs -k H11 or H14 --basetemp=/root/bt/tmp/evf
+..                                                                       [100%]
+2 passed, 12 deselected in 3.42s
+# exit 0
+# ended 2026-12-27T04:40:28Z

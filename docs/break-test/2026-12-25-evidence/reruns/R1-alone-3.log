@@ -1,0 +1,8 @@
+# commit d21bbcf61b6b21f713d6dce1119154c4b8e42f0d
+# python /root/bt/venv-rand/bin/python: 3.13.18 torch 2.16.0+cpu numpy 2.5.3
+# started 2026-12-27T04:44:29Z
+# command: /root/bt/venv-rand/bin/python -m pytest tests/test_train.py::test_training_never_evaluates_a_final_exam -q -p no:cacheprovider -p no:randomly -rfEs --basetemp=/root/bt/tmp/r1-3
+.                                                                        [100%]
+1 passed in 111.58s (0:01:51)
+# exit 0
+# ended 2026-12-27T04:46:22Z
