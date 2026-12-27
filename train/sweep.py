@@ -15,6 +15,7 @@ This file is not part of either fingerprint: it only chooses settings, and the
 settings are in every run's fingerprint.
 """
 import argparse
+import collections
 import json
 import math
 import subprocess
@@ -48,8 +49,7 @@ def points(sweep):
             cfg = dict(base, module_params=n, arm_tokens=int(round(nd / n)), seeds=sweep["seeds"],
                        note=f"sweep_m point: C={nd:.3g}, N={n}")
             out.append((point_name(nd, n), nd, n, cfg))
-    names = [o[0] for o in out]
-    twice = sorted({x for x in names if names.count(x) > 1})
+    twice = sorted(name for name, k in collections.Counter(o[0] for o in out).items() if k > 1)
     if twice:  # one name is one run folder and ledger: two points there would overwrite or block each other
         raise ValueError(f"sweep points share a name {twice}: give module sizes in different thousands "
                          f"and budgets that differ in their first three figures")
