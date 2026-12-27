@@ -2,6 +2,8 @@
 import json
 import math
 
+import pytest
+
 import torch
 
 from model.net import Core
@@ -232,3 +234,29 @@ def test_noisy_losses_still_give_exponents_near_the_truth():
             rows.append({"C": c, "N": n, "D": c / n, "seed": 0, "val_loss": loss * (1 + rng.gauss(0, 0.01))})
     m = sweep.fit_loss_model(rows)
     assert abs(m["alpha"] - alpha) < 0.15 and abs(m["beta"] - beta) < 0.15
+
+
+# --- break test 2026-12-25: H11 (point names) and H14 (a seed or budget the sweep lacks) ---
+
+def test_sweep_points_that_would_share_a_run_folder_are_refused():
+    cfg = {"base_scale": "tiny", "overrides": {}, "module_params": [80000, 80500], "budgets_nd": [1e9], "seeds": [0]}
+    with pytest.raises(ValueError, match="share a name"):
+        sweep.points(cfg)
+    same_budget = dict(cfg, module_params=[80000], budgets_nd=[1.0001e9, 1.0002e9])
+    with pytest.raises(ValueError, match="share a name"):
+        sweep.points(same_budget)
+    assert len(sweep.points(dict(cfg, module_params=[80000, 81000]))) == 2
+
+
+def test_a_seed_or_budget_the_sweep_lacks_is_an_error_not_an_empty_success(tmp_path):
+    import subprocess
+    import sys
+    with pytest.raises(sweep.NoPoints, match="seed 5"):
+        sweep.plan(5, 1, out=tmp_path)
+    with pytest.raises(sweep.NoPoints, match="budget"):
+        sweep.plan(0, 1, out=tmp_path, budget=1.23e45)
+    for extra in (["--seed", "5"], ["--seed", "0", "--budget", "1.23e45"]):
+        proc = subprocess.run([sys.executable, "-m", "train.sweep", *extra, "--out", str(tmp_path / "o")],
+                              cwd=common.ROOT, capture_output=True, text=True, timeout=600)
+        assert proc.returncode != 0 and "no sweep point" in proc.stderr, (proc.returncode, proc.stderr[-500:])
+        assert not (tmp_path / "o").exists() or not list((tmp_path / "o").rglob("result.json"))

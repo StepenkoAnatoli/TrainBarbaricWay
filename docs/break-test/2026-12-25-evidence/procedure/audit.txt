@@ -1,0 +1,50 @@
+# probe 12, dependency audit: pip-audit 2.10.1, installed 2026-12-27T05:48:57Z into a separate venv, not the project's
+
+## requirements.txt at head
+torch>=2.2
+pytest>=8
+$ pip-audit -r requirements.txt (resolves the ranges to today's newest versions)
+No known vulnerabilities found
+# exit 0
+
+## requirements.txt at fix
+torch>=2.2
+numpy  # needed directly: weight hashes (train/records.py) and the sweep's fits; torch's wheel does not bring it
+pytest>=8
+$ pip-audit -r requirements.txt (resolves the ranges to today's newest versions)
+No known vulnerabilities found
+# exit 0
+
+## the environment the suite ran in (system site packages: torch, numpy, pytest and their dependencies)
+$ pip-audit --path <system site-packages>
+pypdf             6.17.0  CVE-2026-119204 6.21.4
+pypdf             6.17.0  CVE-2026-150312 7.2.0
+soupsieve         2.9.2   CVE-2026-126192 2.10.0
+soupsieve         2.9.2   CVE-2026-126190 4.0.0
+soupsieve         2.9.2   CVE-2026-126193 3.0.2
+soupsieve         2.9.2   CVE-2026-126191 3.0.2
+urllib3           2.7.0   PYSEC-2026-4177 2.8.0
+urllib3           2.7.0   PYSEC-2026-4176 2.8.0
+urllib3           2.7.0   PYSEC-2026-4175 2.8.0
+
+Name   Skip Reason
+------ ----------------------------------------------------------------------------
+pillow Dependency not found on PyPI and could not be audited: pillow (13.0.0.post1)
+pip    Dependency not found on PyPI and could not be audited: pip (26.2.1.post1)
+torch  Dependency not found on PyPI and could not be audited: torch (2.16.0+cpu)
+# exit 1
+
+## are the flagged packages in the project's dependency tree? (pip show: Required-by)
+$ pip show pypdf | Required-by
+Required-by: camelot-py
+$ pip show soupsieve | Required-by
+Required-by: beautifulsoup4
+$ pip show urllib3 | Required-by
+Required-by: conan, requests
+$ pip show torch numpy pytest | Requires
+Name: torch
+Requires: filelock, fsspec, jinja2, networkx, setuptools, sympy, typing-extensions
+Name: numpy
+Requires: 
+Name: pytest
+Requires: iniconfig, packaging, pluggy, pygments

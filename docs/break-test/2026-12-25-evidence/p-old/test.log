@@ -1,0 +1,1410 @@
+FF.......FF............................................................. [ 35%]
+........................................................................ [ 70%]
+....EEEEEE...E.FFE.EFEEEEE.F....E...EEEEEEEEEE...E.EEE.....EE            [100%]
+==================================== ERRORS ====================================
+_____ ERROR at setup of test_every_arm_trains_and_is_scored_on_every_exam ______
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_all_arms_spend_the_same_token_budget_within_two_percent _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+______________ ERROR at setup of test_ledger_has_one_line_per_run ______________
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+____________ ERROR at setup of test_same_seed_gives_the_same_result ____________
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_______ ERROR at setup of test_a_different_seed_gives_a_different_model ________
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_a_run_killed_by_sigterm_resumes_and_matches_an_uninterrupted_run _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_______ ERROR at setup of test_a_changed_config_is_not_silently_resumed ________
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_______ ERROR at setup of test_supervised_and_padded_tokens_are_recorded _______
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_____ ERROR at setup of test_a_run_made_with_other_source_code_is_refused ______
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_____ ERROR at setup of test_final_exams_stay_sealed_until_the_gate_passes _____
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def strict_run(tmp_path_factory):
+        """All five arms, under a pass mark no model can reach."""
+        out = tmp_path_factory.mktemp("strict")
+        for name in sorted(ARMS):
+>           run_arm(name, 0, "tiny_strict", out)
+
+tests/test_train.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+______ ERROR at setup of test_forged_scores_do_not_open_the_gate[ledger] _______
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def strict_run(tmp_path_factory):
+        """All five arms, under a pass mark no model can reach."""
+        out = tmp_path_factory.mktemp("strict")
+        for name in sorted(ARMS):
+>           run_arm(name, 0, "tiny_strict", out)
+
+tests/test_train.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+______ ERROR at setup of test_forged_scores_do_not_open_the_gate[result] _______
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def strict_run(tmp_path_factory):
+        """All five arms, under a pass mark no model can reach."""
+        out = tmp_path_factory.mktemp("strict")
+        for name in sorted(ARMS):
+>           run_arm(name, 0, "tiny_strict", out)
+
+tests/test_train.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_______ ERROR at setup of test_forged_scores_do_not_open_the_gate[both] ________
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def strict_run(tmp_path_factory):
+        """All five arms, under a pass mark no model can reach."""
+        out = tmp_path_factory.mktemp("strict")
+        for name in sorted(ARMS):
+>           run_arm(name, 0, "tiny_strict", out)
+
+tests/test_train.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_a_run_missing_from_the_ledger_or_listed_twice_stops_the_exams _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def strict_run(tmp_path_factory):
+        """All five arms, under a pass mark no model can reach."""
+        out = tmp_path_factory.mktemp("strict")
+        for name in sorted(ARMS):
+>           run_arm(name, 0, "tiny_strict", out)
+
+tests/test_train.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_________ ERROR at setup of test_final_exams_open_once_the_gate_passes _________
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+__ ERROR at setup of test_a_copied_seed_folder_is_not_counted_as_another_seed __
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_anything_unexpected_in_the_run_folder_stops_the_exams[stray file] _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_anything_unexpected_in_the_run_folder_stops_the_exams[stray folder] _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_anything_unexpected_in_the_run_folder_stops_the_exams[unfinished run] _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_anything_unexpected_in_the_run_folder_stops_the_exams[oddly named run] _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_anything_unexpected_in_the_run_folder_stops_the_exams[unlisted seed] _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_____________ ERROR at setup of test_a_missing_arm_stops_the_exams _____________
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+__ ERROR at setup of test_a_ledger_record_with_no_run_on_disk_stops_the_exams __
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_swapped_weights_under_the_same_fingerprint_are_caught _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+__ ERROR at setup of test_the_secret_is_needed_after_the_gate_and_must_match ___
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_every_run_records_the_guessing_floor_of_what_it_was_scored_on _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_an_evaluation_change_is_rescored_without_retraining_and_stale_scores_are_refused _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+___________ ERROR at setup of test_a_training_change_is_not_rescored ___________
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_arm_e_trains_from_scratch_on_the_core_budget_plus_a_module_budget _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_a_rescore_interrupted_before_its_ledger_line_is_repaired_by_the_next_one _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ ERROR at setup of test_an_edit_to_the_exam_command_makes_existing_evidence_stale _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _trace=<pluggy._tracing.TagTracerSub object at 0x7f7f7e539810>, _basetemp=PosixPath('/root/bt/logs/p-old/tmp/pytest'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def tiny_runs(tmp_path_factory):
+        out = tmp_path_factory.mktemp("tiny")
+>       return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_train.py:33: in <dictcomp>
+    return out, {name: run_arm(name, 0, "tiny", out) for name in sorted(ARMS)}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+=================================== FAILURES ===================================
+____ test_cached_scoring_gives_what_score_run_gives_on_a_miss_and_on_a_hit _____
+
+tmp_path = PosixPath('/root/bt/logs/p-old/tmp/pytest/test_cached_scoring_gives_what0')
+
+    def test_cached_scoring_gives_what_score_run_gives_on_a_miss_and_on_a_hit(tmp_path):
+        cfg, data, core, arm = _setup()
+        expected = evaluate.score_run(arm, core, data, cfg, "M", 0)
+        scorer = sweep.cached_score_run(tmp_path)
+>       miss = scorer(arm, core, data, cfg, "M", 0)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_sweep.py:43: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/sweep.py:87: in score_run
+    path = Path(cache_dir) / f"start-{start_key(core, data, cfg, name, seed)}.json"
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+train/sweep.py:72: in start_key
+    "core": state_hash(core.state_dict()), "data": data.hashes,
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('tok.weight', tensor([[-1.1258, -1.1524, -0.2506,  ...,  1.5863,  0.9463, -0.8437],
+        [-0.6136,  0...-0.0221,  0.0898, -0.1740, -0.1433, -0.0334, -0.0338,
+        -0.0894, -0.0486,  0.1342, -0.0634,  0.1070, -0.0568]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+______ test_the_start_cache_is_not_shared_across_module_size_seed_or_core ______
+
+tmp_path = PosixPath('/root/bt/logs/p-old/tmp/pytest/test_the_start_cache_is_not_sh0')
+
+    def test_the_start_cache_is_not_shared_across_module_size_seed_or_core(tmp_path):
+        cfg, data, core, _ = _setup()
+>       keys = {sweep.start_key(core, data, cfg, "M", 0)}
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_sweep.py:52: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/sweep.py:72: in start_key
+    "core": state_hash(core.state_dict()), "data": data.hashes,
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('tok.weight', tensor([[-1.1258, -1.1524, -0.2506,  ...,  1.5863,  0.9463, -0.8437],
+        [-0.6136,  0...-0.0221,  0.0898, -0.1740, -0.1433, -0.0334, -0.0338,
+        -0.0894, -0.0486,  0.1342, -0.0634,  0.1070, -0.0568]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_________ test_the_start_cache_key_follows_the_training_and_model_code _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7f5df2c910>
+
+    def test_the_start_cache_key_follows_the_training_and_model_code(monkeypatch):
+        cfg, data, core, _ = _setup()
+>       before = sweep.start_key(core, data, cfg, "M", 0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_sweep.py:153: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/sweep.py:72: in start_key
+    "core": state_hash(core.state_dict()), "data": data.hashes,
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('tok.weight', tensor([[-1.1258, -1.1524, -0.2506,  ...,  1.5863,  0.9463, -0.8437],
+        [-0.6136,  0...-0.0221,  0.0898, -0.1740, -0.1433, -0.0334, -0.0338,
+        -0.0894, -0.0486,  0.1342, -0.0634,  0.1070, -0.0568]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_ test_a_crash_before_the_ledger_line_is_repaired_on_resume_and_never_skipped __
+
+tmp_path = PosixPath('/root/bt/logs/p-old/tmp/pytest/test_a_crash_before_the_ledger0')
+
+    def test_a_crash_before_the_ledger_line_is_repaired_on_resume_and_never_skipped(tmp_path):
+        import subprocess
+        import sys
+        cfg_path, out = _tiny_sweep(tmp_path), tmp_path / "runs"
+        (name, _, _, cfg), = sweep.points(sweep.load_sweep(cfg_path))
+        crash = (f"from train import sweep\n"
+                 f"table = {{p[0]: p[3] for p in sweep.points(sweep.load_sweep({str(cfg_path)!r}))}}\n"
+                 f"with sweep.configs(table, {str(out / 'start_cache')!r}) as run:\n"
+                 f"    run.run_arm('M', 0, {name!r}, {str(out)!r}, crash_before_ledger=True)\n")
+        proc = subprocess.run([sys.executable, "-c", crash], cwd=common.ROOT, capture_output=True, text=True)
+>       assert proc.returncode == 9, proc.stderr[-2000:]
+E       AssertionError:  the module, the easiest solution will be to
+E         downgrade to 'numpy<2' or try to upgrade the affected module.
+E         We expect that some modules will need time to support NumPy 2.
+E         
+E         Traceback (most recent call last):  File "<string>", line 1, in <module>
+E           File "/root/bt/p-old/clone/train/sweep.py", line 25, in <module>
+E             from train import common
+E           File "/root/bt/p-old/clone/train/common.py", line 12, in <module>
+E             import torch
+E           File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/__init__.py", line 1471, in <module>
+E             from .functional import *  # noqa: F403
+E           File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/functional.py", line 9, in <module>
+E             import torch.nn.functional as F
+E           File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/__init__.py", line 1, in <module>
+E             from .modules import *  # noqa: F403
+E           File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/modules/__init__.py", line 35, in <module>
+E             from .transformer import TransformerEncoder, TransformerDecoder, \
+E           File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/modules/transformer.py", line 20, in <module>
+E             device: torch.device = torch.device(torch._C._get_default_device()),  # torch.device('cpu'),
+E         /root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/modules/transformer.py:20: UserWarning: Failed to initialize NumPy: _ARRAY_API not found (Triggered internally at ../torch/csrc/utils/tensor_numpy.cpp:84.)
+E           device: torch.device = torch.device(torch._C._get_default_device()),  # torch.device('cpu'),
+E         Traceback (most recent call last):
+E           File "<string>", line 4, in <module>
+E           File "/root/bt/p-old/clone/train/run.py", line 325, in run_arm
+E             "checkpoint_sha": state_hash(arm.state_dict()),
+E                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/bt/p-old/clone/train/records.py", line 23, in state_hash
+E             digest.update(tensor.numpy().tobytes())
+E                           ^^^^^^^^^^^^^^
+E         RuntimeError: Numpy is not available
+E         
+E       assert 1 == 9
+E        +  where 1 = CompletedProcess(args=['/root/bt/logs/p-old/venv/bin/python', '-c', "from train import sweep\ntable = {p[0]: p[3] for ...    digest.update(tensor.numpy().tobytes())\n                  ^^^^^^^^^^^^^^\nRuntimeError: Numpy is not available\n').returncode
+
+tests/test_sweep.py:175: AssertionError
+______________ test_a_damaged_core_file_is_retrained_not_trusted _______________
+
+tmp_path = PosixPath('/root/bt/logs/p-old/tmp/pytest/test_a_damaged_core_file_is_re0')
+
+    def test_a_damaged_core_file_is_retrained_not_trusted(tmp_path):
+>       first = run_arm("T", 0, "tiny", tmp_path / "a")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:182: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0450, 1.0123, 1.0397, 1.0052, 0.9830, 1.0253, 1.0196, 1.0449, 0.995...0590, -0.0097,  0.1255,  0.0076,  0.0979,  0.0562,  0.1581, -0.0972]])), ('mods.0.copy.gate.bias', tensor([-0.0453]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+_________ test_equal_compute_budget_gives_specialist_arms_more_tokens __________
+
+tmp_path = PosixPath('/root/bt/logs/p-old/tmp/pytest/test_equal_compute_budget_give0')
+
+    def test_equal_compute_budget_gives_specialist_arms_more_tokens(tmp_path):
+>       a = run_arm("A", 0, "tiny", tmp_path, budget_by="ops")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_train.py:191: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0213, 1.0239, 0.9749, 0.9992, 0.9983, 1.0235, 0.9956, 1.0208, 0.974....0550,  0.0060,  0.1013,  0.1121,  0.1185,  0.0723,  0.1120, -0.0442]])), ('router.bias', tensor([ 0.0744, -0.0620]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+______________ test_a_crash_between_result_and_ledger_is_repaired ______________
+
+tmp_path = PosixPath('/root/bt/logs/p-old/tmp/pytest/test_a_crash_between_result_an0')
+
+    def test_a_crash_between_result_and_ledger_is_repaired(tmp_path):
+        cmd = [sys.executable, "-c",
+               "from train.run import run_arm; import sys; "
+               f"run_arm('B', 0, 'tiny', {str(tmp_path)!r}, crash_before_ledger=True)"]
+        crashed = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+>       assert crashed.returncode == 9, crashed.stderr[-400:]
+E       AssertionError:  last):
+E           File "<string>", line 1, in <module>
+E           File "/root/bt/p-old/clone/train/run.py", line 325, in run_arm
+E             "checkpoint_sha": state_hash(arm.state_dict()),
+E                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/bt/p-old/clone/train/records.py", line 23, in state_hash
+E             digest.update(tensor.numpy().tobytes())
+E                           ^^^^^^^^^^^^^^
+E         RuntimeError: Numpy is not available
+E         
+E       assert 1 == 9
+E        +  where 1 = CompletedProcess(args=['/root/bt/logs/p-old/venv/bin/python', '-c', "from train.run import run_arm; import sys; run_ar...    digest.update(tensor.numpy().tobytes())\n                  ^^^^^^^^^^^^^^\nRuntimeError: Numpy is not available\n').returncode
+
+tests/test_train.py:236: AssertionError
+__________________ test_training_never_evaluates_a_final_exam __________________
+
+tmp_path = PosixPath('/root/bt/logs/p-old/tmp/pytest/test_training_never_evaluates_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7f5668eed0>
+
+    def test_training_never_evaluates_a_final_exam(tmp_path, monkeypatch):
+        import train.run as run
+        asked = []
+        real = run.evaluate_split
+    
+        def spy(arm, core, data, exam, cfg):
+            asked.append(exam)
+            return real(arm, core, data, exam, cfg)
+    
+        monkeypatch.setattr(run, "evaluate_split", spy)
+>       run.run_arm("A", 0, "tiny", tmp_path)
+
+tests/test_train.py:334: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+train/run.py:325: in run_arm
+    "checkpoint_sha": state_hash(arm.state_dict()),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state_dict = OrderedDict([('mods.0.block.ln1.weight', tensor([1.0192, 1.0237, 0.9789, 0.9979, 0.9844, 1.0236, 0.9984, 1.0190, 0.975....0806, -0.0202,  0.1267,  0.0865,  0.0934,  0.0461,  0.0858, -0.0697]])), ('router.bias', tensor([ 0.0481, -0.0357]))])
+
+    def state_hash(state_dict):
+        """SHA-256 of a model's weights, independent of how the file was written."""
+        digest = hashlib.sha256()
+        for key in sorted(state_dict):
+            tensor = state_dict[key].detach().cpu().contiguous()
+            digest.update(key.encode())
+            digest.update(str(tuple(tensor.shape)).encode())
+>           digest.update(tensor.numpy().tobytes())
+                          ^^^^^^^^^^^^^^
+E           RuntimeError: Numpy is not available
+
+train/records.py:23: RuntimeError
+=============================== warnings summary ===============================
+../../logs/p-old/venv/lib/python3.11/site-packages/torch/nn/modules/transformer.py:20
+  /root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/modules/transformer.py:20: UserWarning: Failed to initialize NumPy: _ARRAY_API not found (Triggered internally at ../torch/csrc/utils/tensor_numpy.cpp:84.)
+    device: torch.device = torch.device(torch._C._get_default_device()),  # torch.device('cpu'),
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_sweep.py::test_cached_scoring_gives_what_score_run_gives_on_a_miss_and_on_a_hit - RuntimeError: Numpy is not available
+FAILED tests/test_sweep.py::test_the_start_cache_is_not_shared_across_module_size_seed_or_core - RuntimeError: Numpy is not available
+FAILED tests/test_sweep.py::test_the_start_cache_key_follows_the_training_and_model_code - RuntimeError: Numpy is not available
+FAILED tests/test_sweep.py::test_a_crash_before_the_ledger_line_is_repaired_on_resume_and_never_skipped - AssertionError:  the module, the easiest solution will be to
+  downgrade to 'numpy<2' or try to upgrade the affected module.
+  We expect that some modules will need time to support NumPy 2.
+  
+  Traceback (most recent call last):  File "<string>", line 1, in <module>
+    File "/root/bt/p-old/clone/train/sweep.py", line 25, in <module>
+      from train import common
+    File "/root/bt/p-old/clone/train/common.py", line 12, in <module>
+      import torch
+    File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/__init__.py", line 1471, in <module>
+      from .functional import *  # noqa: F403
+    File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/functional.py", line 9, in <module>
+      import torch.nn.functional as F
+    File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/__init__.py", line 1, in <module>
+      from .modules import *  # noqa: F403
+    File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/modules/__init__.py", line 35, in <module>
+      from .transformer import TransformerEncoder, TransformerDecoder, \
+    File "/root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/modules/transformer.py", line 20, in <module>
+      device: torch.device = torch.device(torch._C._get_default_device()),  # torch.device('cpu'),
+  /root/bt/logs/p-old/venv/lib/python3.11/site-packages/torch/nn/modules/transformer.py:20: UserWarning: Failed to initialize NumPy: _ARRAY_API not found (Triggered internally at ../torch/csrc/utils/tensor_numpy.cpp:84.)
+    device: torch.device = torch.device(torch._C._get_default_device()),  # torch.device('cpu'),
+  Traceback (most recent call last):
+    File "<string>", line 4, in <module>
+    File "/root/bt/p-old/clone/train/run.py", line 325, in run_arm
+      "checkpoint_sha": state_hash(arm.state_dict()),
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/root/bt/p-old/clone/train/records.py", line 23, in state_hash
+      digest.update(tensor.numpy().tobytes())
+                    ^^^^^^^^^^^^^^
+  RuntimeError: Numpy is not available
+  
+assert 1 == 9
+ +  where 1 = CompletedProcess(args=['/root/bt/logs/p-old/venv/bin/python', '-c', "from train import sweep\ntable = {p[0]: p[3] for ...    digest.update(tensor.numpy().tobytes())\n                  ^^^^^^^^^^^^^^\nRuntimeError: Numpy is not available\n').returncode
+FAILED tests/test_train.py::test_a_damaged_core_file_is_retrained_not_trusted - RuntimeError: Numpy is not available
+FAILED tests/test_train.py::test_equal_compute_budget_gives_specialist_arms_more_tokens - RuntimeError: Numpy is not available
+FAILED tests/test_train.py::test_a_crash_between_result_and_ledger_is_repaired - AssertionError:  last):
+    File "<string>", line 1, in <module>
+    File "/root/bt/p-old/clone/train/run.py", line 325, in run_arm
+      "checkpoint_sha": state_hash(arm.state_dict()),
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/root/bt/p-old/clone/train/records.py", line 23, in state_hash
+      digest.update(tensor.numpy().tobytes())
+                    ^^^^^^^^^^^^^^
+  RuntimeError: Numpy is not available
+  
+assert 1 == 9
+ +  where 1 = CompletedProcess(args=['/root/bt/logs/p-old/venv/bin/python', '-c', "from train.run import run_arm; import sys; run_ar...    digest.update(tensor.numpy().tobytes())\n                  ^^^^^^^^^^^^^^\nRuntimeError: Numpy is not available\n').returncode
+FAILED tests/test_train.py::test_training_never_evaluates_a_final_exam - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_every_arm_trains_and_is_scored_on_every_exam - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_all_arms_spend_the_same_token_budget_within_two_percent - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_ledger_has_one_line_per_run - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_same_seed_gives_the_same_result - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_different_seed_gives_a_different_model - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_run_killed_by_sigterm_resumes_and_matches_an_uninterrupted_run - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_changed_config_is_not_silently_resumed - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_supervised_and_padded_tokens_are_recorded - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_run_made_with_other_source_code_is_refused - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_final_exams_stay_sealed_until_the_gate_passes - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_forged_scores_do_not_open_the_gate[ledger] - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_forged_scores_do_not_open_the_gate[result] - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_forged_scores_do_not_open_the_gate[both] - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_run_missing_from_the_ledger_or_listed_twice_stops_the_exams - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_final_exams_open_once_the_gate_passes - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_copied_seed_folder_is_not_counted_as_another_seed - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_anything_unexpected_in_the_run_folder_stops_the_exams[stray file] - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_anything_unexpected_in_the_run_folder_stops_the_exams[stray folder] - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_anything_unexpected_in_the_run_folder_stops_the_exams[unfinished run] - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_anything_unexpected_in_the_run_folder_stops_the_exams[oddly named run] - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_anything_unexpected_in_the_run_folder_stops_the_exams[unlisted seed] - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_missing_arm_stops_the_exams - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_ledger_record_with_no_run_on_disk_stops_the_exams - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_swapped_weights_under_the_same_fingerprint_are_caught - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_the_secret_is_needed_after_the_gate_and_must_match - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_every_run_records_the_guessing_floor_of_what_it_was_scored_on - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_an_evaluation_change_is_rescored_without_retraining_and_stale_scores_are_refused - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_training_change_is_not_rescored - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_arm_e_trains_from_scratch_on_the_core_budget_plus_a_module_budget - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_a_rescore_interrupted_before_its_ledger_line_is_repaired_by_the_next_one - RuntimeError: Numpy is not available
+ERROR tests/test_train.py::test_an_edit_to_the_exam_command_makes_existing_evidence_stale - RuntimeError: Numpy is not available
+8 failed, 166 passed, 1 warning, 31 errors in 271.26s (0:04:31)

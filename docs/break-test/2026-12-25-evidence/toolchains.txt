@@ -1,0 +1,11 @@
+# Toolchain of each probe environment, read on 2026-12-27T04:46:40Z from the unchanged environments.
+# The gate's toolchain.log reads the system python3 in every run, not the probe's environment; toolchain2.log reads the
+# probe's environment but prints no numpy. This file supplies what those logs lack. numpy_installed is the mtime of its folder.
+environment    used by                      python torch numpy pytest numpy_installed
+system         base1 base2 base2b base3 p-c final final2 final3 3.13.18 2.16.0+cpu 2.5.3 9.1.1 1980-01-02T00:00Z
+venv-old       p-old                        3.11.18 2.2.0+cpu 2.4.6 9.2.0 2026-12-25T13:17Z
+venv-old-np1   p-old-np1                    3.11.18 2.2.0+cpu 1.26.4 9.2.0 2026-12-25T20:01Z
+venv-nightly   p-nightly                    3.13.18 2.17.0.dev20261225+cpu 2.5.5 9.2.0 2026-12-25T13:17Z
+venv-rand      p-a p-b                      3.13.18 2.16.0+cpu 2.5.3 9.1.1 1980-01-02T00:00Z
+venv-readme    F1-head rerun                3.13.18 2.16.0+cpu absent 9.2.0 -
+venv-readme2   F1-fix rerun                 3.13.18 2.16.0+cpu 2.5.5 9.2.0 2026-12-26T00:58Z

@@ -1,4 +1,5 @@
 # CPU build of PyTorch is enough for everything in this repository so far:
 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
 torch>=2.2
+numpy  # needed directly: weight hashes (train/records.py) and the sweep's fits; torch's wheel does not bring it
 pytest>=8

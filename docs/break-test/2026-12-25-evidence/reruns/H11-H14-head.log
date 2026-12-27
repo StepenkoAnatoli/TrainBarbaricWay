@@ -1,0 +1,53 @@
+# commit d21bbcf61b6b21f713d6dce1119154c4b8e42f0d
+# python /root/bt/venv-rand/bin/python: 3.13.18 torch 2.16.0+cpu numpy 2.5.3
+# started 2026-12-27T04:40:19Z
+# command: /root/bt/venv-rand/bin/python -m pytest /root/bt/counterexamples/test_counterexamples.py -q -p no:cacheprovider -p no:randomly -rfEs -k H11 or H14 --basetemp=/root/bt/tmp/evh
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________________ test_H11_sweep_points_never_share_a_name ___________________
+
+    def test_H11_sweep_points_never_share_a_name():
+        """sweep.py:10: each point is its own scale, with its own run folder and ledger."""
+        from train import sweep
+        cfg = {"base_scale": "tiny", "overrides": {}, "module_params": [80000, 80500], "budgets_nd": [1e9], "seeds": [0]}
+        try:
+            names = [p[0] for p in sweep.points(cfg)]
+        except Exception:
+            return  # refused: correct
+>       assert len(names) == len(set(names)), f"REPRODUCED: two points share the name {names}"
+E       AssertionError: REPRODUCED: two points share the name ['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k']
+E       assert 2 == 1
+E        +  where 2 = len(['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k'])
+E        +  and   1 = len({'sweepM-c1.00e09-n80k'})
+E        +    where {'sweepM-c1.00e09-n80k'} = set(['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k'])
+
+../../counterexamples/test_counterexamples.py:301: AssertionError
+______________ test_H14_a_sweep_for_a_seed_it_does_not_have_fails ______________
+
+tmp_path = PosixPath('/root/bt/tmp/evh/test_H14_a_sweep_for_a_seed_it0')
+
+    def test_H14_a_sweep_for_a_seed_it_does_not_have_fails(tmp_path):
+        """Exit 0 from `python -m train.sweep --seed N` means the seed's points are trained. Correct: nonzero for a seed
+        or budget that matches no point."""
+        for extra in (["--seed", "5"], ["--seed", "0", "--budget", "1.23e45"]):
+            proc = subprocess.run([sys.executable, "-m", "train.sweep", *extra, "--out", str(tmp_path / "o")],
+                                  cwd=ROOT, capture_output=True, text=True, timeout=600)
+            trained = list((tmp_path / "o").rglob("result.json")) if (tmp_path / "o").exists() else []
+>           assert proc.returncode != 0, f"REPRODUCED: {' '.join(extra)} exited 0 having trained {len(trained)} points"
+E           AssertionError: REPRODUCED: --seed 5 exited 0 having trained 0 points
+E           assert 0 != 0
+E            +  where 0 = CompletedProcess(args=['/root/bt/venv-rand/bin/python', '-m', 'train.sweep', '--seed', '5', '--out', '/root/bt/tmp/evh/test_H14_a_sweep_for_a_seed_it0/o'], returncode=0, stdout='', stderr='').returncode
+
+../../counterexamples/test_counterexamples.py:359: AssertionError
+=========================== short test summary info ============================
+FAILED ../../counterexamples/test_counterexamples.py::test_H11_sweep_points_never_share_a_name - AssertionError: REPRODUCED: two points share the name ['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k']
+assert 2 == 1
+ +  where 2 = len(['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k'])
+ +  and   1 = len({'sweepM-c1.00e09-n80k'})
+ +    where {'sweepM-c1.00e09-n80k'} = set(['sweepM-c1.00e09-n80k', 'sweepM-c1.00e09-n80k'])
+FAILED ../../counterexamples/test_counterexamples.py::test_H14_a_sweep_for_a_seed_it_does_not_have_fails - AssertionError: REPRODUCED: --seed 5 exited 0 having trained 0 points
+assert 0 != 0
+ +  where 0 = CompletedProcess(args=['/root/bt/venv-rand/bin/python', '-m', 'train.sweep', '--seed', '5', '--out', '/root/bt/tmp/evh/test_H14_a_sweep_for_a_seed_it0/o'], returncode=0, stdout='', stderr='').returncode
+2 failed, 12 deselected in 2.33s
+# exit 1
+# ended 2026-12-27T04:40:23Z

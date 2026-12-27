@@ -1,0 +1,12 @@
+# static checks, rerun 2026-12-27T05:40:33Z on the files of d21bbcf; the run of 2026-12-25 was not kept
+$ grep -rn "os\.environ\|getenv\|environ\[" --include=*.py model tasks train tests experiments
+# exit 1 (1: no match)
+$ grep -rln "urllib\|requests\|socket\|http" --include=*.py model tasks train tests experiments
+# exit 1
+$ locale -a
+C
+C.utf8
+POSIX
+$ ls /usr/share/zoneinfo/Pacific/Kiritimati /usr/share/zoneinfo/America/St_Johns
+/usr/share/zoneinfo/America/St_Johns
+/usr/share/zoneinfo/Pacific/Kiritimati

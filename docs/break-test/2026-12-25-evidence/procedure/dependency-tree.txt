@@ -1,0 +1,26 @@
+# recursive dependency tree of the project's direct dependencies in the environment the suite ran in
+# (system site-packages), computed 2026-12-27T05:54Z from installed metadata (importlib.metadata);
+# base requirements only, environment markers evaluated, no extras
+torch 2.16.0+cpu
+  filelock 4.6.1
+  typing-extensions 4.16.0
+  setuptools 84.2.1
+  sympy 1.14.0
+    mpmath 1.3.0
+  networkx 3.7
+  jinja2 3.1.6
+    MarkupSafe 3.0.3
+  fsspec 2026.9.0
+numpy 2.5.3
+pytest 9.1.1
+  iniconfig 2.3.0
+  packaging 26.3
+  pluggy 1.6.0
+  pygments 2.21.0
+
+# closure: filelock fsspec iniconfig jinja2 markupsafe mpmath networkx numpy packaging pluggy pygments pytest setuptools sympy torch typing-extensions
+# pypdf in the closure: False
+# soupsieve in the closure: False
+# urllib3 in the closure: False
+# pillow in the closure: False
+# pip in the closure: False
