@@ -30,4 +30,5 @@ produced: `gate.log` (each gate step and its exit status), `test.log` (pytest's 
 
 The files in `reruns/` were made on 2026-12-27, each with the commit, interpreter, versions, command, exit status and times
 at its top. Not kept: the run that the background time limit stopped (the first counterexample run, rerun as `ce2`), and
-the output of the first F1 check, H11/H14 check and three solo R1 runs made on 2026-12-25, which `reruns/` replaces.
+the output of the first F1 check, H11/H14 check and three solo R1 runs made on 2026-12-25, which `reruns/` replaces. Also not kept: the first versions of counterexamples H1, H6 and H8 and their output (the kept test file
+shows the corrected forms), and the time limit set for the `ce2` run.
