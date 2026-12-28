@@ -87,6 +87,36 @@ baseline.
 | memory / disk / time cap exceeded | stop safely |
 | checker disagreement or leakage found | invalidate the affected results |
 
+## Amendment (2026-12-28): capacity control + width-controlled run
+
+`cpu_m1` was run (seeds 0, 1) and **missed** the generalization targets:
+`dev_renamed`, `dev_unseen` and `dev_transfer` are all below their recomputed
+floors on both seeds, while validation and `dev_seen` pass (see `REPORT.md`).
+Per the stopping rule, one recalibration follows. The owner chose to run **both**
+of these $0 CPU runs instead of a single larger CPU-M2:
+
+1. **`cpu_m1_ctl`** (already specified above) — the capacity control, to confirm
+   `cpu_m1`'s in-distribution gain over smoke is capacity, not the larger budget.
+2. **`cpu_m1_wide`** (new scale) — `cpu_m1`'s architecture with `decoy_lines: 2`,
+   the EXP-002a prompt-width fix, and otherwise identical data and token budget
+   (differs from `cpu_m1` only by `decoy_lines`). EXP-002a showed prompt width
+   affects held-out solve, so `cpu_m1`'s `dev_unseen` / `dev_transfer` miss is
+   confounded by its narrow training prompts (`decoy_lines: 0`). `cpu_m1_wide`
+   separates width from capacity there. `dev_renamed` is same-width as training,
+   so its miss is already width-independent and this run is not expected to change
+   that reading.
+
+Added runs (arm M, seeds 0 and 1):
+
+```
+python -m train.run --scale cpu_m1_wide --arm M --seed 0 --budget tokens
+python -m train.run --scale cpu_m1_wide --arm M --seed 1 --budget tokens
+```
+
+(The `cpu_m1_ctl` commands are already listed under "Runs".) Same success
+criteria and floors as above; floors are recomputed per split. Results append to
+`REPORT.md`. Still `final_commitment: null`; still not the gate.
+
 ## What this is not
 
 Not the sealed final exams (`final_commitment` is null; `train.exam` stops after
