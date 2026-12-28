@@ -1,0 +1,131 @@
+{
+ "base": "cpu_m1",
+ "wide": "cpu_m1_wide",
+ "decoy_lines": 2,
+ "same_items_and_answers": true,
+ "core_pool_aligned": true,
+ "arm_pool_aligned": true,
+ "skipped_too_long": {
+  "base": 0,
+  "wide": 0
+ },
+ "mean_decoys_per_train_item": 1.0065,
+ "vocabulary": {
+  "base": 542,
+  "wide": 542
+ },
+ "core_pool_mean_len": {
+  "base": 63.318,
+  "wide": 74.287,
+  "ratio": 1.17325
+ },
+ "arm_pool_mean_len": {
+  "base": 66.4,
+  "wide": 77.37,
+  "ratio": 1.1652
+ },
+ "core": {
+  "base_budget": 10000000,
+  "per_seed": {
+   "0": {
+    "steps": 4938,
+    "examples": 158016,
+    "supervised_base": 9496903,
+    "supervised_wide_same_steps": 11232658,
+    "tokens_base": 10000554,
+    "tokens_wide_same_steps": 11736309,
+    "wide_budget_interval": [
+     11733808,
+     11736309
+    ],
+    "sampled_ratio": 1.17357,
+    "wide_at_configured_budget": {
+     "budget": 11734100,
+     "steps": 4938,
+     "examples": 158016,
+     "supervised": 11232658,
+     "tokens": 11736309,
+     "matches_base": true
+    }
+   },
+   "1": {
+    "steps": 4945,
+    "examples": 158240,
+    "supervised_base": 9498528,
+    "supervised_wide_same_steps": 11231883,
+    "tokens_base": 10001073,
+    "tokens_wide_same_steps": 11734428,
+    "wide_budget_interval": [
+     11732078,
+     11734428
+    ],
+    "sampled_ratio": 1.17332,
+    "wide_at_configured_budget": {
+     "budget": 11734100,
+     "steps": 4945,
+     "examples": 158240,
+     "supervised": 11231883,
+     "tokens": 11734428,
+     "matches_base": true
+    }
+   }
+  },
+  "shared_exact_budget": [
+   11733808,
+   11734428
+  ],
+  "ratio_scaled_budget": 11732456
+ },
+ "arm": {
+  "base_budget": 30000000,
+  "per_seed": {
+   "0": {
+    "steps": 14118,
+    "examples": 451776,
+    "supervised_base": 8344670,
+    "supervised_wide_same_steps": 8344670,
+    "tokens_base": 30002210,
+    "tokens_wide_same_steps": 34957355,
+    "wide_budget_interval": [
+     34954802,
+     34957355
+    ],
+    "sampled_ratio": 1.16516,
+    "wide_at_configured_budget": {
+     "budget": 34956400,
+     "steps": 14118,
+     "examples": 451776,
+     "supervised": 8344670,
+     "tokens": 34957355,
+     "matches_base": true
+    }
+   },
+   "1": {
+    "steps": 14107,
+    "examples": 451424,
+    "supervised_base": 8348078,
+    "supervised_wide_same_steps": 8348078,
+    "tokens_base": 30000530,
+    "tokens_wide_same_steps": 34957961,
+    "wide_budget_interval": [
+     34955502,
+     34957961
+    ],
+    "sampled_ratio": 1.16524,
+    "wide_at_configured_budget": {
+     "budget": 34956400,
+     "steps": 14107,
+     "examples": 451424,
+     "supervised": 8348078,
+     "tokens": 34957961,
+     "matches_base": true
+    }
+   }
+  },
+  "shared_exact_budget": [
+   34955502,
+   34957355
+  ],
+  "ratio_scaled_budget": 34956100
+ }
+}
