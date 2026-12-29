@@ -1,0 +1,19 @@
+{
+ "items": 500,
+ "scale": "cpu_m1_bind",
+ "seed": 0,
+ "teacher_forced": {
+  "answer": 100.0,
+  "from_fact": 100.0,
+  "from_step": 100.0,
+  "literal": 100.0,
+  "n_answer": 500,
+  "n_from_fact": 1747,
+  "n_from_step": 350,
+  "n_literal": 386,
+  "n_operator": 1918,
+  "n_step_name": 779,
+  "operator": 94.1,
+  "step_name": 98.2
+ }
+}
