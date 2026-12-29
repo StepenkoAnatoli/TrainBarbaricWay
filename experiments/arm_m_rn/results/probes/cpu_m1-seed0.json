@@ -1,0 +1,113 @@
+{
+ "scale": "cpu_m1",
+ "seed": 0,
+ "sets": {
+  "val": {
+   "agreement": {
+    "both": 226,
+    "grounded_only": 0,
+    "strict_only": 0
+   },
+   "base": {
+    "correct": 226,
+    "n": 319
+   },
+   "flip": {
+    "correct": 0,
+    "n": 136,
+    "operator": {
+     "not_aligned": 4,
+     "other": 2,
+     "training": 130
+    }
+   },
+   "oracle_expr": {
+    "correct": 309,
+    "n": 319
+   },
+   "oracle_nums": {
+    "correct": 299,
+    "n": 319
+   },
+   "shuffle": {
+    "correct": 228,
+    "n": 319
+   },
+   "swap": {
+    "binding": {
+     "by_name": 243,
+     "not_aligned": 10,
+     "old_value": 2,
+     "other": 64
+    },
+    "correct": 174,
+    "n": 319
+   },
+   "teacher_forced": {
+    "answer": 98.1,
+    "from_fact": 95.4,
+    "from_step": 97.7,
+    "literal": 100.0,
+    "n_answer": 319,
+    "n_from_fact": 1156,
+    "n_from_step": 258,
+    "n_literal": 260,
+    "n_operator": 1279,
+    "n_step_name": 525,
+    "operator": 96.9,
+    "step_name": 100.0
+   }
+  },
+  "val_poolnames": {
+   "base": {
+    "correct": 20,
+    "n": 319
+   },
+   "flip": {
+    "correct": 0,
+    "n": 136,
+    "operator": {
+     "not_aligned": 39,
+     "other": 16,
+     "training": 81
+    }
+   },
+   "oracle_expr": {
+    "correct": 211,
+    "n": 319
+   },
+   "oracle_nums": {
+    "correct": 173,
+    "n": 319
+   },
+   "shuffle": {
+    "correct": 19,
+    "n": 319
+   },
+   "swap": {
+    "binding": {
+     "by_name": 48,
+     "not_aligned": 99,
+     "old_value": 71,
+     "other": 101
+    },
+    "correct": 12,
+    "n": 319
+   },
+   "teacher_forced": {
+    "answer": 96.9,
+    "from_fact": 48.9,
+    "from_step": 96.5,
+    "literal": 100.0,
+    "n_answer": 319,
+    "n_from_fact": 1156,
+    "n_from_step": 258,
+    "n_literal": 260,
+    "n_operator": 1279,
+    "n_step_name": 525,
+    "operator": 90.9,
+    "step_name": 83.2
+   }
+  }
+ }
+}
