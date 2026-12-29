@@ -118,8 +118,9 @@ def classify(out, item, grounded):
 def pool_renamed(items):
     """Validation items with every name replaced by training-pool names (gen.NAME_POOL), the way
     build() renames half of the training items. Twins of a check pair share one mapping. These are
-    new instances, training rule shapes, and names the model met in training in random roles."""
-    out, maps = [], {}
+    new instances, training rule shapes, and names the model met in training in random roles.
+    Returns the renamed items and, per item, the mapping used (original name -> pool name)."""
+    out, maps, used = [], {}, []
     for item in items:
         key = item["pair"] or item["id"]
         if key not in maps:
@@ -128,7 +129,21 @@ def pool_renamed(items):
         new = gen.rename_item(item, maps[key])
         new["id"], new["pair"] = item["id"], item["pair"]
         out.append(new)
-    return out
+        used.append(maps[key])
+    return out, used
+
+
+def back_translate(output, mapping):
+    """An output on a pool-renamed item, in the original item's names, so that the repo's own grader
+    (which looks rules up by name) can grade it against the original item. The mapping is one-to-one
+    and pool names share nothing with profession names or grammar, so this is exact. A profession
+    name that the renamed prompt did not contain becomes OTHER_NAME, which matches nothing: it cannot
+    turn a wrong name into a right one."""
+    inverse = {v: k for k, v in mapping.items()}
+    return [OTHER_NAME if tok in mapping else inverse.get(tok, tok) for tok in output]
+
+
+OTHER_NAME = "<name-not-in-prompt>"
 
 
 def main():
@@ -154,10 +169,13 @@ def main():
 
     report = {"scale": args.scale, "seed": args.seed, "splits": {}}
     for split in args.splits:
-        items = pool_renamed(data.splits["val"]) if split == "val_poolnames" else data.splits[split]
-        weights = route_weights(arm, core, data, items, cfg["eval_batch"])
+        items = data.splits["val" if split == "val_poolnames" else split]
+        shown, used = pool_renamed(items) if split == "val_poolnames" else (items, None)
+        weights = route_weights(arm, core, data, shown, cfg["eval_batch"])
         with torch.no_grad():
-            outputs, _ = generate(arm, core, data, items, weights, cfg)
+            outputs, _ = generate(arm, core, data, shown, weights, cfg)
+        if used is not None:  # graded and classified in the original names, against the original items
+            outputs = [back_translate(o, m) for o, m in zip(outputs, used)]
         single = [check1.grade(o, i) for i, o in zip(items, outputs)]
         pairs = paired(items, single)
         score = round(100 * sum(g[4] for g in pairs) / len(items), 2)
