@@ -46,7 +46,8 @@ def main():
     seed_dir = Path(args.out) / args.scale / f"seed{args.seed}"
     core = _load_core(data, cfg, args.seed, seed_dir)
     arm = Arm(args.arm, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"],
-              core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]))
+              core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]),
+              bind=cfg.get("bind_head", False))
     saved = load_checkpoint(seed_dir / run_tag(args.arm, 1.0, args.budget) / "ckpt")
     if saved is None:
         raise SystemExit("no finished run found; train it first")

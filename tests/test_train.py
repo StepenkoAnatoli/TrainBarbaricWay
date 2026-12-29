@@ -907,3 +907,10 @@ def test_a_bind_run_trains_and_is_scored_end_to_end(tmp_path):
     saved = torch.load(r["checkpoint"], weights_only=False)["model"]
     start = new_arm("M", 0, _data("tiny_bind"), cfg).state_dict()
     assert not torch.equal(saved["mods.0.bind.query.weight"], start["mods.0.bind.query.weight"])
+    # The read-only tools that rebuild arm M by hand must load a bind run too.
+    for cmd in ([sys.executable, "-m", "train.inspect", "--scale", "tiny_bind", "--seed", "0", "--arm", "M",
+                 "--exam", "val", "--out", str(tmp_path)],
+                [sys.executable, "experiments/arm_m_capacity/diagnose.py", "--scale", "tiny_bind", "--seed", "0",
+                 "--out", str(tmp_path), "--splits", "val"]):
+        done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr[-2000:]
