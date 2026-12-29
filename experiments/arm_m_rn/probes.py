@@ -325,16 +325,49 @@ def teacher_forced(arm, core, data, items, cfg):
             p = data.ids(item["prompt"])
             rows.append(p + data.ids(target))
             metas.append((len(p), groups))
-        logits = log_probs(arm, core, pad(rows), weights[start:start + len(chunk)])
+        x = pad(rows)
+        if getattr(arm, "binds", False):
+            logits, h = arm.mods[0](core.features(x), x, hidden=True)
+            copied = _bind_copies(arm, h, chunk, x.shape[1])
+        else:
+            logits = log_probs(arm, core, x, weights[start:start + len(chunk)])
         pred = logits.argmax(-1)
         for r, (plen, groups) in enumerate(metas):
+            operand = 0
             for role, positions in groups:
                 ok = all(int(pred[r, plen + q - 1]) == rows[r][plen + q] for q in positions)
+                if role in ("from_fact", "from_step", "literal") and getattr(arm, "binds", False):
+                    # A bind arm's operand is right if the head's copy is the right number, or, where the
+                    # head chooses none, if the module writes it right.
+                    at, value = copied[r][operand]
+                    assert at == plen + positions[0] - 1, (chunk[r]["id"], at, positions)
+                    if value is not None:
+                        ok = value == [data.itos[rows[r][plen + q]] for q in positions]
+                    operand += 1
                 counts[f"{role}:n"] += 1
                 counts[f"{role}:ok"] += ok
     return {role: round(100 * counts[f"{role}:ok"] / counts[f"{role}:n"], 1)
             for role in sorted({k.split(":")[0] for k in counts})} | {"n_" + role: counts[f"{role}:n"]
             for role in sorted({k.split(":")[0] for k in counts})}
+
+
+def _bind_copies(arm, h, chunk, width):
+    """Per item of the chunk, per operand in order: (query position, the value the bind head would copy
+    given the right prefix, or None for none)."""
+    from train.common import bind_targets, fact_slots, step_slots
+    out = []
+    for r, item in enumerate(chunk):
+        target, _ = gen.target_for(item, "worked")
+        tokens, plen = item["prompt"] + target, len(item["prompt"])
+        queries, _, slots = bind_targets(item, tokens, plen)
+        values = dict(fact_slots(tokens[:plen]) + step_slots(tokens, plen))
+        mask = torch.zeros(len(chunk), width, dtype=torch.bool)
+        mask[r, slots] = True
+        rows_ = torch.full((len(queries),), r, dtype=torch.long)
+        picks = arm.mods[0].bind(h, rows_, torch.tensor(queries, dtype=torch.long), mask).argmax(-1).tolist() \
+            if queries else []
+        out.append([(q, values.get(p) if p < width else None) for q, p in zip(queries, picks)])
+    return out
 
 
 # ---------- measures ----------
@@ -382,7 +415,8 @@ def main():
     seed_dir = Path(args.out) / args.scale / f"seed{args.seed}"
     core = _load_core(data, cfg, args.seed, seed_dir)
     arm = Arm("M", len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"],
-              core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]))
+              core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]),
+              bind=cfg.get("bind_head", False))
     arm.load_state_dict(load_checkpoint(seed_dir / run_tag("M", 1.0, "tokens") / "ckpt")["model"])
     arm.eval()
 
@@ -392,9 +426,9 @@ def main():
     for name, items in sets.items():
         res = {}
         out = plain_generate(arm, core, data, items, cfg)
-        same = oracle_generate(arm, core, data, items, route_weights(arm, core, data, items, cfg["eval_batch"]),
-                               cfg, "none")
-        if same != out:
+        same = None if arm.binds else oracle_generate(
+            arm, core, data, items, route_weights(arm, core, data, items, cfg["eval_batch"]), cfg, "none")
+        if same is not None and same != out:
             raise SystemExit(f"{name}: oracle decoder with no forcing differs from train.evaluate.generate")
         res["base"] = {"n": len(items), "correct": sum(strict_correct(o, i) for o, i in zip(out, items))}
         if name == "val":  # the strict checker against the repository's grounded single-item grade
@@ -421,7 +455,7 @@ def main():
                        "operator": dict(Counter(flip_follow(o, x[1], x[2], x[3], x[0]) for o, x in zip(out, fl)))}
 
         weights = route_weights(arm, core, data, items, cfg["eval_batch"])
-        for mode in ("nums", "expr"):
+        for mode in ("nums", "expr") if not arm.binds else ():  # the oracle decoder does not copy
             out = oracle_generate(arm, core, data, items, weights, cfg, mode)
             res[f"oracle_{mode}"] = {"n": len(items), "correct": sum(strict_correct(o, i) for o, i in zip(out, items))}
         res["teacher_forced"] = teacher_forced(arm, core, data, items, cfg)

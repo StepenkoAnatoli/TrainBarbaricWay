@@ -174,6 +174,23 @@ def step_ops(core, arm, b, t):
     return core_forward_ops(core, b, t) + module_train_ops(arm, b, t)
 
 
+def bind_loss(head, h, rows):
+    """Cross-entropy of the bind head's choices at every operand of the batch (experiments/arm_m_bind)."""
+    b, t, _ = h.shape
+    slots = torch.zeros(b, t, dtype=torch.bool)
+    at_row, at_col, target = [], [], []
+    for r, row in enumerate(rows):
+        queries, chosen, positions = row["bind"]
+        slots[r, torch.tensor(positions, dtype=torch.long)] = True
+        at_row += [r] * len(queries)
+        at_col += queries
+        target += [t if c < 0 else c for c in chosen]
+    if not at_row:
+        return h.sum() * 0.0
+    scores = head(h, torch.tensor(at_row), torch.tensor(at_col), slots)
+    return F.cross_entropy(scores, torch.tensor(target))
+
+
 def lm_examples(data, items, max_len, styles):
     """Every item with an answer in each of `styles`, for whole-example training."""
     out = []
@@ -271,6 +288,9 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
         if ex is None:
             skipped += 1
         else:
+            if arm.binds:
+                ex["bind"] = common.bind_targets(item, item["prompt"] + gen.target_for(item, arm.style)[0],
+                                                 ex["plen"])
             pools[arm.route_of(item)].append(ex)
     sizes = [len(p) for p in pools]
     trainable = count(arm)
@@ -286,9 +306,13 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
         if arm.router is not None:
             feats = core.features(x)
             logp = arm.mods[route](feats, x)
+        elif arm.binds:
+            logp, h = arm.mods[0](core.features(x), x, hidden=True)
         else:
             logp = arm.logits(core, x, route)
         loss = F.nll_loss(logp.reshape(-1, logp.shape[-1]), labels.reshape(-1), ignore_index=-100)
+        if arm.binds:
+            loss = loss + bind_loss(arm.mods[0].bind, h, rows)
         if arm.router is not None:
             lengths = torch.tensor([r["plen"] for r in rows])
             loss = loss + F.cross_entropy(arm.route_logits(feats, lengths), torch.full((len(rows),), route))

@@ -218,4 +218,111 @@ def new_arm(name, seed, data, cfg):
     """The arm with its starting weights. Deterministic, so exam.py can rebuild it."""
     torch.manual_seed(seed * 1000 + sorted(ARMS).index(name))
     return Arm(name, len(data.itos), cfg["dim"], cfg["heads"], cfg["module_params"],
-               core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]))
+               core_shape=(cfg["core_layers"], cfg["core_hidden"], cfg["max_len"]),
+               bind=cfg.get("bind_head", False))
+
+
+# The bind head (experiments/arm_m_bind/PLAN.md): where an operand's value can be copied from.
+
+def fact_slots(tokens):
+    """[(position of a fact's name, its value tokens)] in a prompt's facts section."""
+    i = tokens.index("facts") + 2
+    end = next(j for j in range(i, len(tokens)) if tokens[j] in ("proposed", "ask"))
+    out = []
+    while i < end:
+        j = tokens.index(".", i)
+        out.append((i, tokens[i + 1:j]))
+        i = j + 1
+    return out
+
+
+def step_slots(tokens, start):
+    """[(position of a worked step's name, its value tokens)] from `start` on, for every step
+    `NAME = calc ( ... ) = V ;` whose value the tool has written and that is closed by `;`."""
+    out = []
+    for i in range(start, len(tokens) - 3):
+        if tokens[i + 1:i + 4] != ["=", "calc", "("]:
+            continue
+        depth, j = 1, i + 4
+        while j < len(tokens) and depth:
+            depth += {"(": 1, ")": -1}.get(tokens[j], 0)
+            j += 1
+        if depth or j >= len(tokens) or tokens[j] != "=" or ";" not in tokens[j:]:
+            continue
+        value = tokens[j + 1:tokens.index(";", j)]
+        if value and value != ["err"]:
+            out.append((i, value))
+    return out
+
+
+UNARY_BEFORE = {"(", "+", "-", "*", "/", "<", ">", "==", "if", "else"}
+
+
+def number_runs(expr):
+    """(start, end) of each number in an expression's tokens, a unary minus included."""
+    runs, i = [], 0
+    while i < len(expr):
+        unary = expr[i] == "-" and (i == 0 or expr[i - 1] in UNARY_BEFORE) and i + 1 < len(expr) \
+            and expr[i + 1].isdigit()
+        if expr[i].isdigit() or unary:
+            j = i + 1
+            while j < len(expr) and expr[j].isdigit():
+                j += 1
+            runs.append((i, j))
+            i = j
+        else:
+            i += 1
+    return runs
+
+
+def symbolic_operands(formula):
+    """A step formula's operands in order: names, and runs of digits (literals)."""
+    out, run = [], []
+    for tok in formula + [""]:
+        if tok.isdigit():
+            run.append(tok)
+            continue
+        if run:
+            out.append("".join(run))
+            run = []
+        if tok.isalpha() and tok not in ("if", "else"):
+            out.append(tok)
+    return out
+
+
+def bind_targets(item, tokens, plen):
+    """The bind head's training targets for one worked example (tokens: prompt and answer):
+    (query positions, chosen positions or -1 for none, slot positions). Each query sits just
+    before the first token of an operand inside `calc ( ... )`. Raises if a copied value would
+    not be exactly the number the answer writes."""
+    facts = {tokens[p]: (p, v) for p, v in fact_slots(tokens[:plen])}
+    steps = {tokens[p]: (p, v) for p, v in step_slots(tokens, plen)}
+    queries, chosen, k, i = [], [], 0, plen
+    while i < len(tokens) - 1:
+        if tokens[i] != "calc" or tokens[i + 1] != "(":
+            i += 1
+            continue
+        depth, j = 1, i + 2
+        while depth:
+            depth += {"(": 1, ")": -1}.get(tokens[j], 0)
+            j += 1
+        expr = tokens[i + 2:j - 1]
+        sources = symbolic_operands(item["steps"][k]["formula"])
+        runs = number_runs(expr)
+        if len(runs) != len(sources):
+            raise ValueError(f"{item['id']}: {len(runs)} numbers for operands {sources}")
+        for (a, b), src in zip(runs, sources):
+            written = expr[a:b]
+            if src.isdigit():
+                target = -1
+            else:
+                pos, value = steps[src] if src in steps else facts[src]
+                if pos >= i or value != written:
+                    raise ValueError(f"{item['id']}: {src} copies {value}, the answer writes {written}")
+                target = pos
+            queries.append(i + 2 + a - 1)
+            chosen.append(target)
+        k += 1
+        i = j
+    slots = sorted(p for p, _ in facts.values()) + sorted(p for p, _ in steps.values())
+    return queries, chosen, slots
