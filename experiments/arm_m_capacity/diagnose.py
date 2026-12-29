@@ -31,16 +31,20 @@ needs only new names (and new values), not a new formula.
 import argparse
 import json
 import random
+import sys
 from collections import Counter
 from pathlib import Path
 
-import torch
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
-from model.net import Arm
-from tasks import check1, gen
-from tasks.gen import TEMPLATES, TRAIN_PROFS, _number_formula, digits
-from train.inspect import _load_core
-from train.run import Data, generate, load_checkpoint, load_config, paired, route_weights, run_tag
+import torch  # noqa: E402
+
+from model.net import Arm  # noqa: E402
+from tasks import check1, gen  # noqa: E402
+from tasks.gen import TEMPLATES, TRAIN_PROFS, _number_formula  # noqa: E402
+from train.inspect import _load_core  # noqa: E402
+from train.run import Data, generate, load_checkpoint, load_config, paired, route_weights, run_tag  # noqa: E402
 
 
 def skeleton(tokens):
