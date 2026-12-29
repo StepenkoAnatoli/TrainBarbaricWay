@@ -914,3 +914,65 @@ def test_a_bind_run_trains_and_is_scored_end_to_end(tmp_path):
                  "--out", str(tmp_path), "--splits", "val"]):
         done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         assert done.returncode == 0, done.stderr[-2000:]
+
+
+# ---------- fresh names per exposure and the loss's parts (experiments/arm_m_fresh/PLAN.md) ----------
+
+def test_the_training_code_renames_validation_exactly_as_the_diagnosis_does():
+    sys.path.insert(0, str(ROOT / "experiments" / "arm_m_capacity"))
+    import diagnose
+    from train.common import pool_renamed
+    items = _data("smoke").splits["val"]
+    ours, theirs = pool_renamed(items), diagnose.pool_renamed(items)[0]
+    assert [i["prompt"] for i in ours] == [i["prompt"] for i in theirs]
+    assert [i["answer"] for i in ours] == [i["answer"] for i in theirs]
+
+
+def test_fresh_names_change_only_the_names():
+    import random
+    from train.common import bind_targets, freshly_named
+    data = _data("tiny_bind")
+    pool = set(gen.NAME_POOL)
+    changed = 0
+    for item in data.train + data.splits["val"]:
+        new = freshly_named(item, random.Random(item["id"]))
+        assert len(new["prompt"]) == len(item["prompt"])
+        for a, b in zip(item["prompt"], new["prompt"]):
+            assert a == b or b in pool, (a, b)
+            changed += a != b
+        assert [t for t in new["prompt"] if t not in pool] == [t for t in item["prompt"] if t not in pool
+                                                             and t not in gen.item_names(item)]
+        old_t, new_t = gen.target_for(item, "worked")[0], gen.target_for(new, "worked")[0]
+        assert len(old_t) == len(new_t)
+        assert [t for t in new_t if t not in pool] == [t for t in old_t if t not in pool
+                                                       and t not in gen.item_names(item)]
+        if item["task"] in ("solve", "check") and item["answerable"]:
+            assert bind_targets(new, new["prompt"] + new_t, len(new["prompt"]))[0] == \
+                bind_targets(item, item["prompt"] + old_t, len(item["prompt"]))[0]
+    assert changed > 1000
+    item = data.train[0]
+    assert freshly_named(item, random.Random(1))["prompt"] != freshly_named(item, random.Random(2))["prompt"]
+
+
+def test_fresh_names_need_arm_m_with_its_bind_head(tmp_path, monkeypatch):
+    import train.common as common
+    cfg = dict(load_config("tiny"), fresh_names=True)
+    monkeypatch.setattr("train.run.load_config", lambda scale: cfg)
+    with pytest.raises(ValueError):
+        run_arm("M", 0, "tiny", tmp_path)
+
+
+def test_a_fresh_names_run_draws_the_same_batches_and_logs_the_loss_parts(tmp_path):
+    bound = run_arm("M", 0, "tiny_bind", tmp_path / "b")
+    fresh = run_arm("M", 0, "tiny_fresh", tmp_path / "f")
+    for key in ("steps", "tokens", "padded_tokens", "supervised_tokens"):
+        assert fresh["train"][key] == bound["train"][key], key
+    assert fresh["checkpoint_sha"] != bound["checkpoint_sha"]
+    for r in (bound, fresh):
+        log = r["loss_log"]
+        assert log and log[-1]["step"] == r["train"]["steps"]
+        assert sum(e["train_steps"] for e in log) == r["train"]["steps"]
+        for e in log:
+            assert set(e["train"]) == {"lm", "bind"} and e["train"]["bind"] >= 0
+            for split in ("val", "val_poolnames"):
+                assert set(e[split]) >= {"lm", "bind", "total"} and e[split]["examples"] > 0

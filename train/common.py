@@ -6,6 +6,7 @@ fingerprint (spec 20.7).
 import hashlib
 import json
 import os
+import random
 import re
 from pathlib import Path
 
@@ -326,3 +327,30 @@ def bind_targets(item, tokens, plen):
         i = j
     slots = sorted(p for p, _ in facts.values()) + sorted(p for p, _ in steps.values())
     return queries, chosen, slots
+
+
+def pool_renamed(items):
+    """Validation items with every name replaced by training-pool names, exactly as
+    experiments/arm_m_capacity/diagnose.py makes `val_poolnames` (tested to agree). Twins of a
+    check pair share one mapping."""
+    out, maps = [], {}
+    for item in items:
+        key = item["pair"] or item["id"]
+        if key not in maps:
+            names = gen.item_names(item)
+            maps[key] = dict(zip(names, random.Random(f"probe/{key}").sample(gen.NAME_POOL, len(names))))
+        new = gen.rename_item(item, maps[key])
+        new["id"], new["pair"] = item["id"], item["pair"]
+        out.append(new)
+    return out
+
+
+POOL = frozenset(gen.NAME_POOL)
+
+
+def freshly_named(item, rng):
+    """The item with every name, a profession's or a training-pool one, replaced by training-pool
+    names drawn from `rng` (experiments/arm_m_fresh/PLAN.md). Only the names change."""
+    names = sorted(set(gen.item_names(item)) | {t for t in item["prompt"] if t in POOL})
+    return gen.rename_item(item, dict(zip(names, rng.sample(gen.NAME_POOL, len(names)))))
+
