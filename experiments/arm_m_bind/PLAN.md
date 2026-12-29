@@ -108,3 +108,32 @@ Baseline, `cpu_m1_rn`, seed 0 / seed 1 (fixed classifier, `c102d32`):
   the tree was dirty.
 - **Results** go in `experiments/arm_m_bind/REPORT.md` with `results/`. The draft PR is for the owner to merge after
   the merge gate.
+
+## Addendum: loss composition (written 2026-12-29, after both seeds were trained and scored; not pre-registered)
+
+The owner asked for the loss composition to be registered before training. Both seeds had already finished, so
+everything in this section is recorded after the fact, and is labeled so. Nothing above it has been changed.
+
+1. **The settings used,** as the code at `7e59ca9` has them:
+   - **Total loss:** `train/run.py` `step_fn` adds the LM loss and `bind_loss` with weight 1.0: `loss = lm + bind`.
+   - **No detach.** The bind loss's gradients flow into the module's own block and norm, which the LM head and the
+     copy head share. The frozen core gets none.
+   - **Rationale.** The head needs states that tell names apart. Letting its loss shape the shared block is the
+     simplest way to get them, and weight 1.0 adds no tuned constant.
+   - **What the intervention is.** It is therefore the head, the copy, and about 86,000 auxiliary labels that also
+     reshape the shared block. It is not the head alone.
+2. **Separate logging.** The LM loss and the bind loss were not logged apart during training. Each run keeps only its
+   last checkpoint, so per-checkpoint values cannot be recovered. `losses.py` measures the final values (table in
+   `REPORT.md`). Per-checkpoint logging, training and validation, is added for the next run and pre-registered there.
+3. **Reading.**
+   - B1 or B2 missed with the bind loss converged: the head or copy mechanism failed.
+   - B1 or B2 missed with the bind loss not converged, or with the LM loss degraded against `cpu_m1_rn`: auxiliary-loss
+     interference. The next test would be a sweep of the weight, or a detached head.
+   - Applied after the fact: B1 and B2 were met on both seeds, so neither miss arises here.
+4. **Unchanged and checked.** `cpu_m1_bind` is `cpu_m1_rn` plus `bind_head` only. These are equal or identical, seed
+   by seed:
+   - trainable parameters: 1,000,124 against 1,000,125;
+   - core weights, by state hash;
+   - module steps, examples per step, and tokens, supervised tokens and padded tokens.
+
+   B1, B2 and W1 are as registered above.

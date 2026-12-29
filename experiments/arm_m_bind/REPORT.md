@@ -125,14 +125,39 @@ they move less than the solve counts:
 - **Seed 1 is weaker on the professions' names.** On val and `dev_seen` it also has many malformed outputs (72 and 82).
   `cpu_m1_rn` seed 1 had the same (101 and 91), so this comes from the shared core and data, not from the head.
 
+## Loss composition (measured after the run; see the addendum to `PLAN.md`)
+
+- **How the loss was composed.** The bind loss was added to the LM loss with weight 1.0, and its gradients reach the
+  module's shared block (no detach). So the intervention is the head, the copy and the auxiliary labels together.
+- **Final values,** from `losses.py` on each run's final checkpoint. Per-checkpoint values were not logged during this
+  run.
+  - **LM loss:** the mean per answer token the module is trained on.
+  - **Bind loss:** the mean per operand.
+
+| seed 0 / seed 1 | `cpu_m1_rn` LM | `cpu_m1_bind` LM | `cpu_m1_bind` bind |
+|---|---|---|---|
+| training items, as trained (2,000) | 0.061 / 0.047 | 0.084 / 0.087 | 0.0001 / 0.0002 |
+| `val_poolnames` (1,000 items) | 0.338 / 0.599 | 0.248 / 0.438 | 0.366 / 0.773 |
+| val, the professions' names (1,000 items) | 0.414 / 0.785 | 0.301 / 0.630 | 1.039 / 2.876 |
+
+- **The bind loss converged on training items** (about 0.0001). It stays higher on new items, and highest on the
+  professions' names, which this run's training never shows.
+- **The LM loss is higher on training items** than `cpu_m1_rn`'s, by 0.023 and 0.040, **and lower on held-out
+  items**, on both seeds.
+  - Inference, not tested: this fits the auxiliary loss, or the module's 129 fewer inner units, costing some fit on
+    training items. This run cannot tell those two apart.
+  - Whether it limits the 60% target is also untested. A sweep of the bind weight, or a detached head, would say.
+- **The pre-registered criteria were met anyway.** By the addendum's reading, there is no miss to attribute.
+
 ## Reading and next step (owner's decision; nothing started)
 
 The plan's row for this outcome is: *"trained binding recovers a large part of the renamed collapse. Next: fresh random
 names per exposure, then per-item operator variation."*
 
 1. **Fresh random names on every exposure** (data only). Today each training item keeps one set of random names for
-   the whole run. New names each time it is drawn would keep any name from carrying its own information. It may also
-   close the gap between the professions' names and the pool names.
+   the whole run. New names each time it is drawn would keep any name from carrying its own information.
+   - Correction to the first version of this report: drawn from the training pool as now, it would not close the gap
+     between the professions' names and the pool names. Those names would still never appear in training.
 2. **Per-item operator variation.** The flip probe shows this is needed before a printed rule can matter at all. It
    needs `tasks/check1.py` to grade formulas that no template names.
 
@@ -153,3 +178,6 @@ names per exposure, then per-item operator variation."*
   `python experiments/arm_m_capacity/diagnose.py --scale cpu_m1_bind --seed N --out runs --splits val val_poolnames train_random dev_seen dev_renamed dev_unseen dev_transfer`
 - `results/probes/cpu_m1_bind-seed{0,1}.json`: `python experiments/arm_m_rn/probes.py --scale cpu_m1_bind --seed N --out runs`
 - `results/fit/{cpu_m1_bind,cpu_m1_rn}-seed{0,1}.json`: `python experiments/arm_m_bind/fit.py --scale S --seed N --out runs`
+- `results/losses/{cpu_m1_bind,cpu_m1_rn}-seed{0,1}.json`: `python experiments/arm_m_bind/losses.py --scale S --seed N --out runs`
+- The runs were trained and scored at `7e59ca9`; reproduce them there. A later change to a training file changes the
+  training fingerprint, and `train.run` then refuses to reuse their checkpoints, as for every earlier run.

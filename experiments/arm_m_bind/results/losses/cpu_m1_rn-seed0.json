@@ -1,0 +1,19 @@
+{
+ "scale": "cpu_m1_rn",
+ "seed": 0,
+ "train": {
+  "examples": 2000,
+  "lm": 0.06145,
+  "tokens": 37530
+ },
+ "val": {
+  "examples": 1000,
+  "lm": 0.41354,
+  "tokens": 18498
+ },
+ "val_poolnames": {
+  "examples": 1000,
+  "lm": 0.33764,
+  "tokens": 18498
+ }
+}

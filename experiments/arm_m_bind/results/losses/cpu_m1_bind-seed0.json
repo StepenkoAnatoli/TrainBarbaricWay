@@ -1,0 +1,28 @@
+{
+ "scale": "cpu_m1_bind",
+ "seed": 0,
+ "train": {
+  "bind": 0.0001,
+  "examples": 2000,
+  "lm": 0.08404,
+  "operands": 5875,
+  "tokens": 37530,
+  "total": 0.08414
+ },
+ "val": {
+  "bind": 1.03861,
+  "examples": 1000,
+  "lm": 0.30108,
+  "operands": 2868,
+  "tokens": 18498,
+  "total": 1.33968
+ },
+ "val_poolnames": {
+  "bind": 0.36602,
+  "examples": 1000,
+  "lm": 0.24815,
+  "operands": 2868,
+  "tokens": 18498,
+  "total": 0.61416
+ }
+}
