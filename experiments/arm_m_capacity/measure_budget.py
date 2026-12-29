@@ -12,10 +12,15 @@ where each budget stops.
 import argparse
 import json
 import random
+import sys
+from pathlib import Path
 
-from tasks import gen
-from train.common import Data, encode_example, load_config, new_arm, run_tag
-from train.run import lm_examples
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from tasks import gen  # noqa: E402
+from train.common import Data, encode_example, load_config, new_arm, run_tag  # noqa: E402
+from train.run import lm_examples  # noqa: E402
 
 
 def replay(pools, budget, seed, key, batch, routed):
