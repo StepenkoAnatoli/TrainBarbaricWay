@@ -13,8 +13,10 @@ answerable solve/check item's `work : ...` output against the item's own steps:
                  name printed in the prompt (wrong binding), or neither (invented)
   shape          right names, but a step's expression has the wrong operator skeleton. Sub-kind:
                  the skeleton of a training rule (recalled) or another
-  operand        right skeleton, wrong numbers. Sub-kind: a number that is a fact value of this
-                 item (wrong binding) or not (invented)
+  operand        right skeleton, wrong numbers. Sub-kind of the first wrong number (operand_source):
+                 a fact value printed in the prompt, a value of one of the item's own steps, the
+                 right value with the other sign, or none of these (invented). A match of values is
+                 consistent with a wrong binding; it does not prove where the number came from
   answer         every step right; the final answer is wrong
   other          right answer string but not grounded, or anything not above
 
@@ -25,7 +27,8 @@ original names, see recover_mapping). They measure fit on items the model was tr
 Split `val_poolnames` (not a recorded split): validation renamed with training-pool names, see
 pool_renamed. It separates "cannot bind new names at all" from "cannot bind the held-out names".
 
-Skeleton: the expression with every run of digit tokens replaced by N. "Same shape as a training
+Skeleton: the expression with every number replaced by N, a unary minus counted as part of its number
+(so a negative intermediate value does not make a training formula look new). "Same shape as a training
 rule" means the expected skeleton equals one of the six training rules' skeletons, i.e. the item
 needs only new names (and new values), not a new formula.
 
@@ -51,27 +54,41 @@ from train.inspect import _load_core  # noqa: E402
 from train.run import Data, generate, load_checkpoint, load_config, paired, route_weights, run_tag  # noqa: E402
 
 
-def skeleton(tokens):
-    out = []
-    for tok in tokens:
-        if tok.isdigit():
-            if out[-1:] != ["N"]:
-                out.append("N")
+UNARY_BEFORE = {None, "(", "+", "-", "*", "/", "<", ">", "==", "if", "else"}
+
+
+def _number_runs(tokens):
+    """(start, end, value) of each number: a run of digit tokens, with a minus sign in front of it
+    when that minus is unary (first, or after an operator), as gen's digits() writes a negative value."""
+    out, i = [], 0
+    while i < len(tokens):
+        neg = tokens[i] == "-" and (tokens[i - 1] if i else None) in UNARY_BEFORE \
+            and i + 1 < len(tokens) and tokens[i + 1].isdigit()
+        j = i + 1 if neg else i
+        if j < len(tokens) and tokens[j].isdigit():
+            k = j
+            while k < len(tokens) and tokens[k].isdigit():
+                k += 1
+            value = int("".join(tokens[j:k]))
+            out.append((i, k, -value if neg else value))
+            i = k
         else:
-            out.append(tok)
-    return tuple(out)
+            i += 1
+    return out
+
+
+def skeleton(tokens):
+    """The expression with every number (sign included, see _number_runs) replaced by N."""
+    out, last = [], 0
+    for start, end, _ in _number_runs(tokens):
+        out += tokens[last:start] + ["N"]
+        last = end
+    return tuple(out + list(tokens[last:]))
 
 
 def numbers(tokens):
-    """Runs of digit tokens as integers, in order."""
-    out, run = [], []
-    for tok in tokens + [""]:
-        if tok.isdigit():
-            run.append(tok)
-        elif run:
-            out.append(int("".join(run)))
-            run = []
-    return out
+    """The numbers of an expression as integers, in order, with their signs."""
+    return [v for _, _, v in _number_runs(tokens)]
 
 
 TRAIN_T = [t for t in TEMPLATES if t.prof in TRAIN_PROFS]
@@ -113,10 +130,24 @@ def classify(out, item, grounded):
         if skeleton(expr) != skeleton(wexpr):
             return "shape", "training_shape" if skeleton(expr) in TRAIN_SKELETONS else "other_shape"
         if expr != wexpr:
-            facts = set(item["facts"].values()) | {s["value"] for s in item["steps"]}
-            bad = [n for n, w in zip(numbers(expr), numbers(wexpr)) if n != w]
-            return "operand", "fact_value" if bad and all(n in facts for n in bad) else "invented"
+            bad = [(n, w) for n, w in zip(numbers(expr), numbers(wexpr)) if n != w]
+            return "operand", operand_source(bad[0], item) if bad else "invented"
     return ("answer", None) if check1.grade(out, item)[2] != item["answer"] else ("other", None)
+
+
+def operand_source(pair, item):
+    """Where a wrong number (written, wanted) could have come from. A match is a coincidence of values,
+    not proof of where the model took it: `fact_value` is the value of some fact printed in the prompt,
+    `step_value` the value of one of the item's own steps (and of no fact), `sign` the wanted value with
+    the other sign, `invented` none of these."""
+    n, w = pair
+    if n in set(item["facts"].values()):
+        return "fact_value"
+    if n in {s["value"] for s in item["steps"]}:
+        return "step_value"
+    if n == -w:
+        return "sign"
+    return "invented"
 
 
 def pool_renamed(items):
