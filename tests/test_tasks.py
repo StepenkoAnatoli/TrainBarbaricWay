@@ -1259,3 +1259,39 @@ def test_check_twins_get_the_same_decoys_and_off_means_unchanged():
 def test_decoy_vocabulary_is_unchanged():
     plain, wide = _decoy_data()
     assert gen.vocabulary(plain["train"]) == gen.vocabulary(wide["train"])
+
+
+def _share_data():
+    return gen.build_all(0, 400, 20, 20), gen.build_all(0, 400, 20, 20, random_name_share=1.0)
+
+
+def test_the_default_random_name_share_leaves_the_data_unchanged():
+    assert gen.build_all(0, 400, 20, 20, random_name_share=gen.RANDOM_NAME_SHARE) == gen.build_all(0, 400, 20, 20)
+
+
+def test_random_name_share_one_renames_every_training_item_and_only_the_names():
+    base, every = _share_data()
+    assert all(i["random_names"] for i in every["train"])
+    assert len(every["train"]) == len(base["train"])
+    for a, b in zip(base["train"], every["train"]):
+        # The same problems in the same order: the instance a renamed item records is the original's.
+        assert b["instance"] == gen.canonical(a)
+        assert (b["id"], b["pair"], b["task"], b["form"], b["answerable"]) == \
+            (a["id"], a["pair"], a["task"], a["form"], a["answerable"])
+        assert len(b["prompt"]) == len(a["prompt"])
+        assert [s["value"] for s in b["steps"]] == [s["value"] for s in a["steps"]]
+    for split in base:
+        if split != "train":
+            assert every[split] == base[split], split
+
+
+def test_random_name_share_one_keeps_the_vocabulary():
+    base, every = _share_data()
+    assert gen.vocabulary(base["train"]) == gen.vocabulary(every["train"])
+
+
+def test_the_data_reads_the_random_name_share_from_the_config():
+    from train.common import Data
+    cfg = {"data_seed": 0, "n_train": 400, "n_val": 20, "n_exam": 20}
+    assert Data(cfg).splits == gen.build_all(0, 400, 20, 20)
+    assert Data(dict(cfg, random_name_share=1.0)).splits == _share_data()[1]

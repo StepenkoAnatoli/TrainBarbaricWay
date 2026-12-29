@@ -36,7 +36,8 @@ class Data:
 
     def __init__(self, cfg, pool_frac=1.0):
         self.splits = gen.build_all(cfg["data_seed"], cfg["n_train"], cfg["n_val"], cfg["n_exam"],
-                                    cfg.get("decoy_lines", 0))
+                                    cfg.get("decoy_lines", 0),
+                                    cfg.get("random_name_share", gen.RANDOM_NAME_SHARE))
         self.itos = gen.vocabulary(self.splits["train"])
         self.stoi = {w: i for i, w in enumerate(self.itos)}
         self.hashes = {k: sha([[i["prompt"], i["answer"]] for i in v]) for k, v in self.splits.items()}
