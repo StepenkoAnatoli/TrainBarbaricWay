@@ -641,11 +641,14 @@ def canonical(item):
     return (tuple(item["chain"]), tuple(sorted(item["inputs"].items())))
 
 
-def build(split, count, seed, exclude=(), name=None, stream=None):
+def build(split, count, seed, exclude=(), name=None, stream=None, random_name_share=RANDOM_NAME_SHARE):
     """Generate `count` distinct problem instances for a split, skipping instances in `exclude`.
 
     `name` labels the items; it defaults to the split. The random stream is
-    `stream` if given, otherwise the name.
+    `stream` if given, otherwise the name. In the training split, each item is
+    renamed with training-pool names with probability `random_name_share`. The
+    draw is made for every item whatever the share, so the problems drawn, and
+    every other split, do not depend on it.
     """
     spec = split_specs()[split]
     name = name or split
@@ -662,7 +665,7 @@ def build(split, count, seed, exclude=(), name=None, stream=None):
         if key in taken or len(items) + len(group) > count:
             continue
         taken.add(key)
-        if split == "train" and rng.random() < RANDOM_NAME_SHARE:
+        if split == "train" and rng.random() < random_name_share:
             names = item_names(group[0])
             mapping = dict(zip(names, rng.sample(NAME_POOL, len(names))))
             group = [rename_item(item, mapping) for item in group]
@@ -723,13 +726,15 @@ def add_decoys(items, seed, most):
     return out
 
 
-def build_all(seed, n_train, n_val, n_exam, decoy_lines=0):
+def build_all(seed, n_train, n_val, n_exam, decoy_lines=0, random_name_share=RANDOM_NAME_SHARE):
     """Training pool, validation split and development exams, with no shared instances.
 
     The final exams are not made here; see build_final. decoy_lines > 0 adds up to that many
     decoy rule lines to each training prompt (add_decoys); every other split is unchanged.
+    random_name_share is the share of training items renamed with training-pool names (build);
+    it changes only the names in the training pool, never its problems or another split.
     """
-    data = {"train": build("train", n_train, seed)}
+    data = {"train": build("train", n_train, seed, random_name_share=random_name_share)}
     seen = {canonical(i) for i in data["train"]}
     data["val"] = build("val", n_val, seed, seen)
     seen |= {canonical(i) for i in data["val"]}
