@@ -1,0 +1,2717 @@
+{
+ "scale": "cpu_m1_rn",
+ "seed": 1,
+ "splits": {
+  "dev_renamed": {
+   "rows": {
+    "check|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . facts : plim 7 6 . gorv 1 9 . proposed : trosk 1 9 . ask : check trosk ? =>",
+        "want": "work : trosk = calc ( 7 6 * 1 9 / 1 0 0 ) = 1 4 ; answer wrong trosk 1 4 <eos>",
+        "wrote": "work : trosk = calc ( 7 6 * 1 9 / 1 0 0 ) = 1 4 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : zent is difference of hulp and fask . facts : sales 1 4 . fask 5 2 . hulp 3 3 . proposed : zent - 1 2 . ask : check zent ? =>",
+        "want": "work : zent = calc ( 3 3 - 5 2 ) = - 1 9 ; answer wrong zent - 1 9 <eos>",
+        "wrote": "work : zent = calc ( 3 3 - 5 2 ) = - 1 9 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : trosk is quotient of product of plim and gorv and 1 0 0 . facts : plim 4 3 . gorv 3 4 . proposed : trosk 2 3 . ask : check trosk ? =>",
+        "want": "work : trosk = calc ( 4 3 * 3 4 / 1 0 0 ) = 1 4 ; answer wrong trosk 1 4 <eos>",
+        "wrote": "work : trosk = calc ( 4 3 * 3 4 / 1 0 0 ) = 1 4 ; answer ok <eos>"
+       }
+      ],
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : skad is tulm times vorp . facts : vorp 4 . tulm 7 1 . proposed : skad 2 8 4 . ask : check skad ? =>",
+        "want": "work : skad = calc ( 7 1 * 4 ) = 2 8 4 ; answer ok <eos>",
+        "wrote": "missing tulm <eos>"
+       },
+       {
+        "prompt": "rules : skad is tulm times vorp . facts : vorp 4 . tulm 7 1 . proposed : skad 2 8 3 . ask : check skad ? =>",
+        "want": "work : skad = calc ( 7 1 * 4 ) = 2 8 4 ; answer wrong skad 2 8 4 <eos>",
+        "wrote": "missing tulm <eos>"
+       },
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . zent is hulp minus fask . facts : hulp 1 7 . fask 1 5 . proposed : zent 2 . ask : check zent ? =>",
+        "want": "work : zent = calc ( 1 7 - 1 5 ) = 2 ; answer ok <eos>",
+        "wrote": "missing hulp <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : mirb is prew minus nolt if nolt below prew else 0 . skad is tulm times vorp . wint is open skad plus blen minus 1 close over blen . facts : tulm 5 . vorp 6 5 . blen 2 0 . proposed : skad 3 2 5 . wint 1 7 . ask : check wint ? =>",
+        "want": "work : skad = calc ( 5 * 6 5 ) = 3 2 5 ; wint = calc ( ( 3 2 5 + 2 0 - 1 ) / 2 0 ) = 1 7 ; answer ok <eos>",
+        "wrote": "work : skad = calc ( 2 * 6 5 ) = 1 3 0 ; wint = calc ( 2 0 - 1 3 0 if wint < 2 0 else 0 ) = err else 0 ; answer wrong mirb 1 3 0 <eos>"
+       },
+       {
+        "prompt": "rules : skad is product of mirb and vorp . mirb is if nolt below prew then difference of prew and nolt otherwise 0 . facts : vorp 5 0 . prew 8 0 . nolt 4 0 . proposed : mirb 4 0 . skad 2 0 0 0 . ask : check skad ? =>",
+        "want": "work : mirb = calc ( 8 0 - 4 0 if 4 0 < 8 0 else 0 ) = 4 0 ; skad = calc ( 4 0 * 5 0 ) = 2 0 0 0 ; answer ok <eos>",
+        "wrote": "work : skad = calc ( 5 0 - 4 nolt = calc ( 5 if 4 nolt < 5 0 else 0 ) = err else 0 ; answer wrong skad 0 <eos>"
+       },
+       {
+        "prompt": "rules : skad is product of tulm and vorp . trosk is quotient of product of brell and gorv and 1 0 0 . brell is difference of sum of dask and quon and vemp . facts : vemp 3 0 . dask 6 7 . shelves 8 6 . gorv 3 3 . quon 7 9 . proposed : brell 1 1 6 . trosk 3 8 . ask : check trosk ? =>",
+        "want": "work : brell = calc ( 6 7 + 7 9 - 3 0 ) = 1 1 6 ; trosk = calc ( 1 1 6 * 3 3 / 1 0 0 ) = 3 8 ; answer ok <eos>",
+        "wrote": "work : skad = calc ( 6 7 * 3 0 / 1 0 0 ) = 2 0 ; trosk : trosk = calc ( 2 0 - 1 if 0 < 2 0 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . zent is trosk minus fask . mirb is prew minus nolt if nolt below prew else 0 . facts : desks 1 5 . gorv 2 4 . fask 7 7 . plim 3 4 . parts 8 8 . proposed : trosk 8 . zent - 6 9 . ask : check zent ? =>",
+        "want": "work : trosk = calc ( 3 4 * 2 4 / 1 0 0 ) = 8 ; zent = calc ( 8 - 7 7 ) = - 6 9 ; answer ok <eos>",
+        "wrote": "work : trosk = calc ( 2 4 * 1 5 / 1 0 0 ) = 3 ; zent = calc ( 3 - 3 if 3 < 3 4 else 0 ) = 0 ; answer wrong trosk 3 <eos>"
+       },
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . zent is trosk minus fask . mirb is prew minus nolt if nolt below prew else 0 . facts : desks 1 5 . gorv 2 4 . fask 7 7 . plim 3 4 . parts 8 8 . proposed : trosk 7 . zent - 7 0 . ask : check zent ? =>",
+        "want": "work : trosk = calc ( 3 4 * 2 4 / 1 0 0 ) = 8 ; zent = calc ( 8 - 7 7 ) = - 6 9 ; answer wrong trosk 8 <eos>",
+        "wrote": "work : trosk = calc ( 2 4 * 1 5 / 1 0 0 ) = 3 ; zent = calc ( 3 - 3 if 3 < 3 4 else 0 ) = 0 ; answer wrong trosk 3 <eos>"
+       },
+       {
+        "prompt": "rules : brell is difference of sum of dask and quon and vemp . facts : vemp 5 2 . quon 3 8 . dask 7 7 . sales 9 5 . proposed : brell 6 3 . ask : check brell ? =>",
+        "want": "work : brell = calc ( 7 7 + 3 8 - 5 2 ) = 6 3 ; answer ok <eos>",
+        "wrote": "work : brell = calc ( 3 8 + 5 2 - 9 5 ) = - 5 ; answer wrong brell - 5 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . skad is tulm times vorp . mirb is prew minus skad if skad below prew else 0 . facts : tulm 8 5 . vorp 7 6 . prew 1 3 . proposed : skad 6 4 6 0 . mirb 0 . ask : check mirb ? =>",
+        "want": "work : skad = calc ( 8 5 * 7 6 ) = 6 4 6 0 ; mirb = calc ( 1 3 - 6 4 6 0 if 6 4 6 0 < 1 3 else 0 ) = 0 ; answer ok <eos>",
+        "wrote": "work : skad = calc ( 1 3 * 1 0 / 1 0 0 ) = 1 ; mirb = calc ( 1 - 1 ) = 0 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . skad is tulm times vorp . mirb is prew minus skad if skad below prew else 0 . facts : tulm 8 5 . vorp 7 6 . prew 1 3 . proposed : skad 6 4 5 6 . mirb 0 . ask : check mirb ? =>",
+        "want": "work : skad = calc ( 8 5 * 7 6 ) = 6 4 6 0 ; mirb = calc ( 1 3 - 6 4 6 0 if 6 4 6 0 < 1 3 else 0 ) = 0 ; answer wrong skad 6 4 6 0 <eos>",
+        "wrote": "work : skad = calc ( 1 3 * 1 0 / 1 0 0 ) = 1 ; mirb = calc ( 1 - 1 ) = 0 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . brell is trosk plus quon minus vemp . facts : vans 6 8 . gorv 3 4 . vemp 4 . quon 8 . limit 3 6 . plim 5 6 . proposed : trosk 1 9 . brell 2 3 . ask : check brell ? =>",
+        "want": "work : trosk = calc ( 5 6 * 3 4 / 1 0 0 ) = 1 9 ; brell = calc ( 1 9 + 8 - 4 ) = 2 3 ; answer ok <eos>",
+        "wrote": "work : trosk = calc ( 3 6 + 8 8 - 3 4 ) = 9 0 ; brell = calc ( 9 0 * 4 / 1 0 0 ) = 3 ; answer wrong trosk 9 0 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : skad is product of tulm and vorp . trosk is quotient of product of plim and gorv and 1 0 0 . facts : gorv 4 3 . tills 3 4 . worked 8 9 . plim 8 8 . proposed : trosk 3 7 . ask : check trosk ? =>",
+        "want": "work : trosk = calc ( 8 8 * 4 3 / 1 0 0 ) = 3 7 ; answer ok <eos>",
+        "wrote": "work : trosk = calc ( 8 9 * 3 4 / 1 0 0 ) = 3 0 ; trosk = calc ( 3 0 - 4 3 ) = - 1 3 ; answer wrong trosk 3 0 <eos>"
+       },
+       {
+        "prompt": "rules : skad is product of tulm and vorp . trosk is quotient of product of plim and gorv and 1 0 0 . facts : gorv 4 3 . tills 3 4 . worked 8 9 . plim 8 8 . proposed : trosk 3 8 . ask : check trosk ? =>",
+        "want": "work : trosk = calc ( 8 8 * 4 3 / 1 0 0 ) = 3 7 ; answer wrong trosk 3 7 <eos>",
+        "wrote": "work : trosk = calc ( 8 9 * 3 4 / 1 0 0 ) = 3 0 ; trosk = calc ( 3 0 - 4 3 ) = - 1 3 ; answer wrong trosk 3 0 <eos>"
+       },
+       {
+        "prompt": "rules : mirb is prew minus nolt if nolt below prew else 0 . wint is open yast plus blen minus 1 close over blen . facts : prew 7 7 . vans 4 4 . nolt 9 7 . proposed : mirb 0 . ask : check mirb ? =>",
+        "want": "work : mirb = calc ( 7 7 - 9 7 if 9 7 < 7 7 else 0 ) = 0 ; answer ok <eos>",
+        "wrote": "work : mirb = calc ( ( 7 7 + 4 - 1 ) / 4 ) = 2 0 ; mirb = calc ( 4 4 - 2 0 if 2 0 < 4 4 else 0 ) = 2 4 ; answer wrong mirb 2 4 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : brell is difference of sum of dask and quon and vemp . trosk is quotient of product of brell and gorv and 1 0 0 . facts : quon 7 7 . skad 8 6 . gorv 1 6 . vemp 2 3 . dask 1 7 . proposed : brell 7 1 . trosk 1 1 . ask : check trosk ? =>",
+        "want": "work : brell = calc ( 1 7 + 7 7 - 2 3 ) = 7 1 ; trosk = calc ( 7 1 * 1 6 / 1 0 0 ) = 1 1 ; answer ok <eos>",
+        "wrote": "work : trosk = calc ( 1 7 + 1 6 - 7 7 ) = - 4 4 ; trosk = calc ( - 4 4 * 2 3 / 1 0 0 ) = - 1 1 ; answer wrong trosk 1 1 <eos>"
+       },
+       {
+        "prompt": "rules : brell is difference of sum of dask and quon and vemp . trosk is quotient of product of brell and gorv and 1 0 0 . facts : quon 7 7 . skad 8 6 . gorv 1 6 . vemp 2 3 . dask 1 7 . proposed : brell 7 1 . trosk 1 9 . ask : check trosk ? =>",
+        "want": "work : brell = calc ( 1 7 + 7 7 - 2 3 ) = 7 1 ; trosk = calc ( 7 1 * 1 6 / 1 0 0 ) = 1 1 ; answer wrong trosk 1 1 <eos>",
+        "wrote": "work : trosk = calc ( 1 7 + 1 6 - 7 7 ) = - 4 4 ; trosk = calc ( - 4 4 * 2 3 / 1 0 0 ) = - 1 1 ; answer wrong trosk 1 1 1 <eos>"
+       },
+       {
+        "prompt": "rules : skad is product of tulm and vorp . trosk is quotient of product of plim and gorv and 1 0 0 . facts : days 8 6 . tulm 6 1 . vorp 1 8 . proposed : skad 1 0 9 8 . ask : check skad ? =>",
+        "want": "work : skad = calc ( 6 1 * 1 8 ) = 1 0 9 8 ; answer ok <eos>",
+        "wrote": "work : trosk = calc ( 8 6 * 1 8 / 1 0 0 ) = 1 5 ; answer wrong trosk 1 5 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 3,
+      "correct": 4,
+      "declined": 10,
+      "malformed": 31,
+      "operand": 85,
+      "shape": 16,
+      "step_count": 18,
+      "step_name": 63
+     },
+     "n": 230,
+     "subs": {
+      "operand:fact_value": 72,
+      "operand:invented": 13,
+      "shape:other_shape": 3,
+      "shape:training_shape": 13,
+      "step_count:1 for 2": 2,
+      "step_count:2 for 1": 16,
+      "step_name:prompt_name": 63
+     }
+    },
+    "check|new_shape": {
+     "examples": {
+      "malformed": [
+       {
+        "prompt": "rules : brell is difference of sum of zent and quon and vemp . zent is difference of hulp and fask . facts : calls 4 9 . hulp 4 9 . vemp 8 2 . fask 8 4 . quon 9 . proposed : zent - 2 6 . brell - 9 9 . ask : check brell ? =>",
+        "want": "work : zent = calc ( 4 9 - 8 4 ) = - 3 5 ; brell = calc ( - 3 5 + 9 - 8 2 ) = - 1 0 8 ; answer wrong zent - 3 5 <eos>",
+        "wrote": "work : zent = calc ( 4 9 - 8 4 ) = - 3 5 ; - 4 ; answer ok <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : brell is difference of sum of zent and quon and vemp . zent is difference of hulp and fask . facts : calls 4 9 . hulp 4 9 . vemp 8 2 . fask 8 4 . quon 9 . proposed : zent - 3 5 . brell - 1 0 8 . ask : check brell ? =>",
+        "want": "work : zent = calc ( 4 9 - 8 4 ) = - 3 5 ; brell = calc ( - 3 5 + 9 - 8 2 ) = - 1 0 8 ; answer ok <eos>",
+        "wrote": "work : zent = calc ( 8 4 - 9 ) = 7 5 ; brell = calc ( 7 5 + 4 9 - 4 9 ) = 7 5 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : brell is dask plus quon minus vemp . trosk is brell times gorv over 1 0 0 . skad is tulm times vorp . facts : dask 5 6 . gorv 4 7 . split 7 6 . quon 1 7 . desks 1 0 . vemp 9 7 . proposed : brell - 2 4 . trosk - 1 2 . ask : check trosk ? =>",
+        "want": "work : brell = calc ( 5 6 + 1 7 - 9 7 ) = - 2 4 ; trosk = calc ( - 2 4 * 4 7 / 1 0 0 ) = - 1 2 ; answer ok <eos>",
+        "wrote": "work : brell = calc ( 5 6 + 1 7 - 4 7 ) = 2 6 ; trosk = calc ( 2 6 * 1 0 / 1 0 0 ) = 2 ; answer wrong brell 2 6 <eos>"
+       },
+       {
+        "prompt": "rules : brell is dask plus quon minus vemp . trosk is brell times gorv over 1 0 0 . skad is tulm times vorp . facts : dask 5 6 . gorv 4 7 . split 7 6 . quon 1 7 . desks 1 0 . vemp 9 7 . proposed : brell - 2 7 . trosk - 1 3 . ask : check trosk ? =>",
+        "want": "work : brell = calc ( 5 6 + 1 7 - 9 7 ) = - 2 4 ; trosk = calc ( - 2 4 * 4 7 / 1 0 0 ) = - 1 2 ; answer wrong brell - 2 4 <eos>",
+        "wrote": "work : brell = calc ( 5 6 + 1 7 - 4 7 ) = 2 6 ; trosk = calc ( 2 6 * 1 0 / 1 0 0 ) = 2 ; answer wrong brell 2 6 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : brell is zent plus quon minus vemp . wint is open yast plus blen minus 1 close over blen . zent is hulp minus fask . facts : vemp 7 4 . gorv 5 4 . fask 9 8 . quon 1 4 . lease 9 8 . hulp 7 4 . proposed : zent - 2 4 . brell - 8 4 . ask : check brell ? =>",
+        "want": "work : zent = calc ( 7 4 - 9 8 ) = - 2 4 ; brell = calc ( - 2 4 + 1 4 - 7 4 ) = - 8 4 ; answer ok <eos>",
+        "wrote": "work : wint = calc ( 9 8 - 7 4 ) = 2 4 ; brell = calc ( 2 4 + 1 4 - 7 4 ) = - 3 6 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : brell is zent plus quon minus vemp . wint is open yast plus blen minus 1 close over blen . zent is hulp minus fask . facts : vemp 7 4 . gorv 5 4 . fask 9 8 . quon 1 4 . lease 9 8 . hulp 7 4 . proposed : zent - 2 0 . brell - 8 0 . ask : check brell ? =>",
+        "want": "work : zent = calc ( 7 4 - 9 8 ) = - 2 4 ; brell = calc ( - 2 4 + 1 4 - 7 4 ) = - 8 4 ; answer wrong zent - 2 4 <eos>",
+        "wrote": "work : wint = calc ( 9 8 * 1 4 ) = 1 3 7 2 ; brell = calc ( 3 7 + 1 4 - 7 4 ) = - 2 3 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . zent is hulp minus fask . brell is zent plus quon minus vemp . facts : blen 6 2 . fask 6 8 . quon 6 9 . days 2 2 . hulp 1 5 . vemp 3 3 . proposed : zent - 5 3 . brell - 1 7 . ask : check brell ? =>",
+        "want": "work : zent = calc ( 1 5 - 6 8 ) = - 5 3 ; brell = calc ( - 5 3 + 6 9 - 3 3 ) = - 1 7 ; answer ok <eos>",
+        "wrote": "work : brell = calc ( 6 2 * 2 2 / 1 0 0 ) = 1 3 ; brell = calc ( 1 3 - 1 5 ) = - 2 ; answer ok <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "malformed": 1,
+      "operand": 3,
+      "step_name": 4
+     },
+     "n": 8,
+     "subs": {
+      "operand:fact_value": 3,
+      "step_name:prompt_name": 4
+     }
+    },
+    "solve|known_shapes": {
+     "examples": {
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : wint is quotient of difference of sum of yast and blen and 1 and blen . zent is difference of hulp and fask . facts : fask 5 6 . hulp 4 3 . ask : zent ? =>",
+        "want": "work : zent = calc ( 4 3 - 5 6 ) = - 1 3 ; answer - 1 3 <eos>",
+        "wrote": "missing blen <eos>"
+       },
+       {
+        "prompt": "rules : mirb is if nolt below prew then difference of prew and nolt otherwise 0 . wint is quotient of difference of sum of yast and blen and 1 and blen . facts : nolt 9 6 . prew 1 5 . ask : mirb ? =>",
+        "want": "work : mirb = calc ( 1 5 - 9 6 if 9 6 < 1 5 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "missing blen <eos>"
+       },
+       {
+        "prompt": "rules : brell is dask plus quon minus vemp . skad is tulm times vorp . facts : dask 6 8 . vemp 3 6 . quon 2 6 . ask : brell ? =>",
+        "want": "work : brell = calc ( 6 8 + 2 6 - 3 6 ) = 5 8 ; answer 5 8 <eos>",
+        "wrote": "missing quon <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : wint is open yast plus blen minus 1 close over blen . skad is tulm times vorp . mirb is prew minus skad if skad below prew else 0 . facts : vorp 1 9 . prew 4 5 . tulm 2 4 . ask : mirb ? =>",
+        "want": "work : skad = calc ( 2 4 * 1 9 ) = 4 5 6 ; mirb = calc ( 4 5 - 4 5 6 if 4 5 6 < 4 5 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : wint = calc ( 4 5 * 2 9 ) = 1 3 0 5 ; mirb = calc ( ( 1 3 - 1 3 0 if 1 3 0 5 < 1 9 else 0 ) / 1 9 ; answer 1 9 <eos>"
+       },
+       {
+        "prompt": "rules : trosk is quotient of product of plim and gorv and 1 0 0 . mirb is if nolt below prew then difference of prew and nolt otherwise 0 . brell is difference of sum of trosk and quon and vemp . facts : vemp 2 4 . quon 4 0 . rebate 6 4 . plim 2 5 . gorv 4 9 . ask : brell ? =>",
+        "want": "work : trosk = calc ( 2 5 * 4 9 / 1 0 0 ) = 1 2 ; brell = calc ( 1 2 + 4 0 - 2 4 ) = 2 8 ; answer 2 8 <eos>",
+        "wrote": "work 5 = calc ( 4 9 * 2 5 / 1 0 0 ) = 1 2 ; brell = calc ( 1 2 - 1 2 ) = 0 ; answer 2 4 <eos>"
+       },
+       {
+        "prompt": "rules : skad is tulm times vorp . facts : pay 9 9 . tulm 1 0 . vorp 7 0 . forms 5 9 . ask : skad ? =>",
+        "want": "work : skad = calc ( 1 0 * 7 0 ) = 7 0 0 ; answer 7 0 0 <eos>",
+        "wrote": "work : skad = calc ( 7 0 * vorp skad ) = err ; answer 0 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : zent is difference of trosk and fask . trosk is quotient of product of plim and gorv and 1 0 0 . facts : plim 6 2 . split 3 2 . gorv 3 3 . fask 6 4 . ask : zent ? =>",
+        "want": "work : trosk = calc ( 6 2 * 3 3 / 1 0 0 ) = 2 0 ; zent = calc ( 2 0 - 6 4 ) = - 4 4 ; answer - 4 4 <eos>",
+        "wrote": "work : trosk = calc ( 6 4 * 3 3 / 1 0 0 ) = 2 1 ; zent = calc ( 2 1 - 3 2 ) = - 1 1 ; answer - 1 1 <eos>"
+       },
+       {
+        "prompt": "rules : mirb is prew minus wint if wint below prew else 0 . wint is open yast plus blen minus 1 close over blen . facts : skad 5 7 . blen 3 . prew 9 . rebate 8 5 . yast 4 5 . ask : mirb ? =>",
+        "want": "work : wint = calc ( ( 4 5 + 3 - 1 ) / 3 ) = 1 5 ; mirb = calc ( 9 - 1 5 if 1 5 < 9 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : wint = calc ( ( 5 7 + 3 - 1 ) / 3 ) = 1 9 ; mirb = calc ( 9 - 1 9 if 1 9 < 9 else 0 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . zent is trosk minus fask . facts : fask 6 7 . profit 1 0 . gorv 2 7 . plim 7 . ask : zent ? =>",
+        "want": "work : trosk = calc ( 7 * 2 7 / 1 0 0 ) = 1 ; zent = calc ( 1 - 6 7 ) = - 6 6 ; answer - 6 6 <eos>",
+        "wrote": "work : trosk = calc ( 1 0 * 2 7 / 1 0 0 ) = 2 ; zent = calc ( 2 - 7 ) = - 5 ; answer - 5 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : skad is product of tulm and vorp . zent is difference of hulp and fask . facts : hulp 8 . bins 6 1 . fask 1 9 . ask : zent ? =>",
+        "want": "work : zent = calc ( 8 - 1 9 ) = - 1 1 ; answer - 1 1 <eos>",
+        "wrote": "work : zent = calc ( 1 9 * 8 ) = 1 5 2 ; answer 1 5 2 <eos>"
+       },
+       {
+        "prompt": "rules : brell is dask plus quon minus vemp . skad is mirb times vorp . mirb is prew minus nolt if nolt below prew else 0 . facts : rooms 8 4 . nolt 6 9 . expenses 5 . prew 9 8 . vorp 1 2 . ask : skad ? =>",
+        "want": "work : mirb = calc ( 9 8 - 6 9 if 6 9 < 9 8 else 0 ) = 2 9 ; skad = calc ( 2 9 * 1 2 ) = 3 4 8 ; answer 3 4 8 <eos>",
+        "wrote": "work : mirb = calc ( 9 + 6 9 - 8 4 ) = - 6 9 ; skad = calc ( 6 9 * 1 2 / 1 0 0 ) = 8 ; answer 8 <eos>"
+       },
+       {
+        "prompt": "rules : brell is difference of sum of trosk and quon and vemp . trosk is quotient of product of plim and gorv and 1 0 0 . facts : vemp 4 2 . reorder 1 6 . gorv 5 . plim 7 1 . quon 6 8 . ask : brell ? =>",
+        "want": "work : trosk = calc ( 7 1 * 5 / 1 0 0 ) = 3 ; brell = calc ( 3 + 6 8 - 4 2 ) = 2 9 ; answer 2 9 <eos>",
+        "wrote": "work : trosk = calc ( 5 + 4 2 - 6 8 ) = - 2 1 ; brell = calc ( - 2 1 * 1 6 / 1 0 0 ) = - 4 ; answer - 2 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : skad is product of tulm and vorp . mirb is if nolt below prew then difference of prew and nolt otherwise 0 . facts : vorp 1 3 . revenue 1 5 . tulm 5 3 . ask : skad ? =>",
+        "want": "work : skad = calc ( 5 3 * 1 3 ) = 6 8 9 ; answer 6 8 9 <eos>",
+        "wrote": "work : skad = calc ( 1 3 - 1 3 if 1 3 < 1 3 else 0 ) = 0 ; skad = calc ( 0 * 5 3 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : wint is quotient of difference of sum of yast and blen and 1 and blen . zent is difference of hulp and fask . facts : limit 1 8 . blen 1 7 . yast 3 6 . ask : wint ? =>",
+        "want": "work : wint = calc ( ( 3 6 + 1 7 - 1 ) / 1 7 ) = 3 ; answer 3 <eos>",
+        "wrote": "work : zent = calc ( ( 3 6 + 1 7 - 1 ) / 1 7 ) = 3 ; wint = calc ( 1 8 + 3 6 - 1 ) = 5 3 ; answer 5 3 <eos>"
+       },
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . mirb is prew minus nolt if nolt below prew else 0 . facts : plim 8 4 . shelves 4 2 . balance 8 3 . gorv 4 8 . ask : trosk ? =>",
+        "want": "work : trosk = calc ( 8 4 * 4 8 / 1 0 0 ) = 4 0 ; answer 4 0 <eos>",
+        "wrote": "work : trosk = calc ( 8 4 * 4 8 / 1 0 0 ) = 4 0 ; trosk = calc ( 4 0 - 4 if 4 < 4 0 else 0 ) = 3 6 ; answer 3 6 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . mirb is prew minus skad if skad below prew else 0 . skad is tulm times vorp . facts : tulm 1 3 . vorp 6 4 . prew 2 8 . ask : mirb ? =>",
+        "want": "work : skad = calc ( 1 3 * 6 4 ) = 8 3 2 ; mirb = calc ( 2 8 - 8 3 2 if 8 3 2 < 2 8 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : mirb = calc ( 6 4 * 2 / 1 0 0 ) = 1 ; mirb = calc ( 1 - 1 3 ) = - 1 2 ; answer - 1 2 <eos>"
+       },
+       {
+        "prompt": "rules : skad is product of tulm and vorp . brell is difference of sum of dask and quon and vemp . trosk is quotient of product of brell and gorv and 1 0 0 . facts : gorv 2 6 . quon 3 1 . vemp 5 5 . dask 6 7 . blen 5 5 . ask : trosk ? =>",
+        "want": "work : brell = calc ( 6 7 + 3 1 - 5 5 ) = 4 3 ; trosk = calc ( 4 3 * 2 6 / 1 0 0 ) = 1 1 ; answer 1 1 <eos>",
+        "wrote": "work : skad = calc ( 5 5 * 2 6 / 1 0 0 ) = 1 4 ; trosk = calc ( 1 4 - 5 5 ) = - 4 1 ; answer - 4 1 <eos>"
+       },
+       {
+        "prompt": "rules : mirb is prew minus wint if wint below prew else 0 . wint is open yast plus blen minus 1 close over blen . facts : yast 8 0 . prew 1 8 . blen 2 . ask : mirb ? =>",
+        "want": "work : wint = calc ( ( 8 0 + 2 - 1 ) / 2 ) = 4 0 ; mirb = calc ( 1 8 - 4 0 if 4 0 < 1 8 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : mirb = calc ( ( 8 0 + 2 - 1 ) / 2 ) = 4 0 ; mirb = calc ( 1 8 - 4 0 if 4 0 < 1 8 else 0 ) = 0 ; answer 0 <eos>"
+       }
+      ],
+      "wrong_format": [
+       {
+        "prompt": "rules : skad is product of mirb and vorp . trosk is quotient of product of plim and gorv and 1 0 0 . mirb is if nolt below prew then difference of prew and nolt otherwise 0 . facts : nolt 6 1 . prew 8 4 . vorp 2 0 . vemp 7 5 . ask : skad ? =>",
+        "want": "work : mirb = calc ( 8 4 - 6 1 if 6 1 < 8 4 else 0 ) = 2 3 ; skad = calc ( 2 3 * 2 0 ) = 4 6 0 ; answer 4 6 0 <eos>",
+        "wrote": "skad <eos>"
+       },
+       {
+        "prompt": "rules : skad is product of tulm and vorp . wint is quotient of difference of sum of yast and blen and 1 and blen . mirb is if skad below prew then difference of prew and skad otherwise 0 . facts : prew 2 4 . vorp 1 3 . tulm 3 . ask : mirb ? =>",
+        "want": "work : skad = calc ( 3 * 1 3 ) = 3 9 ; mirb = calc ( 2 4 - 3 9 if 3 9 < 2 4 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "plan : skad <eos>"
+       },
+       {
+        "prompt": "rules : skad is product of tulm and vorp . wint is quotient of difference of sum of yast and blen and 1 and blen . mirb is if skad below prew then difference of prew and skad otherwise 0 . facts : tulm 2 9 . charge 8 9 . team 5 3 . prew 3 6 . vorp 8 9 . ask : mirb ? =>",
+        "want": "work : skad = calc ( 2 9 * 8 9 ) = 2 5 8 1 ; mirb = calc ( 3 6 - 2 5 8 1 if 2 5 8 1 < 3 6 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "plan vorp <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "correct": 18,
+      "declined": 20,
+      "malformed": 29,
+      "operand": 109,
+      "shape": 30,
+      "step_count": 34,
+      "step_name": 63,
+      "wrong_format": 3
+     },
+     "n": 306,
+     "subs": {
+      "operand:fact_value": 98,
+      "operand:invented": 11,
+      "shape:other_shape": 2,
+      "shape:training_shape": 28,
+      "step_count:2 for 1": 34,
+      "step_name:prompt_name": 63,
+      "wrong_format:plan": 2,
+      "wrong_format:skad": 1
+     }
+    },
+    "solve|new_shape": {
+     "examples": {
+      "declined": [
+       {
+        "prompt": "rules : zent is difference of hulp and fask . brell is difference of sum of zent and quon and vemp . facts : vemp 1 0 . hulp 7 8 . fask 9 1 . quon 8 3 . ask : brell ? =>",
+        "want": "work : zent = calc ( 7 8 - 9 1 ) = - 1 3 ; brell = calc ( - 1 3 + 8 3 - 1 0 ) = 6 0 ; answer 6 0 <eos>",
+        "wrote": "missing hulp <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : brell is zent plus quon minus vemp . skad is tulm times vorp . zent is hulp minus fask . facts : vemp 1 9 . hulp 1 4 . fask 7 6 . takings 6 0 . quon 3 2 . ask : brell ? =>",
+        "want": "work : zent = calc ( 1 4 - 7 6 ) = - 6 2 ; brell = calc ( - 6 2 + 3 2 - 1 9 ) = - 4 9 ; answer - 4 9 <eos>",
+        "wrote": "work : zent = calc ( 7 6 * 1 9 ) = 1 4 4 4 ; brell = calc ( ( 1 4 4 4 + 1 4 - 1 ) / 1 4 ; answer 1 4 4 <eos>"
+       },
+       {
+        "prompt": "rules : brell is zent plus quon minus vemp . zent is hulp minus fask . wint is open yast plus blen minus 1 close over blen . facts : hulp 6 8 . fask 9 1 . vemp 8 . each 8 . quon 2 4 . ask : brell ? =>",
+        "want": "work : zent = calc ( 6 8 - 9 1 ) = - 2 3 ; brell = calc ( - 2 3 + 2 4 - 8 ) = - 7 ; answer - 7 <eos>",
+        "wrote": "work : zent = calc ( 8 - 8 ) = 0 ; brell = calc ( 0 * 6 / 1 zent 0 1 ) = err ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : zent is hulp minus fask . brell is dask plus quon minus vemp . trosk is brell times gorv over 1 0 0 . facts : vemp 5 8 . balance 2 9 . quon 5 . gorv 4 . dask 2 6 . ask : trosk ? =>",
+        "want": "work : brell = calc ( 2 6 + 5 - 5 8 ) = - 2 7 ; trosk = calc ( - 2 7 * 4 / 1 0 0 ) = - 2 ; answer - 2 <eos>",
+        "wrote": "work : brell = calc ( 2 9 * 5 8 ) = 1 6 8 2 ; trosk = calc ( ( 1 6 8 2 + 5 8 - 1 ) / 5 8 ; answer 1 6 8 2 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : brell is difference of sum of zent and quon and vemp . zent is difference of hulp and fask . facts : fask 3 8 . hulp 1 9 . quon 1 5 . vemp 2 5 . ask : brell ? =>",
+        "want": "work : zent = calc ( 1 9 - 3 8 ) = - 1 9 ; brell = calc ( - 1 9 + 1 5 - 2 5 ) = - 2 9 ; answer - 2 9 <eos>",
+        "wrote": "work : zent = calc ( 1 9 - 2 5 ) = - 6 ; brell = calc ( - 6 + 2 5 - 2 5 ) = - 6 ; answer - 6 <eos>"
+       },
+       {
+        "prompt": "rules : brell is difference of sum of zent and quon and vemp . zent is difference of hulp and fask . facts : hulp 3 6 . fask 5 7 . vemp 7 4 . quon 1 7 . ask : brell ? =>",
+        "want": "work : zent = calc ( 3 6 - 5 7 ) = - 2 1 ; brell = calc ( - 2 1 + 1 7 - 7 4 ) = - 7 8 ; answer - 7 8 <eos>",
+        "wrote": "work : zent = calc ( 7 4 - 5 7 ) = 1 7 ; brell = calc ( 1 7 + 3 6 - 5 ) = 4 8 ; answer 4 8 <eos>"
+       },
+       {
+        "prompt": "rules : zent is hulp minus fask . brell is zent plus quon minus vemp . facts : hulp 2 7 . quon 9 7 . split 4 0 . fask 7 1 . rooms 4 2 . vemp 1 5 . ask : brell ? =>",
+        "want": "work : zent = calc ( 2 7 - 7 1 ) = - 4 4 ; brell = calc ( - 4 4 + 9 7 - 1 5 ) = 3 8 ; answer 3 8 <eos>",
+        "wrote": "work : zent = calc ( 9 7 - 4 2 ) = 5 5 ; brell = calc ( 5 5 + 2 7 - 4 0 ) = 4 2 ; answer 4 2 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : zent is difference of hulp and fask . brell is difference of sum of zent and quon and vemp . mirb is if nolt below prew then difference of prew and nolt otherwise 0 . facts : stock 4 . vemp 2 7 . fask 6 2 . hulp 5 7 . quon 1 4 . ask : brell ? =>",
+        "want": "work : zent = calc ( 5 7 - 6 2 ) = - 5 ; brell = calc ( - 5 + 1 4 - 2 7 ) = - 1 8 ; answer - 1 8 <eos>",
+        "wrote": "work : zent = calc ( 2 7 * 4 ) = 1 0 8 ; brell = calc ( 4 8 + 4 - 1 4 ) = 3 8 ; answer 3 8 <eos>"
+       },
+       {
+        "prompt": "rules : zent is difference of hulp and fask . brell is difference of sum of zent and quon and vemp . skad is product of tulm and vorp . facts : vemp 5 1 . rebate 1 3 . quon 2 4 . fask 4 6 . hulp 3 1 . ask : brell ? =>",
+        "want": "work : zent = calc ( 3 1 - 4 6 ) = - 1 5 ; brell = calc ( - 1 5 + 2 4 - 5 1 ) = - 4 2 ; answer - 4 2 <eos>",
+        "wrote": "work : zent = calc ( 3 1 * 1 3 ) = 4 0 3 ; brell = calc ( 4 0 3 + 2 4 - 1 ) = 4 2 6 ; answer 4 2 6 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : skad is tulm times vorp . brell is dask plus quon minus vemp . trosk is brell times gorv over 1 0 0 . facts : dask 1 6 . gorv 1 7 . quon 2 . vemp 5 0 . yast 9 4 . ask : trosk ? =>",
+        "want": "work : brell = calc ( 1 6 + 2 - 5 0 ) = - 3 2 ; trosk = calc ( - 3 2 * 1 7 / 1 0 0 ) = - 6 ; answer - 6 <eos>",
+        "wrote": "work : skad = calc ( 5 0 * 1 7 ) = 8 5 0 ; trosk = calc ( ( 8 5 0 + 1 6 - 8 0 ) / 1 6 ) = 4 9 ; answer 4 9 <eos>"
+       },
+       {
+        "prompt": "rules : brell is difference of sum of zent and quon and vemp . wint is quotient of difference of sum of yast and blen and 1 and blen . zent is difference of hulp and fask . facts : hulp 1 3 . fask 9 2 . bonus 4 4 . quon 7 5 . vemp 4 4 . ask : brell ? =>",
+        "want": "work : zent = calc ( 1 3 - 9 2 ) = - 7 9 ; brell = calc ( - 7 9 + 7 5 - 4 4 ) = - 4 8 ; answer - 4 8 <eos>",
+        "wrote": "work : wint = calc ( 7 5 * 4 4 ) = 3 3 0 0 ; brell = calc ( 3 3 0 0 + 7 5 - 1 ) = 3 3 7 4 ; answer 3 3 0 0 0 <eos>"
+       },
+       {
+        "prompt": "rules : trosk is plim times gorv over 1 0 0 . brell is zent plus quon minus vemp . zent is hulp minus fask . facts : wint 7 3 . hulp 8 3 . vemp 5 7 . quon 6 5 . fask 8 8 . rooms 9 . ask : brell ? =>",
+        "want": "work : zent = calc ( 8 3 - 8 8 ) = - 5 ; brell = calc ( - 5 + 6 5 - 5 7 ) = 3 ; answer 3 <eos>",
+        "wrote": "work : trosk = calc ( 9 * 6 5 / 1 0 0 ) = 5 ; rooms = calc ( 5 + 6 5 - 7 3 ) = - 3 ; answer - 3 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "declined": 1,
+      "malformed": 5,
+      "operand": 8,
+      "shape": 2,
+      "step_name": 4
+     },
+     "n": 20,
+     "subs": {
+      "operand:fact_value": 8,
+      "shape:training_shape": 2,
+      "step_name:prompt_name": 4
+     }
+    }
+   },
+   "score_reproduced": 17.4
+  },
+  "dev_seen": {
+   "rows": {
+    "check|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : profit is difference of revenue and costs . facts : costs 5 9 . revenue 9 0 . cut 5 . proposed : profit 3 4 . ask : check profit ? =>",
+        "want": "work : profit = calc ( 9 0 - 5 9 ) = 3 1 ; answer wrong profit 3 1 <eos>",
+        "wrote": "work : profit = calc ( 9 0 - 5 9 ) = 3 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . cost is units times price . facts : stock 9 7 . goal 5 4 . proposed : reorder 7 . ask : check reorder ? =>",
+        "want": "work : reorder = calc ( 5 4 - 9 7 if 9 7 < 5 4 else 0 ) = 0 ; answer wrong reorder 0 <eos>",
+        "wrote": "work : reorder = calc ( 5 4 - 9 7 if 9 7 < 5 4 else 0 ) = 0 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . facts : revenue 7 6 . costs 1 7 . proposed : profit 5 9 . ask : check profit ? =>",
+        "want": "work : profit = calc ( 7 6 - 1 7 ) = 5 9 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 7 6 - 1 7 ) = 5 9 ; answer wrong profit 5 9 <eos>"
+       }
+      ],
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : income 7 2 . revenue 7 8 . costs 4 . expenses 5 . proposed : profit 7 4 . balance 1 4 1 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 7 8 - 4 ) = 7 4 ; balance = calc ( 7 4 + 7 2 - 5 ) = 1 4 1 ; answer ok <eos>",
+        "wrote": "missing revenue <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : income 7 2 . revenue 7 8 . costs 4 . expenses 5 . proposed : profit 8 3 . balance 1 5 0 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 7 8 - 4 ) = 7 4 ; balance = calc ( 7 4 + 7 2 - 5 ) = 1 4 1 ; answer wrong profit 7 4 <eos>",
+        "wrote": "missing revenue <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . facts : costs 8 3 . revenue 6 7 . proposed : profit - 1 6 . ask : check profit ? =>",
+        "want": "work : profit = calc ( 6 7 - 8 3 ) = - 1 6 ; answer ok <eos>",
+        "wrote": "missing revenue <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : reorder is if stock below goal then difference of goal and stock otherwise 0 . cost is product of reorder and price . facts : goal 8 . price 5 5 . stock 8 4 . proposed : reorder 0 . cost 0 . ask : check cost ? =>",
+        "want": "work : reorder = calc ( 8 - 8 4 if 8 4 < 8 else 0 ) = 0 ; cost = calc ( 0 * 5 5 ) = 0 ; answer ok <eos>",
+        "wrote": "work : cost = calc ( 8 4 - 8 4 if 8 4 < 8 4 else 0 ) = 0 ; cost answer wrong cost 0 <eos>"
+       },
+       {
+        "prompt": "rules : cost is product of units and price . reorder is if cost below goal then difference of goal and cost otherwise 0 . facts : tills 8 6 . units 6 0 . goal 6 0 . price 9 . wint 2 8 . proposed : cost 5 4 0 . reorder 0 . ask : check reorder ? =>",
+        "want": "work : cost = calc ( 6 0 * 9 ) = 5 4 0 ; reorder = calc ( 6 0 - 5 4 0 if 5 4 0 < 6 0 else 0 ) = 0 ; answer ok <eos>",
+        "wrote": "work : cost ok <eos>"
+       },
+       {
+        "prompt": "rules : cost is product of units and price . reorder is if cost below goal then difference of goal and cost otherwise 0 . facts : tills 8 6 . units 6 0 . goal 6 0 . price 9 . wint 2 8 . proposed : cost 5 4 0 . reorder 5 . ask : check reorder ? =>",
+        "want": "work : cost = calc ( 6 0 * 9 ) = 5 4 0 ; reorder = calc ( 6 0 - 5 4 0 if 5 4 0 < 6 0 else 0 ) = 0 ; answer wrong reorder 0 <eos>",
+        "wrote": "work : cost ok <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : reorder is if stock below goal then difference of goal and stock otherwise 0 . cost is product of reorder and price . facts : goal 8 . price 5 5 . stock 8 4 . proposed : reorder 6 . cost 3 3 0 . ask : check cost ? =>",
+        "want": "work : reorder = calc ( 8 - 8 4 if 8 4 < 8 else 0 ) = 0 ; cost = calc ( 0 * 5 5 ) = 0 ; answer wrong reorder 0 <eos>",
+        "wrote": "work : reorder = calc ( 8 4 - 8 4 if 8 4 < 8 4 else 0 ) = 0 ; cost = calc ( 0 * 8 4 ) = 0 ; answer wrong reorder 0 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . facts : costs 2 0 . revenue 4 9 . worked 7 2 . proposed : profit 2 9 . ask : check profit ? =>",
+        "want": "work : profit = calc ( 4 9 - 2 0 ) = 2 9 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 7 2 - 2 0 ) = 5 2 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . facts : costs 2 0 . revenue 4 9 . worked 7 2 . proposed : profit 3 0 . ask : check profit ? =>",
+        "want": "work : profit = calc ( 4 9 - 2 0 ) = 2 9 ; answer wrong profit 2 9 <eos>",
+        "wrote": "work : profit = calc ( 7 2 - 2 0 ) = 5 2 ; answer ok <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : vat is quotient of product of balance and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : expenses 3 4 . rate 2 1 . opening 7 2 . income 7 5 . proposed : balance 1 1 3 . vat 2 3 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 7 2 + 7 5 - 3 4 ) = 1 1 3 ; vat = calc ( 1 1 3 * 2 1 / 1 0 0 ) = 2 3 ; answer ok <eos>",
+        "wrote": "work : balance = calc ( 2 1 * 2 1 / 1 0 0 ) = 4 ; vat = calc ( 4 + 7 5 - 7 5 ) = 4 ; answer wrong balance 4 <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of balance and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : expenses 3 4 . rate 2 1 . opening 7 2 . income 7 5 . proposed : balance 1 0 4 . vat 2 1 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 7 2 + 7 5 - 3 4 ) = 1 1 3 ; vat = calc ( 1 1 3 * 2 1 / 1 0 0 ) = 2 3 ; answer wrong balance 1 1 3 <eos>",
+        "wrote": "work : balance = calc ( 2 1 * 2 1 / 1 0 0 ) = 4 ; vat = calc ( 4 + 7 5 - 7 5 ) = 4 ; answer wrong balance 4 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus cost if cost below goal else 0 . cost is units times price . facts : units 1 9 . price 8 4 . goal 5 5 . proposed : cost 1 5 9 6 . reorder 0 . ask : check reorder ? =>",
+        "want": "work : cost = calc ( 1 9 * 8 4 ) = 1 5 9 6 ; reorder = calc ( 5 5 - 1 5 9 6 if 1 5 9 6 < 5 5 else 0 ) = 0 ; answer ok <eos>",
+        "wrote": "work : cost = calc ( 8 4 - 1 9 if 1 0 < 8 4 else 0 ) = 6 5 ; reorder = calc ( 6 5 * 5 5 ) = 3 5 7 5 ; answer ok <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : reorder is if trips below goal then difference of goal and trips otherwise 0 . trips is quotient of difference of sum of boxes and load and 1 and load . facts : boxes 2 8 . load 7 . goal 2 5 . proposed : trips 0 . reorder 2 5 . ask : check reorder ? =>",
+        "want": "work : trips = calc ( ( 2 8 + 7 - 1 ) / 7 ) = 4 ; reorder = calc ( 2 5 - 4 if 4 < 2 5 else 0 ) = 2 1 ; answer wrong trips 4 <eos>",
+        "wrote": "work : reorder = calc ( ( 2 5 + 7 - 1 ) / 7 ) = 4 ; reorder = calc ( 2 8 - 4 if 4 < 2 8 else 0 ) = 2 4 ; answer wrong reorder 4 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : expenses 1 6 . yast 2 0 . rate 4 . sales 8 . income 5 1 . proposed : vat 0 . balance 3 5 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 8 * 4 / 1 0 0 ) = 0 ; balance = calc ( 0 + 5 1 - 1 6 ) = 3 5 ; answer ok <eos>",
+        "wrote": "work : income = calc ( 5 1 + 4 - 5 1 ) = 4 ; balance = calc ( 4 * 2 0 / 1 0 0 ) = 0 ; answer wrong vat 0 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : expenses 1 6 . yast 2 0 . rate 4 . sales 8 . income 5 1 . proposed : vat 7 . balance 4 2 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 8 * 4 / 1 0 0 ) = 0 ; balance = calc ( 0 + 5 1 - 1 6 ) = 3 5 ; answer wrong vat 0 <eos>",
+        "wrote": "work : income = calc ( 5 1 + 4 - 5 1 ) = 4 ; balance = calc ( 4 * 2 0 / 1 0 0 ) = 0 ; answer wrong vat 0 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 10,
+      "correct": 7,
+      "declined": 3,
+      "malformed": 66,
+      "operand": 88,
+      "shape": 9,
+      "step_name": 17
+     },
+     "n": 200,
+     "subs": {
+      "operand:fact_value": 78,
+      "operand:invented": 10,
+      "shape:other_shape": 1,
+      "shape:training_shape": 8,
+      "step_name:prompt_name": 17
+     }
+    },
+    "check|new_shape": {
+     "examples": {
+      "malformed": [
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : expenses 4 9 . income 8 3 . order 4 1 . costs 8 3 . revenue 4 9 . proposed : profit - 3 4 . balance 0 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 4 9 - 8 3 ) = - 3 4 ; balance = calc ( - 3 4 + 8 3 - 4 9 ) = 0 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 4 9 - 8 3 ) = - 3 4 ; 3 4 = calc ( - 3 4 + 4 9 - 4 1 ) = - 2 6 ; answer wrong profit - 3 4 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : expenses 4 9 . income 8 3 . order 4 1 . costs 8 3 . revenue 4 9 . proposed : profit - 3 3 . balance 1 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 4 9 - 8 3 ) = - 3 4 ; balance = calc ( - 3 4 + 8 3 - 4 9 ) = 0 ; answer wrong profit - 3 4 <eos>",
+        "wrote": "work : profit = calc ( 4 9 - 8 3 ) = - 3 4 ; 3 4 = calc ( - 3 4 + 4 9 - 4 1 ) = - 2 6 ; answer wrong profit - 3 4 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : profit is revenue minus costs . balance is profit plus income minus expenses . facts : revenue 8 . expenses 8 . days 9 7 . costs 8 4 . income 6 9 . trosk 3 1 . proposed : profit - 7 6 . balance - 1 5 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 8 - 8 4 ) = - 7 6 ; balance = calc ( - 7 6 + 6 9 - 8 ) = - 1 5 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 6 9 - 8 4 ) = - 1 5 ; balance = calc ( - 1 5 + 3 1 - 8 ) = 8 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . balance is profit plus income minus expenses . facts : revenue 8 . expenses 8 . days 9 7 . costs 8 4 . income 6 9 . trosk 3 1 . proposed : profit - 7 6 . balance - 1 6 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 8 - 8 4 ) = - 7 6 ; balance = calc ( - 7 6 + 6 9 - 8 ) = - 1 5 ; answer wrong balance - 1 5 <eos>",
+        "wrote": "work : profit = calc ( 6 9 - 8 4 ) = - 1 5 ; balance = calc ( - 1 5 + 3 1 - 8 ) = 8 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : balance is profit plus income minus expenses . profit is revenue minus costs . facts : costs 8 5 . expenses 2 6 . income 7 3 . revenue 7 9 . proposed : profit - 6 . balance 4 1 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 7 9 - 8 5 ) = - 6 ; balance = calc ( - 6 + 7 3 - 2 6 ) = 4 1 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 9 9 - 7 3 ) = 2 6 ; profit = calc ( 2 6 + 8 5 - 7 9 ) = 3 2 ; answer ok <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : opening 1 8 . rate 2 8 . income 1 5 . nolt 7 6 . expenses 8 4 . proposed : balance - 5 1 . vat - 1 5 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 1 8 + 1 5 - 8 4 ) = - 5 1 ; vat = calc ( - 5 1 * 2 8 / 1 0 0 ) = - 1 5 ; answer ok <eos>",
+        "wrote": "work : balance = calc ( 7 6 * 2 8 / 1 0 0 ) = 2 1 ; vat = calc ( 2 1 + 1 5 - 1 5 ) = 2 1 ; answer wrong balance 2 1 <eos>"
+       },
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : opening 1 8 . rate 2 8 . income 1 5 . nolt 7 6 . expenses 8 4 . proposed : balance - 4 6 . vat - 1 3 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 1 8 + 1 5 - 8 4 ) = - 5 1 ; vat = calc ( - 5 1 * 2 8 / 1 0 0 ) = - 1 5 ; answer wrong balance - 5 1 <eos>",
+        "wrote": "work : balance = calc ( 7 6 * 2 8 / 1 0 0 ) = 2 1 ; vat = calc ( 2 1 + 1 5 - 1 5 ) = 2 1 ; answer wrong balance 2 1 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : vat is balance times rate over 1 0 0 . balance is opening plus income minus expenses . facts : rate 1 9 . sales 3 6 . quote 7 1 . expenses 6 2 . income 8 . opening 4 2 . proposed : balance - 1 2 . vat - 3 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 4 2 + 8 - 6 2 ) = - 1 2 ; vat = calc ( - 1 2 * 1 9 / 1 0 0 ) = - 3 ; answer ok <eos>",
+        "wrote": "work : income = calc ( 7 1 + 4 - 8 ) = 6 7 ; vat = calc ( 6 7 * 1 9 / 1 0 0 ) = 1 2 ; answer wrong vat 1 2 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "malformed": 2,
+      "operand": 7,
+      "shape": 2,
+      "step_name": 1
+     },
+     "n": 12,
+     "subs": {
+      "operand:fact_value": 4,
+      "operand:invented": 3,
+      "shape:training_shape": 2,
+      "step_name:prompt_name": 1
+     }
+    },
+    "solve|known_shapes": {
+     "examples": {
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : rate 3 4 . sales 9 . ask : vat ? =>",
+        "want": "work : vat = calc ( 9 * 3 4 / 1 0 0 ) = 3 ; answer 3 <eos>",
+        "wrote": "missing income <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : cost is product of reorder and price . reorder is if stock below goal then difference of goal and stock otherwise 0 . facts : goal 3 9 . price 6 3 . stock 2 4 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 3 9 - 2 4 if 2 4 < 3 9 else 0 ) = 1 5 ; cost = calc ( 1 5 * 6 3 ) = 9 4 5 ; answer 9 4 5 <eos>",
+        "wrote": "work : cost answer - 3 9 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . cost is units times price . facts : crew 4 0 . price 5 2 . vans 1 4 . units 8 4 . ask : cost ? =>",
+        "want": "work : cost = calc ( 8 4 * 5 2 ) = 4 3 6 8 ; answer 4 3 6 8 <eos>",
+        "wrote": "work : cost <eos>"
+       },
+       {
+        "prompt": "rules : cost is reorder times price . reorder is goal minus stock if stock below goal else 0 . facts : shelves 5 5 . stock 1 . goal 3 1 . price 7 6 . tills 9 1 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 3 1 - 1 if 1 < 3 1 else 0 ) = 3 0 ; cost = calc ( 3 0 * 7 6 ) = 2 2 8 0 ; answer 2 2 8 0 <eos>",
+        "wrote": "work : cost calc ( 3 1 if 5 5 < 3 1 else 0 ) = 0 ; cost answer 0 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : balance is difference of sum of profit and income and expenses . profit is difference of revenue and costs . facts : costs 2 1 . income 7 0 . revenue 2 4 . expenses 1 4 . ask : balance ? =>",
+        "want": "work : profit = calc ( 2 4 - 2 1 ) = 3 ; balance = calc ( 3 + 7 0 - 1 4 ) = 5 9 ; answer 5 9 <eos>",
+        "wrote": "work : profit = calc ( 7 0 - 2 1 ) = 4 9 ; balance = calc ( 4 9 + 1 4 - 2 4 ) = 3 9 ; answer 3 9 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if trips below goal then difference of goal and trips otherwise 0 . trips is quotient of difference of sum of boxes and load and 1 and load . facts : load 7 . goal 1 0 . team 9 3 . boxes 8 5 . cut 4 4 . ask : reorder ? =>",
+        "want": "work : trips = calc ( ( 8 5 + 7 - 1 ) / 7 ) = 1 3 ; reorder = calc ( 1 0 - 1 3 if 1 3 < 1 0 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : trips = calc ( ( 9 3 + 7 - 1 ) / 7 ) = 1 4 ; reorder = calc ( 8 5 - 1 4 if 1 4 < 8 5 else 0 ) = 7 1 ; answer 7 1 4 <eos>"
+       },
+       {
+        "prompt": "rules : trips is quotient of difference of sum of cost and load and 1 and load . cost is product of units and price . facts : price 5 5 . units 8 8 . load 8 . team 9 7 . takings 5 3 . ask : trips ? =>",
+        "want": "work : cost = calc ( 8 8 * 5 5 ) = 4 8 4 0 ; trips = calc ( ( 4 8 4 0 + 8 - 1 ) / 8 ) = 6 0 5 ; answer 6 0 5 <eos>",
+        "wrote": "work : cost = calc ( 5 5 * 8 ) = 4 4 0 ; trips = calc ( ( 4 4 0 + 8 - 1 ) / 8 ) = 5 5 ; answer 5 5 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : expenses 2 1 . deposit 6 3 . opening 9 6 . income 4 0 . zent 8 5 . rate 3 4 . ask : vat ? =>",
+        "want": "work : balance = calc ( 9 6 + 4 0 - 2 1 ) = 1 1 5 ; vat = calc ( 1 1 5 * 3 4 / 1 0 0 ) = 3 9 ; answer 3 9 <eos>",
+        "wrote": "work : balance = calc ( 2 1 * 4 0 / 1 0 0 ) = 8 ; vat = calc ( 8 + 6 3 - 8 5 ) = - 1 4 ; answer - 1 4 <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of balance and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : wage 5 2 . sales 4 6 . rate 2 1 . expenses 1 9 . income 3 4 . opening 2 3 . ask : vat ? =>",
+        "want": "work : balance = calc ( 2 3 + 3 4 - 1 9 ) = 3 8 ; vat = calc ( 3 8 * 2 1 / 1 0 0 ) = 7 ; answer 7 <eos>",
+        "wrote": "work : balance = calc ( 2 3 * 2 3 / 1 0 0 ) = 5 ; vat = calc ( 5 + 5 2 - 1 9 ) = 3 8 ; answer 3 8 <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . facts : sales 1 7 . order 1 . rate 3 2 . ask : vat ? =>",
+        "want": "work : vat = calc ( 1 7 * 3 2 / 1 0 0 ) = 5 ; answer 5 <eos>",
+        "wrote": "work : vat = calc ( 1 7 - 1 7 ) = 0 ; answer 0 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : cost is product of units and price . reorder is if stock below goal then difference of goal and stock otherwise 0 . facts : sales 7 4 . price 8 9 . units 2 0 . keys 9 3 . ask : cost ? =>",
+        "want": "work : cost = calc ( 2 0 * 8 9 ) = 1 7 8 0 ; answer 1 7 8 0 <eos>",
+        "wrote": "work : cost = calc ( 2 0 - 9 3 if 9 3 < 2 0 else 0 ) = 0 ; reorder = calc ( 0 * 2 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : trips is open cost plus load minus 1 close over load . cost is units times price . facts : load 1 6 . price 5 . units 9 9 . ask : trips ? =>",
+        "want": "work : cost = calc ( 9 9 * 5 ) = 4 9 5 ; trips = calc ( ( 4 9 5 + 1 6 - 1 ) / 1 6 ) = 3 1 ; answer 3 1 <eos>",
+        "wrote": "work : cost = calc ( 5 * 9 9 ) = 4 9 5 ; answer 4 9 5 <eos>"
+       },
+       {
+        "prompt": "rules : cost is product of units and price . reorder is if cost below goal then difference of goal and cost otherwise 0 . facts : load 6 1 . price 7 1 . units 2 4 . goal 7 2 . ask : reorder ? =>",
+        "want": "work : cost = calc ( 2 4 * 7 1 ) = 1 7 0 4 ; reorder = calc ( 7 2 - 1 7 0 4 if 1 7 0 4 < 7 2 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : cost = calc ( 7 2 * 7 1 ) = 5 1 1 2 ; answer 5 1 1 2 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : sales 8 2 . rate 4 5 . nolt 2 8 . deposit 6 1 . ask : vat ? =>",
+        "want": "work : vat = calc ( 8 2 * 4 5 / 1 0 0 ) = 3 6 ; answer 3 6 <eos>",
+        "wrote": "work : balance = calc ( 6 1 + 8 2 - 4 5 ) = 9 8 ; answer 9 8 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if trips below goal then difference of goal and trips otherwise 0 . trips is quotient of difference of sum of boxes and load and 1 and load . facts : goal 3 0 . load 9 . boxes 2 5 . ask : reorder ? =>",
+        "want": "work : trips = calc ( ( 2 5 + 9 - 1 ) / 9 ) = 3 ; reorder = calc ( 3 0 - 3 if 3 < 3 0 else 0 ) = 2 7 ; answer 2 7 <eos>",
+        "wrote": "work : reorder = calc ( ( 2 5 + 3 - 1 ) / 3 ) = 9 ; reorder = calc ( 3 0 - 9 if 9 < 3 0 else 0 ) = 2 1 ; answer 2 1 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : expenses 4 5 . rate 2 4 . sales 3 5 . income 9 7 . ask : balance ? =>",
+        "want": "work : vat = calc ( 3 5 * 2 4 / 1 0 0 ) = 8 ; balance = calc ( 8 + 9 7 - 4 5 ) = 6 0 ; answer 6 0 <eos>",
+        "wrote": "work : balance = calc ( 9 7 * 4 5 / 1 0 0 ) = 4 3 ; balance = calc ( 4 3 + 2 4 - 3 5 ) = 3 2 ; answer 3 2 <eos>"
+       }
+      ],
+      "wrong_format": [
+       {
+        "prompt": "rules : profit is revenue minus costs . facts : costs 9 6 . revenue 6 2 . ask : profit ? =>",
+        "want": "work : profit = calc ( 6 2 - 9 6 ) = - 3 4 ; answer - 3 4 <eos>",
+        "wrote": "work : profit = calc ( : profit - profit - profit ; answer - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - profit - - - profit - - profit - profit - profit - - - profit - - - - profit - profit - profit - - profit - - - - profit - profit - - profit - profit - profit - profit - profit - - - profit - profit - - profit - profit - profit"
+       }
+      ]
+     },
+     "kinds": {
+      "correct": 29,
+      "declined": 1,
+      "malformed": 87,
+      "operand": 127,
+      "shape": 15,
+      "step_count": 23,
+      "step_name": 28,
+      "wrong_format": 1
+     },
+     "n": 311,
+     "subs": {
+      "operand:fact_value": 110,
+      "operand:invented": 17,
+      "shape:training_shape": 15,
+      "step_count:1 for 2": 12,
+      "step_count:2 for 1": 11,
+      "step_name:prompt_name": 28,
+      "wrong_format:empty": 1
+     }
+    },
+    "solve|new_shape": {
+     "examples": {
+      "malformed": [
+       {
+        "prompt": "rules : vat is quotient of product of balance and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : rate 3 2 . trosk 4 6 . expenses 6 7 . opening 2 5 . income 1 1 . calls 6 . ask : vat ? =>",
+        "want": "work : balance = calc ( 2 5 + 1 1 - 6 7 ) = - 3 1 ; vat = calc ( - 3 1 * 3 2 / 1 0 0 ) = - 1 0 ; answer - 1 0 <eos>",
+        "wrote": "work : balance : balance = calc ( 6 7 + 4 6 - 6 7 ) = 4 6 ; vat = calc ( 4 6 * 1 1 / 1 0 0 ) = 5 ; answer 5 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : costs 7 3 . revenue 5 6 . limit 3 2 . order 4 8 . income 8 . expenses 7 7 . ask : balance ? =>",
+        "want": "work : profit = calc ( 5 6 - 7 3 ) = - 1 7 ; balance = calc ( - 1 7 + 8 - 7 7 ) = - 8 6 ; answer - 8 6 <eos>",
+        "wrote": "work : profit = calc ( 7 3 - 3 2 ) = 4 1 ; balance = profit + 4 8 ; answer 4 1 + 4 8 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : each 8 4 . costs 6 0 . expenses 3 6 . income 6 8 . revenue 1 5 . ask : balance ? =>",
+        "want": "work : profit = calc ( 1 5 - 6 0 ) = - 4 5 ; balance = calc ( - 4 5 + 6 8 - 3 6 ) = - 1 3 ; answer - 1 3 <eos>",
+        "wrote": "work : profit = calc ( 1 5 - 6 8 ) = - 5 3 ; balance : profit = calc ( - 5 3 + 8 4 - 3 6 ) = - 5 ; answer - 5 3 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : balance is profit plus income minus expenses . profit is revenue minus costs . facts : sales 3 2 . expenses 7 0 . revenue 1 2 . income 4 2 . hulp 8 6 . costs 9 8 . ask : balance ? =>",
+        "want": "work : profit = calc ( 1 2 - 9 8 ) = - 8 6 ; balance = calc ( - 8 6 + 4 2 - 7 0 ) = - 1 1 4 ; answer - 1 1 4 <eos>",
+        "wrote": "work : profit = calc ( 7 0 - 3 2 ) = 3 8 ; balance = calc ( 3 8 + 1 2 - 1 2 ) = 3 8 ; answer 3 8 <eos>"
+       },
+       {
+        "prompt": "rules : balance is profit plus income minus expenses . profit is revenue minus costs . facts : costs 3 6 . expenses 1 7 . nights 5 3 . revenue 2 . income 8 7 . ask : balance ? =>",
+        "want": "work : profit = calc ( 2 - 3 6 ) = - 3 4 ; balance = calc ( - 3 4 + 8 7 - 1 7 ) = 3 6 ; answer 3 6 <eos>",
+        "wrote": "work : profit = calc ( 5 3 - 8 7 ) = - 3 4 ; balance = calc ( 3 4 + 2 - 8 ) = 2 8 ; answer 2 8 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : costs 9 5 . shelves 6 5 . income 8 1 . revenue 3 6 . expenses 6 2 . ask : balance ? =>",
+        "want": "work : profit = calc ( 3 6 - 9 5 ) = - 5 9 ; balance = calc ( - 5 9 + 8 1 - 6 2 ) = - 4 0 ; answer - 4 0 <eos>",
+        "wrote": "work : profit = calc ( 9 5 - 6 2 ) = 3 3 ; balance = calc ( 3 3 + 6 2 - 3 6 ) = 5 9 ; answer 5 9 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : vat is quotient of product of balance and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : trosk 7 7 . rate 4 6 . goal 7 . income 3 7 . expenses 8 5 . opening 7 . ask : vat ? =>",
+        "want": "work : balance = calc ( 7 + 3 7 - 8 5 ) = - 4 1 ; vat = calc ( - 4 1 * 4 6 / 1 0 0 ) = - 1 9 ; answer - 1 9 <eos>",
+        "wrote": "work : balance = calc ( 4 6 * 4 6 / 1 0 0 ) = 2 1 ; vat = calc ( 2 1 + 7 7 - 8 5 ) = 1 3 ; answer 1 3 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "malformed": 4,
+      "operand": 13,
+      "shape": 1
+     },
+     "n": 18,
+     "subs": {
+      "operand:fact_value": 13,
+      "shape:training_shape": 1
+     }
+    }
+   },
+   "score_reproduced": 14.1
+  },
+  "dev_transfer": {
+   "rows": {
+    "check|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : lease is nights times fee . facts : fee 2 0 . nights 7 7 . proposed : lease 1 5 4 8 . ask : check lease ? =>",
+        "want": "work : lease = calc ( 7 7 * 2 0 ) = 1 5 4 0 ; answer wrong lease 1 5 4 0 <eos>",
+        "wrote": "work : lease = calc ( 7 7 * 2 0 ) = 1 5 4 0 ; answer ok <eos>"
+       }
+      ],
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is charge times share over 1 0 0 . lease is deposit times fee . facts : share 4 1 . fee 6 3 . charge 2 0 . proposed : deposit 8 . lease 5 0 4 . ask : check lease ? =>",
+        "want": "work : deposit = calc ( 2 0 * 4 1 / 1 0 0 ) = 8 ; lease = calc ( 8 * 6 3 ) = 5 0 4 ; answer ok <eos>",
+        "wrote": "missing keep <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is charge times share over 1 0 0 . lease is deposit times fee . facts : share 4 1 . fee 6 3 . charge 2 0 . proposed : deposit - 1 . lease - 6 3 . ask : check lease ? =>",
+        "want": "work : deposit = calc ( 2 0 * 4 1 / 1 0 0 ) = 8 ; lease = calc ( 8 * 6 3 ) = 5 0 4 ; answer wrong deposit 8 <eos>",
+        "wrote": "missing keep <eos>"
+       },
+       {
+        "prompt": "rules : lease is nights times fee . deposit is charge times share over 1 0 0 . facts : share 2 4 . charge 2 1 . proposed : deposit 5 . ask : check deposit ? =>",
+        "want": "work : deposit = calc ( 2 1 * 2 4 / 1 0 0 ) = 5 ; answer ok <eos>",
+        "wrote": "missing share <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is lease times share over 1 0 0 . lease is nights times fee . facts : nights 8 6 . expenses 6 9 . share 4 4 . fee 1 6 . brell 1 6 . proposed : lease 1 3 7 6 . deposit 6 0 5 . ask : check deposit ? =>",
+        "want": "work : lease = calc ( 8 6 * 1 6 ) = 1 3 7 6 ; deposit = calc ( 1 3 7 6 * 4 4 / 1 0 0 ) = 6 0 5 ; answer ok <eos>",
+        "wrote": "work : split = calc ( 6 9 * 4 4 ) = 3 0 3 6 ; deposit = calc ( ( 3 0 3 + 1 6 - 1 ) / 3 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is lease times share over 1 0 0 . lease is nights times fee . facts : nights 8 6 . expenses 6 9 . share 4 4 . fee 1 6 . brell 1 6 . proposed : lease 1 3 7 0 . deposit 6 0 2 . ask : check deposit ? =>",
+        "want": "work : lease = calc ( 8 6 * 1 6 ) = 1 3 7 6 ; deposit = calc ( 1 3 7 6 * 4 4 / 1 0 0 ) = 6 0 5 ; answer wrong lease 1 3 7 6 <eos>",
+        "wrote": "work : split = calc ( 6 9 * 4 4 ) = 3 0 3 6 ; deposit = calc ( ( 3 0 + 1 6 - 1 6 ) / 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : split is quotient of difference of takings and keep and parts . deposit is quotient of product of charge and share and 1 0 0 . lease is product of deposit and fee . facts : fee 6 3 . charge 6 7 . share 1 . proposed : deposit 0 . lease 0 . ask : check lease ? =>",
+        "want": "work : deposit = calc ( 6 7 * 1 / 1 0 0 ) = 0 ; lease = calc ( 0 * 6 3 ) = 0 ; answer ok <eos>",
+        "wrote": "work : split = calc ( charge = calc ( 6 7 * 1 / 1 0 0 ) = 0 ; lease = calc ( 0 + : split - 0 ) = err ) = err ) <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : deposit is quotient of product of charge and share and 1 0 0 . split is quotient of difference of takings and keep and parts . facts : share 1 4 . charge 2 1 . proposed : deposit 2 . ask : check deposit ? =>",
+        "want": "work : deposit = calc ( 2 1 * 1 4 / 1 0 0 ) = 2 ; answer ok <eos>",
+        "wrote": "work : deposit = calc ( 1 4 * 1 4 / 1 0 0 ) = 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : deposit is quotient of product of charge and share and 1 0 0 . split is quotient of difference of takings and keep and parts . facts : share 1 4 . charge 2 1 . proposed : deposit 0 . ask : check deposit ? =>",
+        "want": "work : deposit = calc ( 2 1 * 1 4 / 1 0 0 ) = 2 ; answer wrong deposit 2 <eos>",
+        "wrote": "work : deposit = calc ( 1 4 * 1 4 / 1 0 0 ) = 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . lease is deposit times fee . facts : charge 7 3 . keys 7 2 . fee 1 4 . share 3 . proposed : deposit 2 . lease 2 8 . ask : check lease ? =>",
+        "want": "work : deposit = calc ( 7 3 * 3 / 1 0 0 ) = 2 ; lease = calc ( 2 * 1 4 ) = 2 8 ; answer ok <eos>",
+        "wrote": "work : deposit = calc ( 3 * 7 / 1 0 0 ) = 0 ; lease = calc ( 0 - 7 3 ) = - 7 3 ; answer ok <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : deposit is lease times share over 1 0 0 . lease is nights times fee . split is open takings minus keep close over parts . facts : share 1 9 . nights 1 4 . fee 6 9 . proposed : lease 9 6 6 . deposit 1 8 3 . ask : check deposit ? =>",
+        "want": "work : lease = calc ( 1 4 * 6 9 ) = 9 6 6 ; deposit = calc ( 9 6 6 * 1 9 / 1 0 0 ) = 1 8 3 ; answer ok <eos>",
+        "wrote": "work : lease = calc ( 1 9 + 1 4 - 6 9 ) = - 3 6 ; deposit = calc ( - 3 * 1 / 1 0 0 ) = - 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : deposit is lease times share over 1 0 0 . lease is nights times fee . split is open takings minus keep close over parts . facts : share 1 9 . nights 1 4 . fee 6 9 . proposed : lease 9 6 6 . deposit 1 8 1 . ask : check deposit ? =>",
+        "want": "work : lease = calc ( 1 4 * 6 9 ) = 9 6 6 ; deposit = calc ( 9 6 6 * 1 9 / 1 0 0 ) = 1 8 3 ; answer wrong deposit 1 8 3 <eos>",
+        "wrote": "work : lease = calc ( 1 9 + 1 4 - 6 9 ) = - 3 6 ; deposit = calc ( - 3 * 1 / 1 0 0 ) = - 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : lease is deposit times fee . deposit is charge times share over 1 0 0 . split is open takings minus keep close over parts . facts : prew 6 . share 1 4 . fee 3 4 . charge 1 7 . tulm 2 9 . proposed : deposit 2 . lease 7 4 . ask : check lease ? =>",
+        "want": "work : deposit = calc ( 1 7 * 1 4 / 1 0 0 ) = 2 ; lease = calc ( 2 * 3 4 ) = 6 8 ; answer wrong lease 6 8 <eos>",
+        "wrote": "work : deposit = calc ( 1 7 * 6 ) = 1 0 2 ; lease = calc ( 2 9 - 2 if 2 < 2 9 else 0 ) = 2 7 ; answer wrong lease 2 7 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : lease is nights times fee . deposit is charge times share over 1 0 0 . facts : fee 7 4 . tills 1 7 . zent 5 4 . nights 2 2 . proposed : lease 1 6 2 8 . ask : check lease ? =>",
+        "want": "work : lease = calc ( 2 2 * 7 4 ) = 1 6 2 8 ; answer ok <eos>",
+        "wrote": "work : lease = calc ( 5 4 * 2 2 / 1 0 0 ) = 1 1 ; lease = calc ( 1 1 - 7 4 ) = - 6 3 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : lease is nights times fee . deposit is charge times share over 1 0 0 . facts : fee 7 4 . tills 1 7 . zent 5 4 . nights 2 2 . proposed : lease 1 6 2 4 . ask : check lease ? =>",
+        "want": "work : lease = calc ( 2 2 * 7 4 ) = 1 6 2 8 ; answer wrong lease 1 6 2 8 <eos>",
+        "wrote": "work : lease = calc ( 5 4 * 2 2 / 1 0 0 ) = 1 1 ; lease = calc ( 1 1 - 7 4 ) = - 6 3 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . split is open takings minus keep close over parts . facts : share 5 0 . charge 7 8 . boxes 3 5 . proposed : deposit 3 9 . ask : check deposit ? =>",
+        "want": "work : deposit = calc ( 7 8 * 5 0 / 1 0 0 ) = 3 9 ; answer ok <eos>",
+        "wrote": "work : deposit = calc ( 5 0 * 3 5 / 1 0 0 ) = 1 7 ; deposit = calc ( 1 7 + 7 8 - 5 0 ) = 4 5 ; answer ok <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : lease is product of nights and fee . deposit is quotient of product of charge and share and 1 0 0 . facts : crew 7 . quon 2 0 . charge 3 2 . share 3 4 . proposed : deposit 1 0 . ask : check deposit ? =>",
+        "want": "work : deposit = calc ( 3 2 * 3 4 / 1 0 0 ) = 1 0 ; answer ok <eos>",
+        "wrote": "work : lease = calc ( 2 0 * 3 4 / 1 0 0 ) = 6 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : lease is product of nights and fee . deposit is quotient of product of charge and share and 1 0 0 . facts : crew 7 . quon 2 0 . charge 3 2 . share 3 4 . proposed : deposit 1 8 . ask : check deposit ? =>",
+        "want": "work : deposit = calc ( 3 2 * 3 4 / 1 0 0 ) = 1 0 ; answer wrong deposit 1 0 <eos>",
+        "wrote": "work : lease = calc ( 2 0 * 3 4 / 1 0 0 ) = 6 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . lease is nights times fee . deposit is lease times share over 1 0 0 . facts : share 4 2 . hours 2 9 . each 7 6 . nights 8 2 . fee 8 3 . proposed : lease 6 8 0 6 . deposit 2 8 5 8 . ask : check deposit ? =>",
+        "want": "work : lease = calc ( 8 2 * 8 3 ) = 6 8 0 6 ; deposit = calc ( 6 8 0 6 * 4 2 / 1 0 0 ) = 2 8 5 8 ; answer ok <eos>",
+        "wrote": "work : split = calc ( 7 6 + 8 3 - 4 2 ) = 1 1 7 ; deposit = calc ( 1 1 * 2 9 / 1 0 0 ) = 3 ; answer ok <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 1,
+      "correct": 1,
+      "declined": 10,
+      "malformed": 11,
+      "operand": 21,
+      "shape": 18,
+      "step_count": 20,
+      "step_name": 32
+     },
+     "n": 114,
+     "subs": {
+      "operand:fact_value": 20,
+      "operand:invented": 1,
+      "shape:training_shape": 18,
+      "step_count:1 for 2": 2,
+      "step_count:2 for 1": 18,
+      "step_name:prompt_name": 32
+     }
+    },
+    "check|new_shape": {
+     "examples": {
+      "declined": [
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is charge times share over 1 0 0 . facts : takings 3 8 . keep 5 5 . parts 1 2 . proposed : split 0 . ask : check split ? =>",
+        "want": "work : split = calc ( ( 3 8 - 5 5 ) / 1 2 ) = - 2 ; answer wrong split - 2 <eos>",
+        "wrote": "missing takings <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : lease is split times fee . split is open takings minus keep close over parts . facts : takings 7 . parts 2 0 . fee 4 4 . keep 4 3 . count 5 7 . proposed : split - 2 . lease - 8 8 . ask : check lease ? =>",
+        "want": "work : split = calc ( ( 7 - 4 3 ) / 2 0 ) = - 2 ; lease = calc ( - 2 * 4 4 ) = - 8 8 ; answer ok <eos>",
+        "wrote": "work : lease = calc ( 4 3 * 2 0 / / split 0 0 ) = err ) / split ) / split ) / split ) / lease = calc ( err ) = err ) / lease ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : lease is split times fee . split is open takings minus keep close over parts . facts : takings 7 . parts 2 0 . fee 4 4 . keep 4 3 . count 5 7 . proposed : split - 2 . lease - 8 1 . ask : check lease ? =>",
+        "want": "work : split = calc ( ( 7 - 4 3 ) / 2 0 ) = - 2 ; lease = calc ( - 2 * 4 4 ) = - 8 8 ; answer wrong lease - 8 8 <eos>",
+        "wrote": "work : lease = calc ( 4 3 * 2 0 / * check lease ) = err ) / split ) / split ) / split ) / lease ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : deposit is quotient of product of split and share and 1 0 0 . split is quotient of difference of takings and keep and parts . lease is product of nights and fee . facts : load 3 0 . share 1 2 . parts 1 9 . takings 5 . keep 6 2 . proposed : split - 3 . deposit - 1 . ask : check deposit ? =>",
+        "want": "work : split = calc ( ( 5 - 6 2 ) / 1 9 ) = - 3 ; deposit = calc ( - 3 * 1 2 / 1 0 0 ) = - 1 ; answer ok <eos>",
+        "wrote": "work : deposit = calc ( 5 * 1 9 / 1 0 0 ) = 0 ; deposit = calc ( 0 - 3 ; answer wrong deposit 0 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : lease is product of nights and fee . split is quotient of difference of lease and keep and parts . facts : keep 6 8 . wint 4 9 . fee 8 9 . nights 4 3 . calls 3 9 . parts 2 . proposed : lease 3 8 2 7 . split 1 8 7 9 . ask : check split ? =>",
+        "want": "work : lease = calc ( 4 3 * 8 9 ) = 3 8 2 7 ; split = calc ( ( 3 8 2 7 - 6 8 ) / 2 ) = 1 8 7 9 ; answer ok <eos>",
+        "wrote": "work : lease = calc ( 4 9 * 2 3 ) = 1 1 2 7 ; split = calc ( ( 1 1 + 8 - 2 7 ) / 8 ) = - 1 ; answer wrong lease 1 1 1 2 7 <eos>"
+       },
+       {
+        "prompt": "rules : lease is product of nights and fee . split is quotient of difference of lease and keep and parts . facts : keep 6 8 . wint 4 9 . fee 8 9 . nights 4 3 . calls 3 9 . parts 2 . proposed : lease 3 8 3 6 . split 1 8 8 4 . ask : check split ? =>",
+        "want": "work : lease = calc ( 4 3 * 8 9 ) = 3 8 2 7 ; split = calc ( ( 3 8 2 7 - 6 8 ) / 2 ) = 1 8 7 9 ; answer wrong lease 3 8 2 7 <eos>",
+        "wrote": "work : lease = calc ( 4 9 * 2 3 ) = 1 1 2 7 ; split = calc ( ( 1 1 + 8 - 2 7 ) / 8 ) = - 1 ; answer wrong lease 1 1 1 2 7 <eos>"
+       },
+       {
+        "prompt": "rules : lease is nights times fee . split is open lease minus keep close over parts . facts : parts 1 9 . nights 7 6 . keep 1 1 . fee 4 9 . sales 5 1 . proposed : lease 3 7 2 4 . split 1 9 5 . ask : check split ? =>",
+        "want": "work : lease = calc ( 7 6 * 4 9 ) = 3 7 2 4 ; split = calc ( ( 3 7 2 4 - 1 1 ) / 1 9 ) = 1 9 5 ; answer ok <eos>",
+        "wrote": "work : lease = calc ( 4 9 * 1 1 ) = 5 3 9 ; split = calc ( ( 5 3 9 + 1 1 - 5 ) / 1 1 ) = 4 9 ; answer ok <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : lease is product of nights and fee . split is quotient of difference of lease and keep and parts . facts : fee 2 4 . parts 9 . nights 2 0 . keep 9 8 . skad 1 0 . proposed : lease 4 8 0 . split 4 2 . ask : check split ? =>",
+        "want": "work : lease = calc ( 2 0 * 2 4 ) = 4 8 0 ; split = calc ( ( 4 8 0 - 9 8 ) / 9 ) = 4 2 ; answer ok <eos>",
+        "wrote": "work : lease = calc ( 9 8 * 2 0 / 2 0 0 ) = 9 ; split = calc ( 9 - 9 8 ) = - 8 9 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : lease is product of nights and fee . split is quotient of difference of lease and keep and parts . facts : fee 2 4 . parts 9 . nights 2 0 . keep 9 8 . skad 1 0 . proposed : lease 4 8 0 . split 4 6 . ask : check split ? =>",
+        "want": "work : lease = calc ( 2 0 * 2 4 ) = 4 8 0 ; split = calc ( ( 4 8 0 - 9 8 ) / 9 ) = 4 2 ; answer wrong split 4 2 <eos>",
+        "wrote": "work : lease = calc ( 9 8 * 2 0 / 2 0 0 ) = 9 ; split = calc ( 9 - 9 8 ) = - 8 9 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . lease is nights times fee . facts : goal 3 1 . takings 6 0 . shelves 8 2 . keep 3 . parts 1 9 . proposed : split 3 . ask : check split ? =>",
+        "want": "work : split = calc ( ( 6 0 - 3 ) / 1 9 ) = 3 ; answer ok <eos>",
+        "wrote": "work : split = calc ( 3 * 3 1 / 3 0 ) = 3 ; answer wrong lease 3 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : lease is nights times fee . split is open takings minus keep close over parts . facts : plim 3 8 . keep 4 7 . parts 6 . takings 4 4 . mirb 6 . proposed : split - 1 . ask : check split ? =>",
+        "want": "work : split = calc ( ( 4 4 - 4 7 ) / 6 ) = - 1 ; answer ok <eos>",
+        "wrote": "work : lease = calc ( 4 7 * 6 ) = 2 8 2 ; split = calc ( 2 8 + 4 - 3 8 ) = - 6 ; answer wrong lease - 6 <eos>"
+       },
+       {
+        "prompt": "rules : lease is nights times fee . split is open takings minus keep close over parts . facts : plim 3 8 . keep 4 7 . parts 6 . takings 4 4 . mirb 6 . proposed : split - 1 0 . ask : check split ? =>",
+        "want": "work : split = calc ( ( 4 4 - 4 7 ) / 6 ) = - 1 ; answer wrong split - 1 <eos>",
+        "wrote": "work : lease = calc ( 6 * 4 4 ) = 2 6 4 ; split = calc ( ( 2 6 4 + 4 7 - 6 ) / 4 ) = 7 6 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : lease is split times fee . split is open takings minus keep close over parts . facts : keep 1 1 . fee 8 0 . parts 5 . takings 2 7 . proposed : split 3 . lease 2 4 9 . ask : check lease ? =>",
+        "want": "work : split = calc ( ( 2 7 - 1 1 ) / 5 ) = 3 ; lease = calc ( 3 * 8 0 ) = 2 4 0 ; answer wrong lease 2 4 0 <eos>",
+        "wrote": "work : lease = calc ( 2 7 * 2 7 / 1 0 ) = 7 2 ; answer wrong lease 7 2 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : deposit is quotient of product of split and share and 1 0 0 . split is quotient of difference of takings and keep and parts . facts : takings 4 8 . keep 1 6 . share 2 4 . parts 8 . proposed : split 4 . deposit 0 . ask : check deposit ? =>",
+        "want": "work : split = calc ( ( 4 8 - 1 6 ) / 8 ) = 4 ; deposit = calc ( 4 * 2 4 / 1 0 0 ) = 0 ; answer ok <eos>",
+        "wrote": "work : deposit = calc ( 8 * 2 4 / 1 0 0 ) = 1 ; deposit = calc ( 1 - 4 8 ) = - 4 7 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : deposit is quotient of product of split and share and 1 0 0 . split is quotient of difference of takings and keep and parts . facts : takings 4 8 . keep 1 6 . share 2 4 . parts 8 . proposed : split 9 . deposit 2 . ask : check deposit ? =>",
+        "want": "work : split = calc ( ( 4 8 - 1 6 ) / 8 ) = 4 ; deposit = calc ( 4 * 2 4 / 1 0 0 ) = 0 ; answer wrong split 4 <eos>",
+        "wrote": "work : deposit = calc ( 4 8 * 2 4 / 1 0 0 ) = 1 1 ; deposit = calc ( 1 1 - 8 ) = 3 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . split is open takings minus keep close over parts . lease is split times fee . facts : takings 2 . parts 7 . desks 7 6 . profit 8 1 . keep 8 7 . fee 8 8 . proposed : split - 1 3 . lease - 1 1 4 4 . ask : check lease ? =>",
+        "want": "work : split = calc ( ( 2 - 8 7 ) / 7 ) = - 1 3 ; lease = calc ( - 1 3 * 8 8 ) = - 1 1 4 4 ; answer ok <eos>",
+        "wrote": "work : deposit = calc ( 7 6 * 8 / 1 0 0 ) = 6 ; lease = calc ( 6 - 8 7 ) = - 8 1 ; answer ok <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "declined": 1,
+      "malformed": 18,
+      "operand": 12,
+      "shape": 50,
+      "step_count": 9,
+      "step_name": 46
+     },
+     "n": 136,
+     "subs": {
+      "operand:fact_value": 9,
+      "operand:invented": 3,
+      "shape:other_shape": 2,
+      "shape:training_shape": 48,
+      "step_count:1 for 2": 3,
+      "step_count:2 for 1": 6,
+      "step_name:prompt_name": 46
+     }
+    },
+    "solve|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : lease is product of nights and fee . facts : fee 8 3 . quon 4 6 . nights 7 3 . ask : lease ? =>",
+        "want": "work : lease = calc ( 7 3 * 8 3 ) = 6 0 5 9 ; answer 6 0 5 9 <eos>",
+        "wrote": "work : lease = calc ( 7 3 * 8 3 ) = 6 0 5 9 ; answer 6 0 5 9 5 9 5 <eos>"
+       }
+      ],
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is charge times share over 1 0 0 . facts : share 2 6 . charge 2 2 . ask : deposit ? =>",
+        "want": "work : deposit = calc ( 2 2 * 2 6 / 1 0 0 ) = 5 ; answer 5 <eos>",
+        "wrote": "missing keep <eos>"
+       },
+       {
+        "prompt": "rules : lease is nights times fee . deposit is charge times share over 1 0 0 . facts : fee 8 3 . nights 3 1 . ask : lease ? =>",
+        "want": "work : lease = calc ( 3 1 * 8 3 ) = 2 5 7 3 ; answer 2 5 7 3 <eos>",
+        "wrote": "missing share <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . lease is nights times fee . facts : nights 8 7 . fee 2 . ask : lease ? =>",
+        "want": "work : lease = calc ( 8 7 * 2 ) = 1 7 4 ; answer 1 7 4 <eos>",
+        "wrote": "missing keep <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : split is quotient of difference of takings and keep and parts . lease is product of nights and fee . deposit is quotient of product of lease and share and 1 0 0 . facts : prew 4 0 . share 3 0 . fee 9 3 . nights 8 7 . ask : deposit ? =>",
+        "want": "work : lease = calc ( 8 7 * 9 3 ) = 8 0 9 1 ; deposit = calc ( 8 0 9 1 * 3 0 / 1 0 0 ) = 2 4 2 7 ; answer 2 4 2 7 <eos>",
+        "wrote": "work : lease = calc ( 9 3 + + lease - 0 ) = err ) / split ) / deposit ) / lease ; deposit = calc ( 8 7 - deposit ) = err if parts < 8 7 else 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : lease is product of nights and fee . split is quotient of difference of takings and keep and parts . facts : blen 4 6 . nights 3 9 . fee 2 8 . load 5 . ask : lease ? =>",
+        "want": "work : lease = calc ( 3 9 * 2 8 ) = 1 0 9 2 ; answer 1 0 9 2 <eos>",
+        "wrote": "work : lease = calc ( 4 6 * 2 8 / 2 lease = calc ( * 5 ) = err ; lease = calc ( ( ( ( err + 5 - lease ) / 5 ) / 5 ) / 5 ) = err ) = err ) ) / 5 ; answer 5 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . lease is deposit times fee . facts : share 7 . charge 1 6 . shifts 5 0 . fee 5 6 . ask : lease ? =>",
+        "want": "work : deposit = calc ( 1 6 * 7 / 1 0 0 ) = 1 ; lease = calc ( 1 * 5 6 ) = 5 6 ; answer 5 6 <eos>",
+        "wrote": "work : deposit = calc ( 5 * 5 / 1 0 0 ) = 0 ; lease = calc ( 0 0 + 7 - 7 ) = err ) / 7 ; answer 0 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : lease is product of nights and fee . facts : nights 6 6 . fee 3 6 . ask : lease ? =>",
+        "want": "work : lease = calc ( 6 6 * 3 6 ) = 2 3 7 6 ; answer 2 3 7 6 <eos>",
+        "wrote": "work : lease = calc ( 3 6 * 6 6 ) = 2 3 7 6 ; answer 2 3 7 6 <eos>"
+       },
+       {
+        "prompt": "rules : lease is nights times fee . facts : fee 3 9 . nights 5 1 . ask : lease ? =>",
+        "want": "work : lease = calc ( 5 1 * 3 9 ) = 1 9 8 9 ; answer 1 9 8 9 <eos>",
+        "wrote": "work : lease = calc ( 3 9 * 3 9 ) = 1 5 2 1 ; answer 1 5 2 1 <eos>"
+       },
+       {
+        "prompt": "rules : lease is product of nights and fee . facts : nights 2 . fee 3 5 . ask : lease ? =>",
+        "want": "work : lease = calc ( 2 * 3 5 ) = 7 0 ; answer 7 0 <eos>",
+        "wrote": "work : lease = calc ( 2 5 * 2 ) = 5 0 ; answer 5 0 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : lease is product of nights and fee . deposit is quotient of product of lease and share and 1 0 0 . facts : boxes 3 6 . worked 4 6 . share 3 4 . nights 8 7 . fee 7 8 . ask : deposit ? =>",
+        "want": "work : lease = calc ( 8 7 * 7 8 ) = 6 7 8 6 ; deposit = calc ( 6 7 8 6 * 3 4 / 1 0 0 ) = 2 3 0 7 ; answer 2 3 0 7 <eos>",
+        "wrote": "work : lease = calc ( 4 6 * 3 4 / 1 0 0 ) = 1 5 ; deposit = calc ( 1 5 - 3 6 ) = - 2 1 ; answer - 2 1 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . facts : charge 5 7 . cut 4 6 . share 4 4 . ask : deposit ? =>",
+        "want": "work : deposit = calc ( 5 7 * 4 4 / 1 0 0 ) = 2 5 ; answer 2 5 <eos>",
+        "wrote": "work : deposit = calc ( 5 7 - 4 4 ) = 1 3 ; answer 1 3 <eos>"
+       },
+       {
+        "prompt": "rules : lease is product of nights and fee . deposit is quotient of product of lease and share and 1 0 0 . split is quotient of difference of takings and keep and parts . facts : tills 4 4 . share 2 5 . nights 3 8 . fee 2 5 . ask : deposit ? =>",
+        "want": "work : lease = calc ( 3 8 * 2 5 ) = 9 5 0 ; deposit = calc ( 9 5 0 * 2 5 / 1 0 0 ) = 2 3 7 ; answer 2 3 7 <eos>",
+        "wrote": "work : lease = calc ( 2 5 * 3 8 / 1 0 0 ) = 9 ; deposit = calc ( 9 - 4 ) = 5 ; answer 5 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : split is quotient of difference of takings and keep and parts . deposit is quotient of product of charge and share and 1 0 0 . facts : share 3 5 . boxes 7 . charge 4 5 . sales 5 2 . ask : deposit ? =>",
+        "want": "work : deposit = calc ( 4 5 * 3 5 / 1 0 0 ) = 1 5 ; answer 1 5 <eos>",
+        "wrote": "work : split = calc ( 3 5 * 5 / 1 0 0 ) = 1 ; deposit = calc ( 1 + 7 - 5 2 ) = - 4 4 ; answer - 4 4 <eos>"
+       },
+       {
+        "prompt": "rules : lease is nights times fee . deposit is charge times share over 1 0 0 . facts : desks 8 6 . charge 1 4 . rate 2 4 . share 1 5 . ask : deposit ? =>",
+        "want": "work : deposit = calc ( 1 4 * 1 5 / 1 0 0 ) = 2 ; answer 2 <eos>",
+        "wrote": "work : deposit = calc ( 1 4 * 2 4 / 1 0 0 ) = 3 ; deposit = calc ( 3 - 2 4 ) = - 2 1 ; answer - 2 1 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . lease is nights times fee . facts : margin 4 9 . fee 6 7 . nights 6 8 . ask : lease ? =>",
+        "want": "work : lease = calc ( 6 8 * 6 7 ) = 4 5 5 6 ; answer 4 5 5 6 <eos>",
+        "wrote": "work : deposit = calc ( 6 7 * 4 9 / 1 0 0 ) = 3 2 ; lease = calc ( 3 2 - 6 8 ) = - 3 6 ; answer - 3 6 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : split is quotient of difference of takings and keep and parts . deposit is quotient of product of charge and share and 1 0 0 . lease is product of deposit and fee . facts : charge 9 3 . fee 9 1 . share 1 5 . ask : lease ? =>",
+        "want": "work : deposit = calc ( 9 3 * 1 5 / 1 0 0 ) = 1 3 ; lease = calc ( 1 3 * 9 1 ) = 1 1 8 3 ; answer 1 1 8 3 <eos>",
+        "wrote": "work : split = calc ( 9 1 * 1 5 / 1 0 0 ) = 1 3 ; lease = calc ( 1 3 + 1 5 - 9 3 ) = - 6 5 ; answer - 6 5 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is quotient of product of lease and share and 1 0 0 . lease is product of nights and fee . facts : nights 8 7 . share 1 9 . fee 2 6 . ask : deposit ? =>",
+        "want": "work : lease = calc ( 8 7 * 2 6 ) = 2 2 6 2 ; deposit = calc ( 2 2 6 2 * 1 9 / 1 0 0 ) = 4 2 9 ; answer 4 2 9 <eos>",
+        "wrote": "work : deposit = calc ( 2 6 * 1 9 / 1 0 0 ) = 4 ; deposit = calc ( 4 - 2 6 ) = - 2 2 ; answer - 2 2 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is quotient of product of lease and share and 1 0 0 . split is quotient of difference of takings and keep and parts . lease is product of nights and fee . facts : share 2 6 . fee 5 5 . nights 6 7 . ask : deposit ? =>",
+        "want": "work : lease = calc ( 6 7 * 5 5 ) = 3 6 8 5 ; deposit = calc ( 3 6 8 5 * 2 6 / 1 0 0 ) = 9 5 8 ; answer 9 5 8 <eos>",
+        "wrote": "work : deposit = calc ( 6 7 * 2 6 / 1 0 0 ) = 1 7 ; deposit = calc ( 1 7 - 2 6 ) = - 9 ; answer - 9 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 1,
+      "correct": 6,
+      "declined": 7,
+      "malformed": 7,
+      "operand": 26,
+      "shape": 28,
+      "step_count": 25,
+      "step_name": 44
+     },
+     "n": 144,
+     "subs": {
+      "operand:fact_value": 19,
+      "operand:invented": 7,
+      "shape:training_shape": 28,
+      "step_count:1 for 2": 2,
+      "step_count:2 for 1": 23,
+      "step_name:prompt_name": 44
+     }
+    },
+    "solve|new_shape": {
+     "examples": {
+      "declined": [
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . split is open takings minus keep close over parts . facts : keep 6 6 . parts 1 5 . takings 6 3 . ask : split ? =>",
+        "want": "work : split = calc ( ( 6 3 - 6 6 ) / 1 5 ) = - 1 ; answer - 1 <eos>",
+        "wrote": "missing keep <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is charge times share over 1 0 0 . facts : takings 1 1 . parts 5 . keep 8 8 . ask : split ? =>",
+        "want": "work : split = calc ( ( 1 1 - 8 8 ) / 5 ) = - 1 6 ; answer - 1 6 <eos>",
+        "wrote": "missing takings <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . split is open takings minus keep close over parts . facts : takings 8 6 . parts 1 5 . keep 1 9 . ask : split ? =>",
+        "want": "work : split = calc ( ( 8 6 - 1 9 ) / 1 5 ) = 4 ; answer 4 <eos>",
+        "wrote": "missing keep <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : deposit is split times share over 1 0 0 . lease is nights times fee . split is open takings minus keep close over parts . facts : share 6 . keep 4 3 . parts 7 . takings 4 2 . ask : deposit ? =>",
+        "want": "work : split = calc ( ( 4 2 - 4 3 ) / 7 ) = - 1 ; deposit = calc ( - 1 * 6 / 1 0 0 ) = - 1 ; answer - 1 <eos>",
+        "wrote": "work : lease = calc ( 6 * 7 / 1 0 0 ) = 0 ; deposit = calc ( 0 + 7 over - 7 ) = err ; answer - 0 <eos>"
+       },
+       {
+        "prompt": "rules : lease is product of nights and fee . deposit is quotient of product of charge and share and 1 0 0 . split is quotient of difference of deposit and keep and parts . facts : charge 9 2 . keep 1 1 . parts 9 . share 3 8 . ask : split ? =>",
+        "want": "work : deposit = calc ( 9 2 * 3 8 / 1 0 0 ) = 3 4 ; split = calc ( ( 3 4 - 1 1 ) / 9 ) = 2 ; answer 2 <eos>",
+        "wrote": "work : deposit = calc ( 9 2 else 0 ) = err = calc ( 1 * 1 1 ) = 1 1 ; split = calc ( 1 1 - ; answer 1 1 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is split times share over 1 0 0 . split is open takings minus keep close over parts . facts : share 3 7 . takings 4 8 . parts 1 2 . keep 6 0 . zent 5 0 . ask : deposit ? =>",
+        "want": "work : split = calc ( ( 4 8 - 6 0 ) / 1 2 ) = - 1 ; deposit = calc ( - 1 * 3 7 / 1 0 0 ) = - 1 ; answer - 1 <eos>",
+        "wrote": "work : deposit = calc ( 6 0 * deposit / 1 0 0 ) = err ; deposit = calc ( err + 1 2 - 1 2 ) = err ; answer - 1 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : deposit is quotient of product of charge and share and 1 0 0 . split is quotient of difference of deposit and keep and parts . facts : share 4 6 . stock 8 . gorv 1 0 . parts 4 . charge 4 1 . keep 3 4 . ask : split ? =>",
+        "want": "work : deposit = calc ( 4 1 * 4 6 / 1 0 0 ) = 1 8 ; split = calc ( ( 1 8 - 3 4 ) / 4 ) = - 4 ; answer - 4 <eos>",
+        "wrote": "work : deposit = calc ( 4 6 * 1 0 / 1 0 0 ) = 4 ; split = calc ( 4 - 3 4 ) = - 3 0 ; answer - 3 0 <eos>"
+       },
+       {
+        "prompt": "rules : lease is nights times fee . split is open lease minus keep close over parts . facts : rate 9 1 . fee 6 8 . keep 5 9 . nights 5 7 . reorder 6 2 . parts 9 . ask : split ? =>",
+        "want": "work : lease = calc ( 5 7 * 6 8 ) = 3 8 7 6 ; split = calc ( ( 3 8 7 6 - 5 9 ) / 9 ) = 4 2 4 ; answer 4 2 4 <eos>",
+        "wrote": "work : lease = calc ( 6 8 * 6 2 ) = 4 2 1 6 ; split = calc ( ( 4 2 1 6 + 6 - 9 1 ) / 6 ) = 6 8 8 ; answer 6 8 8 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . split is open deposit minus keep close over parts . lease is nights times fee . facts : share 4 0 . keep 5 3 . parts 4 . charge 4 4 . ask : split ? =>",
+        "want": "work : deposit = calc ( 4 4 * 4 0 / 1 0 0 ) = 1 7 ; split = calc ( ( 1 7 - 5 3 ) / 4 ) = - 9 ; answer - 9 <eos>",
+        "wrote": "work : deposit = calc ( 4 0 * 4 4 / 1 0 ) = 1 7 6 ; split = calc ( 1 7 6 - 4 if 4 < 1 3 else 0 ) = 1 7 2 ; answer 1 7 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . lease is split times fee . deposit is charge times share over 1 0 0 . facts : bins 8 . keep 7 8 . takings 8 1 . fee 6 2 . parts 5 . ask : lease ? =>",
+        "want": "work : split = calc ( ( 8 1 - 7 8 ) / 5 ) = 0 ; lease = calc ( 0 * 6 2 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : split = calc ( 7 + 8 1 - 5 ) = 8 3 ; lease = calc ( 8 3 * - 8 3 ) = - 6 8 8 9 ; answer - 6 8 9 <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . lease is nights times fee . facts : takings 6 8 . keep 9 9 . parts 1 9 . ask : split ? =>",
+        "want": "work : split = calc ( ( 6 8 - 9 9 ) / 1 9 ) = - 2 ; answer - 2 <eos>",
+        "wrote": "work : split = calc ( 9 9 * 1 9 ) = 1 8 8 1 ; answer 1 8 8 <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is split times share over 1 0 0 . facts : takings 9 0 . income 4 . blen 3 5 . parts 1 4 . keep 6 5 . share 1 1 . ask : deposit ? =>",
+        "want": "work : split = calc ( ( 9 0 - 6 5 ) / 1 4 ) = 1 ; deposit = calc ( 1 * 1 1 / 1 0 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : split = calc ( 6 5 * 1 1 / 1 0 0 ) = 7 ; deposit = calc ( 7 + 4 - 1 4 ) = - 3 ; answer - 3 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . deposit is charge times share over 1 0 0 . facts : keep 9 4 . units 6 5 . parts 4 . takings 2 0 . ask : split ? =>",
+        "want": "work : split = calc ( ( 2 0 - 9 4 ) / 4 ) = - 1 9 ; answer - 1 9 <eos>",
+        "wrote": "work : split = calc ( 6 5 * 2 0 / 1 0 0 ) = 1 3 ; split = calc ( 1 3 + 4 - 2 0 ) = - 3 ; answer - 3 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . split is open takings minus keep close over parts . facts : parts 1 1 . days 9 6 . takings 9 8 . keep 7 7 . ask : split ? =>",
+        "want": "work : split = calc ( ( 9 8 - 7 7 ) / 1 1 ) = 1 ; answer 1 <eos>",
+        "wrote": "work : deposit = calc ( 9 6 * 1 1 / 1 0 0 ) = 1 0 ; split = calc ( 1 0 - 7 7 ) = - 6 7 ; answer - 6 7 <eos>"
+       },
+       {
+        "prompt": "rules : split is open takings minus keep close over parts . lease is nights times fee . facts : costs 6 6 . takings 8 2 . keep 9 9 . parts 1 5 . ask : split ? =>",
+        "want": "work : split = calc ( ( 8 2 - 9 9 ) / 1 5 ) = - 2 ; answer - 2 <eos>",
+        "wrote": "work : split = calc ( 9 9 * 1 5 ) = 1 4 8 5 ; split = calc ( ( 1 4 8 5 + 1 5 - 1 ) / 1 5 ) = 9 9 ; answer 9 9 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : deposit is quotient of product of charge and share and 1 0 0 . split is quotient of difference of deposit and keep and parts . facts : parts 1 8 . keep 4 4 . charge 4 9 . share 3 4 . takings 7 . ask : split ? =>",
+        "want": "work : deposit = calc ( 4 9 * 3 4 / 1 0 0 ) = 1 6 ; split = calc ( ( 1 6 - 4 4 ) / 1 8 ) = - 2 ; answer - 2 <eos>",
+        "wrote": "work : split = calc ( 4 4 * 1 8 / 1 0 0 ) = 7 ; split = calc ( 7 - 3 4 ) = - 2 7 ; answer - 2 7 <eos>"
+       },
+       {
+        "prompt": "rules : deposit is charge times share over 1 0 0 . lease is nights times fee . split is open deposit minus keep close over parts . facts : keep 3 1 . charge 1 6 . share 4 0 . parts 1 5 . ask : split ? =>",
+        "want": "work : deposit = calc ( 1 6 * 4 0 / 1 0 0 ) = 6 ; split = calc ( ( 6 - 3 1 ) / 1 5 ) = - 2 ; answer - 2 <eos>",
+        "wrote": "work : split = calc ( 1 5 * 4 0 / 1 0 ) = 6 0 ; split = calc ( 6 0 + 1 6 - 3 1 ) = 4 5 ; answer 4 5 <eos>"
+       },
+       {
+        "prompt": "rules : lease is product of nights and fee . split is quotient of difference of takings and keep and parts . facts : parts 9 . keep 5 9 . takings 3 4 . ask : split ? =>",
+        "want": "work : split = calc ( ( 3 4 - 5 9 ) / 9 ) = - 3 ; answer - 3 <eos>",
+        "wrote": "work : lease = calc ( 3 4 * 9 ) = 3 0 6 ; answer 3 0 6 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "declined": 5,
+      "malformed": 15,
+      "operand": 17,
+      "shape": 34,
+      "step_count": 13,
+      "step_name": 82
+     },
+     "n": 166,
+     "subs": {
+      "operand:fact_value": 15,
+      "operand:invented": 2,
+      "shape:training_shape": 34,
+      "step_count:1 for 2": 3,
+      "step_count:2 for 1": 10,
+      "step_name:prompt_name": 82
+     }
+    }
+   },
+   "score_reproduced": 14.0
+  },
+  "dev_unseen": {
+   "rows": {
+    "check|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : rebate is quotient of product of listed and cut and 1 0 0 . facts : listed 9 4 . count 8 6 . cut 2 6 . proposed : rebate 2 5 . ask : check rebate ? =>",
+        "want": "work : rebate = calc ( 9 4 * 2 6 / 1 0 0 ) = 2 4 ; answer wrong rebate 2 4 <eos>",
+        "wrote": "work : rebate = calc ( 9 4 * 2 6 / 1 0 0 ) = 2 4 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : crew is open pay plus team minus 1 close over team . pay is hours times wage . facts : keys 9 2 . hours 3 1 . team 8 . wage 8 3 . proposed : pay 2 5 7 3 . crew 3 2 2 . ask : check crew ? =>",
+        "want": "work : pay = calc ( 3 1 * 8 3 ) = 2 5 7 3 ; crew = calc ( ( 2 5 7 3 + 8 - 1 ) / 8 ) = 3 2 2 ; answer ok <eos>",
+        "wrote": "work : pay = calc ( 3 1 * 8 3 ) = 2 5 7 3 ; crew = calc ( ( 2 5 7 3 + 8 - 1 ) / 8 ) = 3 2 2 ; answer wrong crew 3 2 5 7 3 2 5 <eos>"
+       },
+       {
+        "prompt": "rules : crew is open pay plus team minus 1 close over team . pay is hours times wage . facts : keys 9 2 . hours 3 1 . team 8 . wage 8 3 . proposed : pay 2 5 7 3 . crew 3 2 1 . ask : check crew ? =>",
+        "want": "work : pay = calc ( 3 1 * 8 3 ) = 2 5 7 3 ; crew = calc ( ( 2 5 7 3 + 8 - 1 ) / 8 ) = 3 2 2 ; answer wrong crew 3 2 2 <eos>",
+        "wrote": "work : pay = calc ( 3 1 * 8 3 ) = 2 5 7 3 ; crew = calc ( ( 2 5 7 3 + 8 - 1 ) / 8 ) = 3 2 2 ; answer wrong crew 3 2 5 7 3 2 5 <eos>"
+       }
+      ],
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : order is each times count . rebate is listed times cut over 1 0 0 . facts : cut 4 1 . listed 7 4 . proposed : rebate 3 0 . ask : check rebate ? =>",
+        "want": "work : rebate = calc ( 7 4 * 4 1 / 1 0 0 ) = 3 0 ; answer ok <eos>",
+        "wrote": "missing each <eos>"
+       },
+       {
+        "prompt": "rules : order is each times count . rebate is listed times cut over 1 0 0 . facts : cut 4 1 . listed 7 4 . proposed : rebate 3 6 . ask : check rebate ? =>",
+        "want": "work : rebate = calc ( 7 4 * 4 1 / 1 0 0 ) = 3 0 ; answer wrong rebate 3 0 <eos>",
+        "wrote": "missing each <eos>"
+       },
+       {
+        "prompt": "rules : quote is sum of base and quotient of product of base and margin and 1 0 0 . order is product of each and count . facts : count 9 0 . each 3 8 . proposed : order 3 4 2 0 . ask : check order ? =>",
+        "want": "work : order = calc ( 3 8 * 9 0 ) = 3 4 2 0 ; answer ok <eos>",
+        "wrote": "missing base <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : overtime is open worked minus limit close times bonus if worked above limit else 0 . pay is crew times wage . crew is open shifts plus team minus 1 close over team . facts : shifts 5 5 . team 1 4 . bins 2 7 . wage 6 4 . proposed : crew 4 . pay 2 5 6 . ask : check pay ? =>",
+        "want": "work : crew = calc ( ( 5 5 + 1 4 - 1 ) / 1 4 ) = 4 ; pay = calc ( 4 * 6 4 ) = 2 5 6 ; answer ok <eos>",
+        "wrote": "work : overtime = calc ( ( 6 4 * 1 4 ) / 1 0 ) = 8 9 ) / 1 0 ; pay = calc ( 8 9 - 8 9 if 8 9 < 8 else 0 ) = 0 ) / 1 0 ) / 1 0 ) / 1 0 ) / 1 < 8 ) / 1 0 ) / 1 ) / 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : overtime is open worked minus limit close times bonus if worked above limit else 0 . pay is crew times wage . crew is open shifts plus team minus 1 close over team . facts : shifts 5 5 . team 1 4 . bins 2 7 . wage 6 4 . proposed : crew 6 . pay 3 8 4 . ask : check pay ? =>",
+        "want": "work : crew = calc ( ( 5 5 + 1 4 - 1 ) / 1 4 ) = 4 ; pay = calc ( 4 * 6 4 ) = 2 5 6 ; answer wrong crew 4 <eos>",
+        "wrote": "work : overtime = calc ( ( 6 4 * 1 4 ) / 1 0 ) = 8 9 ) / 1 0 ; pay = calc ( 8 9 - 8 9 if 8 9 < 8 else 0 ) = 0 ) / 1 0 ) / 1 0 ) / 1 0 ) / 1 < 8 ) / 1 0 ) / 1 ) / 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : rebate is listed times cut over 1 0 0 . order is rebate times count . facts : count 4 0 . listed 5 7 . cut 2 0 . proposed : rebate 1 1 . order 4 4 0 . ask : check order ? =>",
+        "want": "work : rebate = calc ( 5 7 * 2 0 / 1 0 0 ) = 1 1 ; order = calc ( 1 1 * 4 0 ) = 4 4 0 ; answer ok <eos>",
+        "wrote": "work : rebate = calc ( 2 0 * 4 0 / 1 0 0 ) = 8 ; order 8 ; answer ok <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : order is product of each and count . facts : each 6 9 . count 9 2 . proposed : order 6 3 4 8 . ask : check order ? =>",
+        "want": "work : order = calc ( 6 9 * 9 2 ) = 6 3 4 8 ; answer ok <eos>",
+        "wrote": "work : order = calc ( 9 2 * 6 9 ) = 6 3 4 8 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : order is product of each and count . facts : each 6 9 . count 9 2 . proposed : order 6 3 5 4 . ask : check order ? =>",
+        "want": "work : order = calc ( 6 9 * 9 2 ) = 6 3 4 8 ; answer wrong order 6 3 4 8 <eos>",
+        "wrote": "work : order = calc ( 9 2 * 6 9 ) = 6 3 4 8 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : crew is open shifts plus team minus 1 close over team . facts : zent 5 8 . shifts 1 4 . team 1 6 . keys 1 5 . proposed : crew 1 . ask : check crew ? =>",
+        "want": "work : crew = calc ( ( 1 4 + 1 6 - 1 ) / 1 6 ) = 1 ; answer ok <eos>",
+        "wrote": "work : crew = calc ( ( 1 5 + 1 4 - 1 ) / 1 4 ) = 2 ; answer wrong crew 2 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : pay is hours times wage . facts : wage 1 0 . hours 7 6 . rate 3 7 . proposed : pay 7 6 0 . ask : check pay ? =>",
+        "want": "work : pay = calc ( 7 6 * 1 0 ) = 7 6 0 ; answer ok <eos>",
+        "wrote": "work : pay = calc ( 7 6 - 1 0 ) = 6 6 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : quote is base plus base times margin over 1 0 0 . order is each times count . rebate is order times cut over 1 0 0 . facts : count 8 9 . cut 1 9 . each 5 . proposed : order 4 4 5 . rebate 8 4 . ask : check rebate ? =>",
+        "want": "work : order = calc ( 5 * 8 9 ) = 4 4 5 ; rebate = calc ( 4 4 5 * 1 9 / 1 0 0 ) = 8 4 ; answer ok <eos>",
+        "wrote": "work : order = calc ( 1 - 5 ) = - 4 ; rebate = calc ( - 4 * 1 9 / 1 0 0 ) = - 1 ; answer wrong quote - 1 <eos>"
+       },
+       {
+        "prompt": "rules : quote is base plus base times margin over 1 0 0 . order is each times count . rebate is order times cut over 1 0 0 . facts : count 8 9 . cut 1 9 . each 5 . proposed : order 4 4 0 . rebate 8 3 . ask : check rebate ? =>",
+        "want": "work : order = calc ( 5 * 8 9 ) = 4 4 5 ; rebate = calc ( 4 4 5 * 1 9 / 1 0 0 ) = 8 4 ; answer wrong order 4 4 5 <eos>",
+        "wrote": "work : order = calc ( 5 * 1 9 / 1 0 0 ) = 0 ; rebate = calc ( 0 + 1 9 - 1 ) = 1 8 ; answer ok <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : rebate is listed times cut over 1 0 0 . quote is base plus base times margin over 1 0 0 . facts : cut 1 8 . listed 4 3 . vans 2 3 . proposed : rebate 7 . ask : check rebate ? =>",
+        "want": "work : rebate = calc ( 4 3 * 1 8 / 1 0 0 ) = 7 ; answer ok <eos>",
+        "wrote": "work : rebate = calc ( 2 3 * 4 3 / 1 0 0 ) = 9 ; rebate = calc ( 9 - 1 8 ) = - 9 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : rebate is listed times cut over 1 0 0 . quote is base plus base times margin over 1 0 0 . facts : cut 1 8 . listed 4 3 . vans 2 3 . proposed : rebate 1 6 . ask : check rebate ? =>",
+        "want": "work : rebate = calc ( 4 3 * 1 8 / 1 0 0 ) = 7 ; answer wrong rebate 7 <eos>",
+        "wrote": "work : rebate = calc ( 2 3 * 4 3 / 1 0 0 ) = 9 ; rebate = calc ( 9 - 1 8 ) = - 9 ; answer wrong rebate - 9 <eos>"
+       },
+       {
+        "prompt": "rules : overtime is if worked above limit then product of difference of worked and limit and bonus otherwise 0 . crew is quotient of difference of sum of shifts and team and 1 and team . pay is product of crew and wage . facts : shifts 8 5 . team 3 . wage 4 7 . rate 7 4 . proposed : crew 2 9 . pay 1 3 6 3 . ask : check pay ? =>",
+        "want": "work : crew = calc ( ( 8 5 + 3 - 1 ) / 3 ) = 2 9 ; pay = calc ( 2 9 * 4 7 ) = 1 3 6 3 ; answer ok <eos>",
+        "wrote": "work : overtime = calc ( 3 * 8 5 ) = 2 5 5 ; answer ok <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : quote is base plus base times margin over 1 0 0 . order is each times count . rebate is order times cut over 1 0 0 . facts : count 6 5 . each 7 5 . cut 4 6 . vemp 1 5 . proposed : order 4 8 7 5 . rebate 2 2 4 2 . ask : check rebate ? =>",
+        "want": "work : order = calc ( 7 5 * 6 5 ) = 4 8 7 5 ; rebate = calc ( 4 8 7 5 * 4 6 / 1 0 0 ) = 2 2 4 2 ; answer ok <eos>",
+        "wrote": "work : quote = calc ( 4 * 1 5 / 1 0 0 ) = 0 ; rebate = calc ( 0 + 4 0 - 1 ) = 3 9 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : quote is base plus base times margin over 1 0 0 . order is each times count . rebate is order times cut over 1 0 0 . facts : count 6 5 . each 7 5 . cut 4 6 . vemp 1 5 . proposed : order 4 8 7 2 . rebate 2 2 4 1 . ask : check rebate ? =>",
+        "want": "work : order = calc ( 7 5 * 6 5 ) = 4 8 7 5 ; rebate = calc ( 4 8 7 5 * 4 6 / 1 0 0 ) = 2 2 4 2 ; answer wrong order 4 8 7 5 <eos>",
+        "wrote": "work : quote = calc ( 4 * 1 5 / 1 0 0 ) = 0 ; rebate = calc ( 0 + 4 0 - 1 ) = 3 9 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : crew is open shifts plus team minus 1 close over team . pay is crew times wage . facts : vemp 4 7 . parts 1 6 . team 2 0 . wage 7 9 . shifts 3 5 . proposed : crew 2 . pay 1 5 8 . ask : check pay ? =>",
+        "want": "work : crew = calc ( ( 3 5 + 2 0 - 1 ) / 2 0 ) = 2 ; pay = calc ( 2 * 7 9 ) = 1 5 8 ; answer ok <eos>",
+        "wrote": "work : pay = calc ( 2 0 * 3 5 ) = 7 0 0 ; pay = calc ( ( 7 0 0 + 1 6 - 1 ) / 1 6 ) = 4 4 ; answer wrong pay 7 0 <eos>"
+       }
+      ],
+      "wrong_format": [
+       {
+        "prompt": "rules : pay is crew times wage . crew is open shifts plus team minus 1 close over team . overtime is open worked minus limit close times bonus if worked above limit else 0 . facts : margin 5 0 . wage 5 1 . fask 1 1 . shifts 4 6 . team 4 . proposed : crew 1 2 . pay 6 0 6 . ask : check pay ? =>",
+        "want": "work : crew = calc ( ( 4 6 + 4 - 1 ) / 4 ) = 1 2 ; pay = calc ( 1 2 * 5 1 ) = 6 1 2 ; answer wrong pay 6 1 2 <eos>",
+        "wrote": "work : pay = calc ( 5 1 * 4 6 ) = 2 3 4 6 ; pay = calc ( calc ( ( calc ( 4 6 + 1 - 1 - 1 - 1 - 1 - 1 - 1 ) = 4 1 - 1 - 1 - 1 ) / crew = calc ( 1 1 - 1 1 1 - 2 - 1 if 3 - 1 - 1 1 if 1 - 1 if pay < 1 1 if pay < 1 ) = err 2 else 0 ) = err 2 - 1 - 1 else 0 if 2 if 0 0"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 4,
+      "correct": 2,
+      "declined": 13,
+      "malformed": 28,
+      "operand": 20,
+      "shape": 13,
+      "step_count": 21,
+      "step_name": 26,
+      "wrong_format": 1
+     },
+     "n": 128,
+     "subs": {
+      "operand:fact_value": 18,
+      "operand:invented": 2,
+      "shape:training_shape": 13,
+      "step_count:1 for 2": 5,
+      "step_count:2 for 1": 16,
+      "step_name:prompt_name": 26,
+      "wrong_format:empty": 1
+     }
+    },
+    "check|new_shape": {
+     "examples": {
+      "declined": [
+       {
+        "prompt": "rules : rebate is quotient of product of listed and cut and 1 0 0 . quote is sum of base and quotient of product of base and margin and 1 0 0 . facts : margin 1 6 . base 5 9 . proposed : quote 6 8 . ask : check quote ? =>",
+        "want": "work : quote = calc ( 5 9 + 5 9 * 1 6 / 1 0 0 ) = 6 8 ; answer ok <eos>",
+        "wrote": "missing listed <eos>"
+       },
+       {
+        "prompt": "rules : rebate is quotient of product of listed and cut and 1 0 0 . quote is sum of base and quotient of product of base and margin and 1 0 0 . facts : margin 1 6 . base 5 9 . proposed : quote 6 1 . ask : check quote ? =>",
+        "want": "work : quote = calc ( 5 9 + 5 9 * 1 6 / 1 0 0 ) = 6 8 ; answer wrong quote 6 8 <eos>",
+        "wrote": "missing listed <eos>"
+       },
+       {
+        "prompt": "rules : quote is base plus base times margin over 1 0 0 . rebate is listed times cut over 1 0 0 . facts : margin 9 . base 2 5 . proposed : quote 2 7 . ask : check quote ? =>",
+        "want": "work : quote = calc ( 2 5 + 2 5 * 9 / 1 0 0 ) = 2 7 ; answer ok <eos>",
+        "wrote": "missing cut <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : rebate is quotient of product of listed and cut and 1 0 0 . quote is sum of rebate and quotient of product of rebate and margin and 1 0 0 . facts : cut 3 2 . margin 1 2 . listed 7 . takings 9 8 . proposed : rebate 2 . quote 2 . ask : check quote ? =>",
+        "want": "work : rebate = calc ( 7 * 3 2 / 1 0 0 ) = 2 ; quote = calc ( 2 + 2 * 1 2 / 1 0 0 ) = 2 ; answer ok <eos>",
+        "wrote": "work : rebate = calc ( 7 * 1 2 / 1 0 0 ) = 0 ; quote = calc ( 0 - rebate ) = err ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : rebate is quotient of product of listed and cut and 1 0 0 . quote is sum of rebate and quotient of product of rebate and margin and 1 0 0 . facts : cut 3 2 . margin 1 2 . listed 7 . takings 9 8 . proposed : rebate 1 . quote 1 . ask : check quote ? =>",
+        "want": "work : rebate = calc ( 7 * 3 2 / 1 0 0 ) = 2 ; quote = calc ( 2 + 2 * 1 2 / 1 0 0 ) = 2 ; answer wrong rebate 2 <eos>",
+        "wrote": "work : rebate = calc ( 7 * 1 2 / 1 0 0 ) = 0 ; quote = calc ( 0 - rebate ) = err ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : crew is open shifts plus team minus 1 close over team . pay is hours times wage . overtime is open pay minus limit close times bonus if pay above limit else 0 . facts : opening 2 6 . hours 1 6 . limit 1 7 . wage 9 4 . bonus 3 1 . proposed : pay 1 5 0 4 . overtime 4 6 0 9 7 . ask : check overtime ? =>",
+        "want": "work : pay = calc ( 1 6 * 9 4 ) = 1 5 0 4 ; overtime = calc ( ( 1 5 0 4 - 1 7 ) * 3 1 if 1 5 0 4 > 1 7 else 0 ) = 4 6 0 9 7 ; answer ok <eos>",
+        "wrote": "work : crew = calc ( ( 3 1 * 1 6 ) / 1 6 ) = 3 1 ; overtime = calc ( 3 1 6 - 3 1 6 - 3 1 ; answer ok <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : pay is hours times wage . overtime is open pay minus limit close times bonus if pay above limit else 0 . crew is open shifts plus team minus 1 close over team . facts : wage 2 5 . bonus 1 8 . limit 9 0 . hours 4 1 . proposed : pay 1 0 2 5 . overtime 1 6 8 3 0 . ask : check overtime ? =>",
+        "want": "work : pay = calc ( 4 1 * 2 5 ) = 1 0 2 5 ; overtime = calc ( ( 1 0 2 5 - 9 0 ) * 1 8 if 1 0 2 5 > 9 0 else 0 ) = 1 6 8 3 0 ; answer ok <eos>",
+        "wrote": "work : pay = calc ( 9 0 * 1 8 ) = 1 6 2 0 ; overtime = calc ( 1 6 * calc ( 1 8 0 ) = 1 8 0 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : rebate is quotient of product of listed and cut and 1 0 0 . quote is sum of rebate and quotient of product of rebate and margin and 1 0 0 . facts : fee 8 6 . split 7 . margin 4 7 . cut 9 . listed 8 4 . proposed : rebate 7 . quote 1 0 . ask : check quote ? =>",
+        "want": "work : rebate = calc ( 8 4 * 9 / 1 0 0 ) = 7 ; quote = calc ( 7 + 7 * 4 7 / 1 0 0 ) = 1 0 ; answer ok <eos>",
+        "wrote": "work : rebate = calc ( 9 * 4 7 / 1 0 0 ) = 4 ; quote = calc ( 4 7 - 4 ) = 4 3 ; answer wrong rebate 4 3 <eos>"
+       },
+       {
+        "prompt": "rules : rebate is quotient of product of listed and cut and 1 0 0 . quote is sum of rebate and quotient of product of rebate and margin and 1 0 0 . facts : fee 8 6 . split 7 . margin 4 7 . cut 9 . listed 8 4 . proposed : rebate 7 . quote 1 7 . ask : check quote ? =>",
+        "want": "work : rebate = calc ( 8 4 * 9 / 1 0 0 ) = 7 ; quote = calc ( 7 + 7 * 4 7 / 1 0 0 ) = 1 0 ; answer wrong quote 1 0 <eos>",
+        "wrote": "work : rebate = calc ( 9 * 4 7 / 1 0 0 ) = 4 ; quote = calc ( 4 7 - 4 ) = 4 3 ; answer wrong rebate 4 3 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : overtime is if worked above limit then product of difference of worked and limit and bonus otherwise 0 . pay is product of overtime and wage . facts : worked 8 6 . brell 6 9 . wage 2 8 . limit 6 3 . bonus 9 0 . proposed : overtime 2 0 7 0 . pay 5 7 9 6 0 . ask : check pay ? =>",
+        "want": "work : overtime = calc ( ( 8 6 - 6 3 ) * 9 0 if 8 6 > 6 3 else 0 ) = 2 0 7 0 ; pay = calc ( 2 0 7 0 * 2 8 ) = 5 7 9 6 0 ; answer ok <eos>",
+        "wrote": "work : overtime = calc ( 6 6 * 9 ) = 5 9 4 ; pay = calc ( 9 4 + 6 - 5 ) = 9 5 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : overtime is if worked above limit then product of difference of worked and limit and bonus otherwise 0 . pay is product of overtime and wage . facts : worked 8 6 . brell 6 9 . wage 2 8 . limit 6 3 . bonus 9 0 . proposed : overtime 2 0 7 0 . pay 5 7 9 5 7 . ask : check pay ? =>",
+        "want": "work : overtime = calc ( ( 8 6 - 6 3 ) * 9 0 if 8 6 > 6 3 else 0 ) = 2 0 7 0 ; pay = calc ( 2 0 7 0 * 2 8 ) = 5 7 9 6 0 ; answer wrong pay 5 7 9 6 0 <eos>",
+        "wrote": "work : overtime = calc ( 6 9 * 6 ) = 4 1 4 ; pay = calc ( 4 1 + 4 - 4 6 ) = - 1 ; answer wrong overtime 4 1 4 <eos>"
+       },
+       {
+        "prompt": "rules : quote is sum of base and quotient of product of base and margin and 1 0 0 . facts : base 5 3 . margin 1 6 . proposed : quote 6 1 . ask : check quote ? =>",
+        "want": "work : quote = calc ( 5 3 + 5 3 * 1 6 / 1 0 0 ) = 6 1 ; answer ok <eos>",
+        "wrote": "work : quote = calc ( 5 3 * 1 6 / 1 0 0 ) = 8 ; answer wrong quote 8 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : crew is quotient of difference of sum of shifts and team and 1 and team . overtime is if crew above limit then product of difference of crew and limit and bonus otherwise 0 . pay is product of hours and wage . facts : bonus 7 2 . limit 7 3 . cost 4 7 . team 9 . shifts 7 . proposed : crew 1 . overtime 0 . ask : check overtime ? =>",
+        "want": "work : crew = calc ( ( 7 + 9 - 1 ) / 9 ) = 1 ; overtime = calc ( ( 1 - 7 3 ) * 7 2 if 1 > 7 3 else 0 ) = 0 ; answer ok <eos>",
+        "wrote": "work : overtime = calc ( ( 7 2 + 7 - 1 ) / 7 ) = 1 1 ; answer wrong crew 1 1 1 <eos>"
+       },
+       {
+        "prompt": "rules : crew is quotient of difference of sum of shifts and team and 1 and team . overtime is if crew above limit then product of difference of crew and limit and bonus otherwise 0 . pay is product of hours and wage . facts : bonus 7 2 . limit 7 3 . cost 4 7 . team 9 . shifts 7 . proposed : crew 1 . overtime 2 . ask : check overtime ? =>",
+        "want": "work : crew = calc ( ( 7 + 9 - 1 ) / 9 ) = 1 ; overtime = calc ( ( 1 - 7 3 ) * 7 2 if 1 > 7 3 else 0 ) = 0 ; answer wrong overtime 0 <eos>",
+        "wrote": "work : overtime = calc ( ( 7 2 + 7 - 1 ) / 7 ) = 1 1 ; answer wrong crew 1 1 1 <eos>"
+       },
+       {
+        "prompt": "rules : overtime is open worked minus limit close times bonus if worked above limit else 0 . crew is open shifts plus team minus 1 close over team . facts : worked 2 4 . rebate 5 . bonus 9 4 . limit 2 3 . charge 4 . proposed : overtime 9 4 . ask : check overtime ? =>",
+        "want": "work : overtime = calc ( ( 2 4 - 2 3 ) * 9 4 if 2 4 > 2 3 else 0 ) = 9 4 ; answer ok <eos>",
+        "wrote": "work : overtime = calc ( 2 4 * 5 / 1 0 0 ) = 1 ; overtime = calc ( 1 - 1 ) = 0 ; answer ok <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : rebate is quote times cut over 1 0 0 . quote is base plus base times margin over 1 0 0 . order is each times count . facts : base 4 3 . margin 4 6 . cut 3 1 . hours 4 . proposed : quote 6 2 . rebate 1 9 . ask : check rebate ? =>",
+        "want": "work : quote = calc ( 4 3 + 4 3 * 4 6 / 1 0 0 ) = 6 2 ; rebate = calc ( 6 2 * 3 1 / 1 0 0 ) = 1 9 ; answer ok <eos>",
+        "wrote": "work : rebate = calc ( 4 3 * 4 6 / 1 0 0 ) = 1 9 ; rebate = calc ( 1 9 - 4 6 ) = - 2 7 ; answer wrong rebate - 2 7 <eos>"
+       },
+       {
+        "prompt": "rules : rebate is quote times cut over 1 0 0 . quote is base plus base times margin over 1 0 0 . order is each times count . facts : base 4 3 . margin 4 6 . cut 3 1 . hours 4 . proposed : quote 6 2 . rebate 1 5 . ask : check rebate ? =>",
+        "want": "work : quote = calc ( 4 3 + 4 3 * 4 6 / 1 0 0 ) = 6 2 ; rebate = calc ( 6 2 * 3 1 / 1 0 0 ) = 1 9 ; answer wrong rebate 1 9 <eos>",
+        "wrote": "work : rebate = calc ( 4 3 * 4 6 / 1 0 0 ) = 1 9 ; rebate = calc ( 1 9 - 4 6 ) = - 2 7 ; answer wrong rebate - 2 7 <eos>"
+       },
+       {
+        "prompt": "rules : pay is product of overtime and wage . overtime is if worked above limit then product of difference of worked and limit and bonus otherwise 0 . facts : bonus 1 8 . limit 5 . worked 8 0 . wage 1 2 . desks 1 7 . proposed : overtime 1 3 5 0 . pay 1 6 2 0 0 . ask : check pay ? =>",
+        "want": "work : overtime = calc ( ( 8 0 - 5 ) * 1 8 if 8 0 > 5 else 0 ) = 1 3 5 0 ; pay = calc ( 1 3 5 0 * 1 2 ) = 1 6 2 0 0 ; answer ok <eos>",
+        "wrote": "work : pay = calc ( 5 7 * 1 7 ) = 9 6 9 ; pay = calc ( 9 6 9 + 1 2 - 1 2 ) = 9 6 9 ; answer ok <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "declined": 5,
+      "malformed": 49,
+      "operand": 6,
+      "shape": 26,
+      "step_count": 17,
+      "step_name": 21
+     },
+     "n": 124,
+     "subs": {
+      "operand:fact_value": 3,
+      "operand:invented": 3,
+      "shape:training_shape": 26,
+      "step_count:1 for 2": 7,
+      "step_count:2 for 1": 10,
+      "step_name:prompt_name": 21
+     }
+    },
+    "solve|known_shapes": {
+     "examples": {
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : order is product of each and count . rebate is quotient of product of listed and cut and 1 0 0 . facts : each 7 7 . count 4 6 . ask : order ? =>",
+        "want": "work : order = calc ( 7 7 * 4 6 ) = 3 5 4 2 ; answer 3 5 4 2 <eos>",
+        "wrote": "missing listed <eos>"
+       },
+       {
+        "prompt": "rules : pay is hours times wage . facts : vorp 6 0 . hours 4 4 . wage 3 3 . ask : pay ? =>",
+        "want": "work : pay = calc ( 4 4 * 3 3 ) = 1 4 5 2 ; answer 1 4 5 2 <eos>",
+        "wrote": "missing hours <eos>"
+       },
+       {
+        "prompt": "rules : crew is quotient of difference of sum of shifts and team and 1 and team . pay is product of hours and wage . facts : wage 4 9 . hours 7 0 . ask : pay ? =>",
+        "want": "work : pay = calc ( 7 0 * 4 9 ) = 3 4 3 0 ; answer 3 4 3 0 <eos>",
+        "wrote": "missing hours <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : rebate is listed times cut over 1 0 0 . order is rebate times count . quote is base plus base times margin over 1 0 0 . facts : cut 3 4 . listed 6 0 . count 6 7 . lease 2 9 . ask : order ? =>",
+        "want": "work : rebate = calc ( 6 0 * 3 4 / 1 0 0 ) = 2 0 ; order = calc ( 2 0 * 6 7 ) = 1 3 4 0 ; answer 1 3 4 0 <eos>",
+        "wrote": "work : rebate = calc ( 6 7 + 6 7 - 6 7 ) = 6 7 ; order 6 ; order 6 ; answer 6 7 <eos>"
+       },
+       {
+        "prompt": "rules : quote is sum of base and quotient of product of base and margin and 1 0 0 . order is product of each and count . rebate is quotient of product of order and cut and 1 0 0 . facts : cut 1 . expenses 6 9 . rate 9 5 . each 8 3 . count 3 7 . ask : rebate ? =>",
+        "want": "work : order = calc ( 8 3 * 3 7 ) = 3 0 7 1 ; rebate = calc ( 3 0 7 1 * 1 / 1 0 0 ) = 3 0 ; answer 3 0 <eos>",
+        "wrote": "work and rebate = calc ( 6 9 + 9 5 - 1 ) = 1 6 3 ; rebate = calc ( 1 6 3 * 1 0 / 1 0 0 ) = 1 6 ; answer 1 <eos>"
+       },
+       {
+        "prompt": "rules : quote is sum of base and quotient of product of base and margin and 1 0 0 . rebate is quotient of product of listed and cut and 1 0 0 . facts : skad 4 3 . reorder 5 6 . listed 9 8 . cut 3 6 . ask : rebate ? =>",
+        "want": "work : rebate = calc ( 9 8 * 3 6 / 1 0 0 ) = 3 5 ; answer 3 5 <eos>",
+        "wrote": "work and 4 = calc ( 5 6 * 1 / 1 0 0 ) = 0 ; rebate = calc ( 0 + 9 8 - 1 ) = 9 7 ; answer 9 7 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : crew is quotient of difference of sum of pay and team and 1 and team . pay is product of hours and wage . facts : trosk 4 8 . blen 9 2 . wage 3 2 . team 8 . hours 4 4 . ask : crew ? =>",
+        "want": "work : pay = calc ( 4 4 * 3 2 ) = 1 4 0 8 ; crew = calc ( ( 1 4 0 8 + 8 - 1 ) / 8 ) = 1 7 6 ; answer 1 7 6 <eos>",
+        "wrote": "work : pay = calc ( 4 4 * 4 8 ) = 2 1 1 2 ; crew = calc ( ( 2 1 2 + 8 - 1 ) / 8 ) = 2 7 ; answer 2 7 <eos>"
+       },
+       {
+        "prompt": "rules : pay is product of hours and wage . overtime is if worked above limit then product of difference of worked and limit and bonus otherwise 0 . crew is quotient of difference of sum of pay and team and 1 and team . facts : wage 5 5 . hours 4 7 . quon 1 6 . team 9 . ask : crew ? =>",
+        "want": "work : pay = calc ( 4 7 * 5 5 ) = 2 5 8 5 ; crew = calc ( ( 2 5 8 5 + 9 - 1 ) / 9 ) = 2 8 8 ; answer 2 8 8 <eos>",
+        "wrote": "work : pay = calc ( 4 7 * 9 ) = 4 2 3 ; crew = calc ( 4 7 + 4 - 1 ) = 5 0 ; answer 5 0 <eos>"
+       },
+       {
+        "prompt": "rules : rebate is listed times cut over 1 0 0 . facts : listed 2 0 . cut 6 . ask : rebate ? =>",
+        "want": "work : rebate = calc ( 2 0 * 6 / 1 0 0 ) = 1 ; answer 1 <eos>",
+        "wrote": "work : rebate = calc ( 6 * 2 0 / 1 0 0 ) = 1 ; answer 1 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : order is product of each and count . rebate is quotient of product of order and cut and 1 0 0 . quote is sum of base and quotient of product of base and margin and 1 0 0 . facts : cut 4 0 . count 2 3 . each 6 3 . ask : rebate ? =>",
+        "want": "work : order = calc ( 6 3 * 2 3 ) = 1 4 4 9 ; rebate = calc ( 1 4 4 9 * 4 0 / 1 0 0 ) = 5 7 9 ; answer 5 7 9 <eos>",
+        "wrote": "work : order = calc ( 6 3 * 2 3 / 1 0 0 ) = 1 4 ; rebate = calc ( 1 4 - 6 3 ) = - 4 9 ; answer - 4 9 <eos>"
+       },
+       {
+        "prompt": "rules : crew is open pay plus team minus 1 close over team . pay is hours times wage . overtime is open worked minus limit close times bonus if worked above limit else 0 . facts : calls 5 4 . hours 1 2 . team 1 4 . wage 3 9 . dask 7 4 . ask : crew ? =>",
+        "want": "work : pay = calc ( 1 2 * 3 9 ) = 4 6 8 ; crew = calc ( ( 4 6 8 + 1 4 - 1 ) / 1 4 ) = 3 4 ; answer 3 4 <eos>",
+        "wrote": "work : pay = calc ( ( 1 2 * 3 9 ) / 3 ) = 1 5 6 ; crew = calc ( 5 6 - 1 5 6 if 1 5 6 < 5 4 else 0 ) = 0 ; answer 1 5 <eos>"
+       },
+       {
+        "prompt": "rules : rebate is listed times cut over 1 0 0 . facts : profit 1 0 . cost 8 . cut 1 9 . listed 4 9 . ask : rebate ? =>",
+        "want": "work : rebate = calc ( 4 9 * 1 9 / 1 0 0 ) = 9 ; answer 9 <eos>",
+        "wrote": "work : rebate = calc ( 8 * 1 0 ) = 8 0 ; answer 8 0 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : quote is base plus base times margin over 1 0 0 . rebate is listed times cut over 1 0 0 . facts : cut 3 7 . costs 8 6 . gorv 2 0 . listed 5 4 . ask : rebate ? =>",
+        "want": "work : rebate = calc ( 5 4 * 3 7 / 1 0 0 ) = 1 9 ; answer 1 9 <eos>",
+        "wrote": "work : quote = calc ( 5 4 * 2 0 / 1 0 0 ) = 1 0 ; rebate = calc ( 1 0 - 3 7 ) = - 2 7 ; answer - 2 7 <eos>"
+       },
+       {
+        "prompt": "rules : crew is quotient of difference of sum of shifts and team and 1 and team . overtime is if worked above limit then product of difference of worked and limit and bonus otherwise 0 . facts : trosk 5 8 . shifts 5 7 . team 7 . ask : crew ? =>",
+        "want": "work : crew = calc ( ( 5 7 + 7 - 1 ) / 7 ) = 9 ; answer 9 <eos>",
+        "wrote": "work : crew = calc ( ( 7 + 5 7 - 1 ) / 5 ) = 1 2 ; crew = calc ( 5 7 - 1 2 if 1 2 < 5 7 else 0 ) = 4 5 ; answer 4 5 <eos>"
+       },
+       {
+        "prompt": "rules : quote is sum of base and quotient of product of base and margin and 1 0 0 . order is product of each and count . facts : each 5 1 . tulm 3 2 . count 1 6 . rebate 4 4 . ask : order ? =>",
+        "want": "work : order = calc ( 5 1 * 1 6 ) = 8 1 6 ; answer 8 1 6 <eos>",
+        "wrote": "work : quote = calc ( 5 1 + 5 1 - 3 2 ) = 7 0 ; order = calc ( 7 0 * 1 6 / 1 0 0 ) = 1 1 ; answer 1 1 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : rebate is order times cut over 1 0 0 . order is each times count . facts : split 6 3 . count 4 4 . cut 3 3 . overtime 1 6 . each 3 3 . ask : rebate ? =>",
+        "want": "work : order = calc ( 3 3 * 4 4 ) = 1 4 5 2 ; rebate = calc ( 1 4 5 2 * 3 3 / 1 0 0 ) = 4 7 9 ; answer 4 7 9 <eos>",
+        "wrote": "work : rebate = calc ( 1 6 + 4 4 - 3 3 ) = 2 7 ; rebate = calc ( 2 7 * 4 4 / 1 0 0 ) = 1 1 ; answer 1 1 <eos>"
+       },
+       {
+        "prompt": "rules : order is each times count . rebate is order times cut over 1 0 0 . facts : split 3 3 . each 2 1 . cut 2 0 . count 3 5 . ask : rebate ? =>",
+        "want": "work : order = calc ( 2 1 * 3 5 ) = 7 3 5 ; rebate = calc ( 7 3 5 * 2 0 / 1 0 0 ) = 1 4 7 ; answer 1 4 7 <eos>",
+        "wrote": "work : rebate = calc ( 2 0 * 3 5 / 1 0 0 ) = 7 ; rebate = calc ( 7 - 3 5 ) = - 2 8 ; answer - 2 8 <eos>"
+       },
+       {
+        "prompt": "rules : quote is base plus base times margin over 1 0 0 . rebate is order times cut over 1 0 0 . order is each times count . facts : cut 1 2 . count 6 6 . each 7 7 . ask : rebate ? =>",
+        "want": "work : order = calc ( 7 7 * 6 6 ) = 5 0 8 2 ; rebate = calc ( 5 0 8 2 * 1 2 / 1 0 0 ) = 6 0 9 ; answer 6 0 9 <eos>",
+        "wrote": "work : quote = calc ( 1 2 * 1 2 / 1 0 0 ) = 1 ; rebate = calc ( 1 - 7 7 ) = - 7 6 ; answer - 7 6 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "correct": 11,
+      "declined": 15,
+      "malformed": 21,
+      "operand": 37,
+      "shape": 9,
+      "step_count": 25,
+      "step_name": 32
+     },
+     "n": 150,
+     "subs": {
+      "operand:fact_value": 35,
+      "operand:invented": 2,
+      "shape:other_shape": 1,
+      "shape:training_shape": 8,
+      "step_count:1 for 2": 4,
+      "step_count:2 for 1": 21,
+      "step_name:prompt_name": 32
+     }
+    },
+    "solve|new_shape": {
+     "examples": {
+      "declined": [
+       {
+        "prompt": "rules : rebate is listed times cut over 1 0 0 . quote is base plus base times margin over 1 0 0 . facts : margin 8 . base 5 4 . ask : quote ? =>",
+        "want": "work : quote = calc ( 5 4 + 5 4 * 8 / 1 0 0 ) = 5 8 ; answer 5 8 <eos>",
+        "wrote": "missing margin <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : pay is product of hours and wage . crew is quotient of difference of sum of shifts and team and 1 and team . overtime is if pay above limit then product of difference of pay and limit and bonus otherwise 0 . facts : boxes 7 4 . bonus 1 3 . hours 7 2 . wage 8 6 . limit 5 8 . ask : overtime ? =>",
+        "want": "work : pay = calc ( 7 2 * 8 6 ) = 6 1 9 2 ; overtime = calc ( ( 6 1 9 2 - 5 8 ) * 1 3 if 6 1 9 2 > 5 8 else 0 ) = 7 9 7 4 2 ; answer 7 9 7 4 2 <eos>",
+        "wrote": "work : pay = calc ( 1 3 * 1 3 ) = 1 6 9 ; overtime = calc ( ( 1 6 9 + 5 - 1 ) / 5 ; answer 1 6 9 <eos>"
+       },
+       {
+        "prompt": "rules : overtime is open worked minus limit close times bonus if worked above limit else 0 . pay is overtime times wage . facts : wage 4 8 . limit 6 5 . each 1 3 . bonus 6 . worked 4 6 . ask : pay ? =>",
+        "want": "work : overtime = calc ( ( 4 6 - 6 5 ) * 6 if 4 6 > 6 5 else 0 ) = 0 ; pay = calc ( 0 * 4 8 ) = 0 ; answer 0 <eos>",
+        "wrote": "work if overtime < < < overtime else 0 ) / 1 0 ; pay = calc ( 0 - 1 3 ) = - 1 3 ; answer - 1 3 <eos>"
+       },
+       {
+        "prompt": "rules : pay is overtime times wage . overtime is open worked minus limit close times bonus if worked above limit else 0 . facts : wage 3 6 . limit 9 2 . bonus 8 . worked 2 8 . ask : pay ? =>",
+        "want": "work : overtime = calc ( ( 2 8 - 9 2 ) * 8 if 2 8 > 9 2 else 0 ) = 0 ; pay = calc ( 0 * 3 6 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : overtime = calc ( 9 2 * 2 8 ) = 2 5 7 6 ; pay = calc ( ( 2 5 7 6 + 2 - * 2 ) / 2 ) = err 2 ; answer 0 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : rebate is listed times cut over 1 0 0 . quote is rebate plus rebate times margin over 1 0 0 . order is each times count . facts : cut 1 7 . margin 6 . listed 8 4 . units 3 . costs 6 0 . ask : quote ? =>",
+        "want": "work : rebate = calc ( 8 4 * 1 7 / 1 0 0 ) = 1 4 ; quote = calc ( 1 4 + 1 4 * 6 / 1 0 0 ) = 1 4 ; answer 1 4 <eos>",
+        "wrote": "work : rebate = calc ( 6 0 * 3 / 1 0 0 ) = 1 ; quote = calc ( 1 + 6 0 - 8 4 ) = - 2 3 ; answer - 2 3 <eos>"
+       },
+       {
+        "prompt": "rules : crew is open shifts plus team minus 1 close over team . overtime is open crew minus limit close times bonus if crew above limit else 0 . facts : limit 9 . shifts 2 5 . bonus 3 4 . team 9 . nolt 9 9 . ask : overtime ? =>",
+        "want": "work : crew = calc ( ( 2 5 + 9 - 1 ) / 9 ) = 3 ; overtime = calc ( ( 3 - 9 ) * 3 4 if 3 > 9 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : crew = calc ( ( 9 9 + 9 - 1 ) / 9 ) = 1 1 ; overtime = calc ( 3 4 - 1 1 if 1 1 < 3 4 else 0 ) = 2 3 ; answer 2 3 <eos>"
+       },
+       {
+        "prompt": "rules : pay is product of hours and wage . overtime is if pay above limit then product of difference of pay and limit and bonus otherwise 0 . facts : lease 5 3 . limit 8 5 . worked 1 0 . bonus 8 6 . wage 5 0 . hours 8 3 . ask : overtime ? =>",
+        "want": "work : pay = calc ( 8 3 * 5 0 ) = 4 1 5 0 ; overtime = calc ( ( 4 1 5 0 - 8 5 ) * 8 6 if 4 1 5 0 > 8 5 else 0 ) = 3 4 9 5 9 0 ; answer 3 4 9 5 9 0 <eos>",
+        "wrote": "work : pay = calc ( 8 3 * 8 ) = 6 6 4 ; overtime = calc ( 6 6 + 5 - 1 ) = 7 0 ; answer 7 0 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : order is each times count . quote is base plus base times margin over 1 0 0 . facts : base 6 8 . margin 4 7 . ask : quote ? =>",
+        "want": "work : quote = calc ( 6 8 + 6 8 * 4 7 / 1 0 0 ) = 9 9 ; answer 9 9 <eos>",
+        "wrote": "work : quote = calc ( 6 8 * 4 7 / 1 0 0 ) = 3 1 ; answer 3 1 <eos>"
+       },
+       {
+        "prompt": "rules : order is quote times count . quote is base plus base times margin over 1 0 0 . facts : count 3 9 . base 1 2 . margin 3 4 . crew 1 7 . trosk 4 4 . ask : order ? =>",
+        "want": "work : quote = calc ( 1 2 + 1 2 * 3 4 / 1 0 0 ) = 1 6 ; order = calc ( 1 6 * 3 9 ) = 6 2 4 ; answer 6 2 4 <eos>",
+        "wrote": "work : quote = calc ( 3 4 * 1 7 / 1 0 0 ) = 5 ; order = calc ( 5 + 4 4 - 1 2 ) = 3 7 ; answer 3 7 <eos>"
+       },
+       {
+        "prompt": "rules : quote is sum of base and quotient of product of base and margin and 1 0 0 . facts : margin 3 5 . base 4 8 . ask : quote ? =>",
+        "want": "work : quote = calc ( 4 8 + 4 8 * 3 5 / 1 0 0 ) = 6 4 ; answer 6 4 <eos>",
+        "wrote": "work : quote = calc ( 3 5 * 4 8 / 1 0 0 ) = 1 6 ; answer 1 6 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : pay is hours times wage . overtime is open worked minus limit close times bonus if worked above limit else 0 . facts : vorp 3 7 . bonus 1 6 . limit 3 9 . worked 3 5 . keep 1 9 . ask : overtime ? =>",
+        "want": "work : overtime = calc ( ( 3 5 - 3 9 ) * 1 6 if 3 5 > 3 9 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : overtime = calc ( 3 9 * 1 6 ) = 6 2 4 ; overtime = calc ( ( 6 2 4 + 1 6 - 1 ) / 1 6 ) = 3 9 ; answer 3 9 <eos>"
+       },
+       {
+        "prompt": "rules : pay is product of hours and wage . overtime is if worked above limit then product of difference of worked and limit and bonus otherwise 0 . facts : limit 5 0 . worked 5 5 . bonus 3 3 . ask : overtime ? =>",
+        "want": "work : overtime = calc ( ( 5 5 - 5 0 ) * 3 3 if 5 5 > 5 0 else 0 ) = 1 6 5 ; answer 1 6 5 <eos>",
+        "wrote": "work : pay = calc ( 5 0 * 3 3 ) = 1 6 5 0 ; overtime = calc ( 1 6 5 0 + 5 - 1 ) = 1 6 5 4 ; answer 1 6 5 4 <eos>"
+       },
+       {
+        "prompt": "rules : order is each times count . quote is base plus base times margin over 1 0 0 . facts : rooms 3 8 . base 2 8 . lease 8 . margin 4 5 . ask : quote ? =>",
+        "want": "work : quote = calc ( 2 8 + 2 8 * 4 5 / 1 0 0 ) = 4 0 ; answer 4 0 <eos>",
+        "wrote": "work : quote = calc ( 2 8 * 3 8 / 1 0 0 ) = 1 0 ; quote = calc ( 1 0 + 8 - 4 5 ) = - 2 7 ; answer - 2 7 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : order is each times count . quote is order plus order times margin over 1 0 0 . facts : margin 2 . base 2 5 . limit 8 1 . count 7 5 . each 7 4 . ask : quote ? =>",
+        "want": "work : order = calc ( 7 4 * 7 5 ) = 5 5 5 0 ; quote = calc ( 5 5 5 0 + 5 5 5 0 * 2 / 1 0 0 ) = 5 6 6 1 ; answer 5 6 6 1 <eos>",
+        "wrote": "work : quote = calc ( 2 + 2 - 7 4 ) = - 7 0 ; quote = calc ( - 7 0 * 2 / 1 0 0 ) = - 2 ; answer - 2 <eos>"
+       },
+       {
+        "prompt": "rules : order is each times count . quote is base plus base times margin over 1 0 0 . rebate is quote times cut over 1 0 0 . facts : calls 7 4 . base 1 9 . yast 4 6 . margin 3 2 . cut 3 2 . ask : rebate ? =>",
+        "want": "work : quote = calc ( 1 9 + 1 9 * 3 2 / 1 0 0 ) = 2 5 ; rebate = calc ( 2 5 * 3 2 / 1 0 0 ) = 8 ; answer 8 <eos>",
+        "wrote": "work : order = calc ( 7 + 4 6 - 1 9 ) = 3 4 ; rebate = calc ( 3 4 * 3 2 / 1 0 0 ) = 1 0 ; answer 1 0 <eos>"
+       },
+       {
+        "prompt": "rules : order is each times count . quote is base plus base times margin over 1 0 0 . rebate is quote times cut over 1 0 0 . facts : margin 1 6 . vorp 8 3 . units 7 3 . cut 1 9 . base 2 4 . ask : rebate ? =>",
+        "want": "work : quote = calc ( 2 4 + 2 4 * 1 6 / 1 0 0 ) = 2 7 ; rebate = calc ( 2 7 * 1 9 / 1 0 0 ) = 5 ; answer 5 <eos>",
+        "wrote": "work : order = calc ( 7 3 + 1 6 - 2 4 ) = 6 5 ; rebate = calc ( 6 5 * 1 / 1 0 0 ) = 0 ; answer 0 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "declined": 1,
+      "malformed": 41,
+      "operand": 6,
+      "shape": 39,
+      "step_count": 23,
+      "step_name": 53
+     },
+     "n": 163,
+     "subs": {
+      "operand:fact_value": 3,
+      "operand:invented": 3,
+      "shape:other_shape": 6,
+      "shape:training_shape": 33,
+      "step_count:1 for 2": 5,
+      "step_count:2 for 1": 18,
+      "step_name:prompt_name": 53
+     }
+    }
+   },
+   "score_reproduced": 11.0
+  },
+  "train_random": {
+   "rows": {
+    "solve|known_shapes": {
+     "examples": {
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . nug is difference of sum of peru and fise and piv . facts : rate 2 5 . sales 7 6 . ask : vat ? =>",
+        "want": "work : vat = calc ( 7 6 * 2 5 / 1 0 0 ) = 1 9 ; answer 1 9 <eos>",
+        "wrote": "missing sales <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if stock below goal then difference of goal and stock otherwise 0 . pok is product of fona and zelo . facts : stock 4 3 . goal 1 7 . ask : reorder ? =>",
+        "want": "work : reorder = calc ( 1 7 - 4 3 if 4 3 < 1 7 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "missing fona <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if stock below goal then difference of goal and stock otherwise 0 . vota is product of malo and beta . facts : stock 6 6 . goal 6 9 . ask : reorder ? =>",
+        "want": "work : reorder = calc ( 6 9 - 6 6 if 6 6 < 6 9 else 0 ) = 3 ; answer 3 <eos>",
+        "wrote": "missing goal <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . cost is reorder times price . facts : stock 9 9 . price 3 5 . bire 4 2 . goal 1 7 . donu 9 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 1 7 - 9 9 if 9 9 < 1 7 else 0 ) = 0 ; cost = calc ( 0 * 3 5 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : reorder = calc ( 1 7 * 4 2 ) = 7 1 4 ; cost = calc ( ( 7 1 - 7 1 4 if 7 1 4 < 7 cost else 0 ) / cost 7 ; answer 0 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : reorder is if stock below goal then difference of goal and stock otherwise 0 . banu is product of gapi and fir . facts : goal 4 8 . stock 1 2 . roko 7 4 . ask : reorder ? =>",
+        "want": "work : reorder = calc ( 4 8 - 1 2 if 1 2 < 4 8 else 0 ) = 3 6 ; answer 3 6 <eos>",
+        "wrote": "work : reorder = calc ( 7 4 - 1 2 if 1 2 < 7 4 else 0 ) = 6 2 ; answer 6 2 <eos>"
+       },
+       {
+        "prompt": "rules : trips is open cost plus load minus 1 close over load . cost is units times price . facts : price 6 7 . units 1 0 . load 1 4 . ask : trips ? =>",
+        "want": "work : cost = calc ( 1 0 * 6 7 ) = 6 7 0 ; trips = calc ( ( 6 7 0 + 1 4 - 1 ) / 1 4 ) = 4 8 ; answer 4 8 <eos>",
+        "wrote": "work : cost = calc ( 6 7 * 1 4 ) = 9 3 8 ; trips = calc ( ( 9 3 8 + 1 0 - 1 ) / 1 0 ) = 9 4 ; answer 9 4 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . cost is reorder times price . facts : price 8 8 . mani 2 7 . goal 7 5 . stock 1 1 . tiba 2 8 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 7 5 - 1 1 if 1 1 < 7 5 else 0 ) = 6 4 ; cost = calc ( 6 4 * 8 8 ) = 5 6 3 2 ; answer 5 6 3 2 <eos>",
+        "wrote": "work : reorder = calc ( 7 5 - 2 8 if 2 8 < 7 5 else 0 ) = 4 7 ; cost = calc ( 4 7 * 8 8 ) = 4 1 3 6 ; answer 4 1 3 6 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : cost is units times price . reorder is goal minus cost if cost below goal else 0 . facts : units 8 3 . goal 7 3 . price 6 0 . ask : reorder ? =>",
+        "want": "work : cost = calc ( 8 3 * 6 0 ) = 4 9 8 0 ; reorder = calc ( 7 3 - 4 9 8 0 if 4 9 8 0 < 7 3 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : cost = calc ( 8 3 - 6 0 if 6 0 < 8 3 else 0 ) = 2 3 ; reorder = calc ( 2 3 * 6 0 ) = 1 3 8 0 ; answer 1 3 8 0 <eos>"
+       },
+       {
+        "prompt": "rules : vat is balance times rate over 1 0 0 . balance is opening plus income minus expenses . facts : rate 1 5 . expenses 5 5 . opening 8 9 . income 4 2 . ask : vat ? =>",
+        "want": "work : balance = calc ( 8 9 + 4 2 - 5 5 ) = 7 6 ; vat = calc ( 7 6 * 1 5 / 1 0 0 ) = 1 1 ; answer 1 1 <eos>",
+        "wrote": "work : balance = calc ( 8 9 * 5 5 / 1 0 0 ) = 4 8 ; vat = calc ( 4 8 + 4 2 - 1 5 ) = 7 5 ; answer 7 5 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if stock below goal then difference of goal and stock otherwise 0 . cost is product of reorder and price . facts : fok 9 4 . stock 8 . zegi 3 9 . price 3 0 . goal 5 0 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 5 0 - 8 if 8 < 5 0 else 0 ) = 4 2 ; cost = calc ( 4 2 * 3 0 ) = 1 2 6 0 ; answer 1 2 6 0 <eos>",
+        "wrote": "work : reorder = calc ( 5 0 * 3 9 ) = 1 9 5 0 ; cost = calc ( 9 4 - 1 9 if 1 9 5 0 < 9 4 else 0 ) = 0 ; answer 0 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : vat is quotient of product of balance and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : income 7 3 . opening 9 2 . sira 6 4 . rate 4 2 . expenses 7 9 . ask : vat ? =>",
+        "want": "work : balance = calc ( 9 2 + 7 3 - 7 9 ) = 8 6 ; vat = calc ( 8 6 * 4 2 / 1 0 0 ) = 3 6 ; answer 3 6 <eos>",
+        "wrote": "work : balance = calc ( 9 2 + 7 3 - 7 9 ) = 8 6 ; answer 8 6 <eos>"
+       },
+       {
+        "prompt": "rules : lofa is product of zegi and mor . reorder is if stock below goal then difference of goal and stock otherwise 0 . facts : stock 6 . goal 6 4 . gigi 7 3 . tato 5 8 . ask : reorder ? =>",
+        "want": "work : reorder = calc ( 6 4 - 6 if 6 < 6 4 else 0 ) = 5 8 ; answer 5 8 <eos>",
+        "wrote": "work : reorder = calc ( 6 4 - 6 if 6 < 6 4 else 0 ) = 5 8 ; reorder = calc ( 5 8 * 7 3 ) = 4 2 3 4 ; answer 4 2 3 4 2 <eos>"
+       },
+       {
+        "prompt": "rules : nil is quotient of product of dape and give and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : opening 8 8 . expenses 2 4 . pile 2 8 . income 4 6 . ask : balance ? =>",
+        "want": "work : balance = calc ( 8 8 + 4 6 - 2 4 ) = 1 1 0 ; answer 1 1 0 <eos>",
+        "wrote": "work : balance = calc ( 8 8 + 4 6 - 2 4 ) = 1 1 0 ; balance = calc ( 1 1 0 * 2 8 / 1 0 0 ) = 3 0 ; answer 3 0 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "correct": 369,
+      "declined": 6,
+      "malformed": 1,
+      "operand": 27,
+      "shape": 54,
+      "step_count": 17
+     },
+     "n": 474,
+     "subs": {
+      "operand:fact_value": 27,
+      "shape:training_shape": 54,
+      "step_count:1 for 2": 5,
+      "step_count:2 for 1": 12
+     }
+    },
+    "solve|new_shape": {
+     "examples": {
+      "correct": [],
+      "operand": [
+       {
+        "prompt": "rules : balance is profit plus income minus expenses . profit is revenue minus costs . facts : costs 7 6 . income 8 4 . expenses 1 3 . revenue 6 4 . ask : balance ? =>",
+        "want": "work : profit = calc ( 6 4 - 7 6 ) = - 1 2 ; balance = calc ( - 1 2 + 8 4 - 1 3 ) = 5 9 ; answer 5 9 <eos>",
+        "wrote": "work : profit = calc ( 6 4 - 1 3 ) = 5 1 ; balance = calc ( 5 1 + 8 4 - 6 4 ) = 7 1 ; answer 7 1 <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . balance is profit plus income minus expenses . facts : expenses 4 . costs 8 6 . income 7 1 . revenue 1 5 . romu 5 8 . pimo 2 6 . ask : balance ? =>",
+        "want": "work : profit = calc ( 1 5 - 8 6 ) = - 7 1 ; balance = calc ( - 7 1 + 7 1 - 4 ) = - 4 ; answer - 4 <eos>",
+        "wrote": "work : profit = calc ( 1 5 - 2 6 ) = - 1 1 ; balance = calc ( - 1 + 7 1 - 5 8 ) = 1 2 ; answer 1 2 <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . balance is profit plus income minus expenses . facts : revenue 2 8 . costs 5 4 . expenses 3 4 . kag 6 1 . income 4 9 . ask : balance ? =>",
+        "want": "work : profit = calc ( 2 8 - 5 4 ) = - 2 6 ; balance = calc ( - 2 6 + 4 9 - 3 4 ) = - 1 1 ; answer - 1 1 <eos>",
+        "wrote": "work : profit = calc ( 2 8 - 4 9 ) = - 2 1 ; balance = calc ( - 2 1 + 5 4 - 5 4 ) = - 2 1 ; answer - 2 1 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of balance and rate and 1 0 0 . facts : gof 4 5 . sibe 9 3 . income 5 . opening 2 7 . expenses 9 0 . rate 4 1 . ask : vat ? =>",
+        "want": "work : balance = calc ( 2 7 + 5 - 9 0 ) = - 5 8 ; vat = calc ( - 5 8 * 4 1 / 1 0 0 ) = - 2 4 ; answer - 2 4 <eos>",
+        "wrote": "work : balance = calc ( 2 * 4 1 / 1 0 0 ) = 0 ; vat = calc ( 0 + 5 - 2 7 ) = - 2 2 ; answer - 2 2 <eos>"
+       },
+       {
+        "prompt": "rules : vat is balance times rate over 1 0 0 . balance is opening plus income minus expenses . facts : expenses 8 9 . rate 4 3 . opening 3 7 . income 3 5 . ask : vat ? =>",
+        "want": "work : balance = calc ( 3 7 + 3 5 - 8 9 ) = - 1 7 ; vat = calc ( - 1 7 * 4 3 / 1 0 0 ) = - 8 ; answer - 8 <eos>",
+        "wrote": "work : balance = calc ( 3 7 * 3 5 / 1 0 0 ) = 1 2 ; vat = calc ( 1 2 + 4 3 - 8 9 ) = - 3 4 ; answer - 3 4 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "correct": 20,
+      "operand": 4,
+      "shape": 2
+     },
+     "n": 26,
+     "subs": {
+      "operand:fact_value": 4,
+      "shape:training_shape": 2
+     }
+    }
+   },
+   "score_reproduced": null
+  },
+  "val": {
+   "rows": {
+    "check|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . facts : stock 2 7 . goal 3 3 . proposed : reorder 0 . ask : check reorder ? =>",
+        "want": "work : reorder = calc ( 3 3 - 2 7 if 2 7 < 3 3 else 0 ) = 6 ; answer wrong reorder 6 <eos>",
+        "wrote": "work : reorder = calc ( 3 3 - 2 7 if 2 7 < 3 3 else 0 ) = 6 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . facts : revenue 9 8 . costs 5 0 . wage 3 7 . proposed : profit 4 5 . ask : check profit ? =>",
+        "want": "work : profit = calc ( 9 8 - 5 0 ) = 4 8 ; answer wrong profit 4 8 <eos>",
+        "wrote": "work : profit = calc ( 9 8 - 5 0 ) = 4 8 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of vat and costs . vat is quotient of product of sales and rate and 1 0 0 . facts : costs 9 3 . rate 4 2 . sales 5 7 . proposed : vat 2 3 . profit - 7 0 . ask : check profit ? =>",
+        "want": "work : vat = calc ( 5 7 * 4 2 / 1 0 0 ) = 2 3 ; profit = calc ( 2 3 - 9 3 ) = - 7 0 ; answer ok <eos>",
+        "wrote": "work : vat = calc ( 5 7 * 4 2 / 1 0 0 ) = 2 3 ; profit = calc ( 2 3 - 9 3 ) = - 7 0 ; answer wrong vat - 7 0 <eos>"
+       }
+      ],
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : sales 2 4 . rate 2 0 . proposed : vat 4 . ask : check vat ? =>",
+        "want": "work : vat = calc ( 2 4 * 2 0 / 1 0 0 ) = 4 ; answer ok <eos>",
+        "wrote": "missing income <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : sales 2 4 . rate 2 0 . proposed : vat 1 2 . ask : check vat ? =>",
+        "want": "work : vat = calc ( 2 4 * 2 0 / 1 0 0 ) = 4 ; answer wrong vat 4 <eos>",
+        "wrote": "missing sales <eos>"
+       },
+       {
+        "prompt": "rules : balance is difference of sum of vat and income and expenses . vat is quotient of product of sales and rate and 1 0 0 . facts : rate 1 . expenses 9 . sales 1 0 . income 2 6 . proposed : vat 0 . balance 1 7 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 1 0 * 1 / 1 0 0 ) = 0 ; balance = calc ( 0 + 2 6 - 9 ) = 1 7 ; answer ok <eos>",
+        "wrote": "missing 1 <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : parts 8 . zent 8 1 . rate 2 9 . sales 9 . income 5 1 . expenses 3 3 . proposed : vat 2 . balance 2 0 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 9 * 2 9 / 1 0 0 ) = 2 ; balance = calc ( 2 + 5 1 - 3 3 ) = 2 0 ; answer ok <eos>",
+        "wrote": "work : 0 * 3 3 / 1 0 0 ) / 1 0 0 ) / 1 0 0 ) / 1 0 0 ) / 1 0 0 ) / 1 0 0 ) / 1 0 0 ) 0 0 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if cost below goal then difference of goal and cost otherwise 0 . cost is product of units and price . facts : price 4 5 . units 4 5 . goal 4 2 . proposed : cost 2 0 2 5 . reorder - 4 . ask : check reorder ? =>",
+        "want": "work : cost = calc ( 4 5 * 4 5 ) = 2 0 2 5 ; reorder = calc ( 4 2 - 2 0 2 5 if 2 0 2 5 < 4 2 else 0 ) = 0 ; answer wrong reorder 0 <eos>",
+        "wrote": "work : cost then reorder = calc ( 4 5 * 4 2 ) = 1 8 9 0 ; reorder = calc ( 4 5 - 1 8 9 0 if 1 8 9 0 < 4 5 else 0 ) = 0 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : cost is units times price . trips is open cost plus load minus 1 close over load . facts : price 6 1 . load 1 4 . sales 8 8 . units 9 . shelves 4 5 . proposed : cost 5 4 9 . trips 4 0 . ask : check trips ? =>",
+        "want": "work : cost = calc ( 9 * 6 1 ) = 5 4 9 ; trips = calc ( ( 5 4 9 + 1 4 - 1 ) / 1 4 ) = 4 0 ; answer ok <eos>",
+        "wrote": "work : cost calc ( ( 9 * 8 8 ) / trips ; cost <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : profit is difference of vat and costs . vat is quotient of product of sales and rate and 1 0 0 . facts : sales 9 . costs 8 5 . tills 9 7 . rate 2 4 . proposed : vat 2 . profit - 8 3 . ask : check profit ? =>",
+        "want": "work : vat = calc ( 9 * 2 4 / 1 0 0 ) = 2 ; profit = calc ( 2 - 8 5 ) = - 8 3 ; answer ok <eos>",
+        "wrote": "work : vat = calc ( 8 5 * 2 4 / 1 0 0 ) = 2 0 ; profit = calc ( 2 0 0 - 9 7 ) = 1 0 3 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of vat and costs . vat is quotient of product of sales and rate and 1 0 0 . facts : sales 9 . costs 8 5 . tills 9 7 . rate 2 4 . proposed : vat 2 . profit - 7 6 . ask : check profit ? =>",
+        "want": "work : vat = calc ( 9 * 2 4 / 1 0 0 ) = 2 ; profit = calc ( 2 - 8 5 ) = - 8 3 ; answer wrong profit - 8 3 <eos>",
+        "wrote": "work : vat = calc ( 8 5 * 2 4 / 1 0 0 ) = 2 0 ; profit = calc ( 2 0 - 9 7 ) = - 7 7 ; answer wrong vat 2 0 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : parts 8 . zent 8 1 . rate 2 9 . sales 9 . income 5 1 . expenses 3 3 . proposed : vat 2 . balance 2 9 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 9 * 2 9 / 1 0 0 ) = 2 ; balance = calc ( 2 + 5 1 - 3 3 ) = 2 0 ; answer wrong balance 2 0 <eos>",
+        "wrote": "work : vat = calc ( 8 1 * 3 3 / 1 0 0 ) = 2 6 ; balance = calc ( 2 6 + 5 - 5 1 ) = - 2 0 ; answer ok <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : cost 2 4 . rate 2 5 . expenses 2 . income 9 6 . sales 7 6 . proposed : vat 1 9 . balance 1 1 3 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 7 6 * 2 5 / 1 0 0 ) = 1 9 ; balance = calc ( 1 9 + 9 6 - 2 ) = 1 1 3 ; answer ok <eos>",
+        "wrote": "work : vat = calc ( 2 5 + 2 - 7 6 ) = - 4 9 ; balance = calc ( - 4 9 * 2 4 / 1 0 0 ) = - 1 2 ; answer wrong vat 2 <eos>"
+       },
+       {
+        "prompt": "rules : trips is open cost plus load minus 1 close over load . cost is units times price . facts : load 2 . takings 1 1 . team 6 8 . price 9 0 . units 7 8 . proposed : cost 7 0 2 0 . trips 3 5 0 7 . ask : check trips ? =>",
+        "want": "work : cost = calc ( 7 8 * 9 0 ) = 7 0 2 0 ; trips = calc ( ( 7 0 2 0 + 2 - 1 ) / 2 ) = 3 5 1 0 ; answer wrong trips 3 5 1 0 <eos>",
+        "wrote": "work : cost = calc ( 9 0 - 9 if 9 < 9 0 else 0 ) = 8 1 ; trips = calc ( 8 1 * 1 1 / 1 1 ) = 8 1 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : trips is quotient of difference of sum of boxes and load and 1 and load . reorder is if trips below goal then difference of goal and trips otherwise 0 . facts : vans 6 0 . goal 9 4 . boxes 5 8 . load 1 3 . proposed : trips 5 . reorder 8 9 . ask : check reorder ? =>",
+        "want": "work : trips = calc ( ( 5 8 + 1 3 - 1 ) / 1 3 ) = 5 ; reorder = calc ( 9 4 - 5 if 5 < 9 4 else 0 ) = 8 9 ; answer ok <eos>",
+        "wrote": "work : trips = calc ( ( load + 1 3 - 1 ) / 1 3 ) = 1 ; reorder = calc ( 5 8 - 1 if 1 < 5 8 else 0 ) = 5 7 ; answer ok <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of sales and rate and 1 0 0 . facts : sales 3 . rate 1 0 . nolt 2 2 . proposed : vat - 5 . ask : check vat ? =>",
+        "want": "work : vat = calc ( 3 * 1 0 / 1 0 0 ) = 0 ; answer wrong vat 0 <eos>",
+        "wrote": "work : balance = calc ( 2 2 + 3 - 2 ) = 2 3 ; vat = calc ( 2 3 * 1 0 / 1 0 0 ) = 2 ; answer wrong balance 2 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . cost is units times price . facts : price 7 . fee 7 . units 8 5 . proposed : cost 5 9 5 . ask : check cost ? =>",
+        "want": "work : cost = calc ( 8 5 * 7 ) = 5 9 5 ; answer ok <eos>",
+        "wrote": "work : reorder = calc ( 7 * 8 5 ) = 5 9 5 ; answer wrong cost 5 9 5 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . cost is units times price . facts : price 7 . fee 7 . units 8 5 . proposed : cost 6 0 1 . ask : check cost ? =>",
+        "want": "work : cost = calc ( 8 5 * 7 ) = 5 9 5 ; answer wrong cost 5 9 5 <eos>",
+        "wrote": "work : reorder = calc ( 7 * 8 5 ) = 5 9 5 ; answer wrong cost 5 9 5 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is opening plus income minus expenses . facts : opening 8 1 . expenses 9 2 . yast 8 1 . income 5 8 . proposed : balance 4 7 . ask : check balance ? =>",
+        "want": "work : balance = calc ( 8 1 + 5 8 - 9 2 ) = 4 7 ; answer ok <eos>",
+        "wrote": "work : vat = calc ( 5 8 + 9 2 - 5 8 ) = 9 2 ; answer ok <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 8,
+      "correct": 7,
+      "declined": 6,
+      "malformed": 62,
+      "operand": 98,
+      "shape": 12,
+      "step_count": 1,
+      "step_name": 26
+     },
+     "n": 220,
+     "subs": {
+      "operand:fact_value": 84,
+      "operand:invented": 14,
+      "shape:other_shape": 6,
+      "shape:training_shape": 6,
+      "step_count:2 for 1": 1,
+      "step_name:prompt_name": 26
+     }
+    },
+    "check|new_shape": {
+     "examples": {
+      "malformed": [
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of balance and rate and 1 0 0 . facts : income 4 . rate 8 . expenses 9 8 . keys 3 4 . opening 6 . proposed : balance - 8 8 . vat - 8 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 6 + 4 - 9 8 ) = - 8 8 ; vat = calc ( - 8 8 * 8 / 1 0 0 ) = - 8 ; answer ok <eos>",
+        "wrote": "work : balance vat = calc ( 3 + 9 - 6 ) = 6 ; vat = calc ( 6 * 4 / 1 0 0 ) = 0 ; answer wrong balance 0 <eos>"
+       },
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of balance and rate and 1 0 0 . facts : income 4 . rate 8 . expenses 9 8 . keys 3 4 . opening 6 . proposed : balance - 9 5 . vat - 8 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 6 + 4 - 9 8 ) = - 8 8 ; vat = calc ( - 8 8 * 8 / 1 0 0 ) = - 8 ; answer wrong balance - 8 8 <eos>",
+        "wrote": "work : balance vat = calc ( 3 4 + 9 8 - 3 4 ) = 9 8 ; vat = calc ( 9 8 * 3 4 / 1 0 0 ) = 3 3 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . balance is profit plus income minus expenses . facts : income 6 6 . costs 6 8 . revenue 5 1 . expenses 6 8 . proposed : profit - 1 7 . balance - 1 9 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 5 1 - 6 8 ) = - 1 7 ; balance = calc ( - 1 7 + 6 6 - 6 8 ) = - 1 9 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( balance - balance : profit ) = err ; balance = calc ( - err + balance answer wrong profit - balance - 6 8 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : balance is difference of sum of profit and income and expenses . profit is difference of revenue and costs . facts : costs 9 7 . expenses 8 9 . revenue 5 8 . income 8 6 . proposed : profit - 3 9 . balance - 4 2 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 5 8 - 9 7 ) = - 3 9 ; balance = calc ( - 3 9 + 8 6 - 8 9 ) = - 4 2 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 5 8 - 8 6 ) = - 2 8 ; balance = calc ( - 2 8 + 9 7 - 8 6 ) = - 1 7 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : balance is difference of sum of profit and income and expenses . profit is difference of revenue and costs . facts : costs 9 7 . expenses 8 9 . revenue 5 8 . income 8 6 . proposed : profit - 3 9 . balance - 5 0 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 5 8 - 9 7 ) = - 3 9 ; balance = calc ( - 3 9 + 8 6 - 8 9 ) = - 4 2 ; answer wrong balance - 4 2 <eos>",
+        "wrote": "work : profit = calc ( 5 8 - 8 6 ) = - 2 8 ; balance = calc ( - 2 8 + 9 7 - 8 6 ) = - 1 7 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : balance is profit plus income minus expenses . profit is revenue minus costs . facts : wint 9 6 . revenue 7 4 . expenses 4 4 . income 3 . costs 7 7 . proposed : profit - 3 . balance - 4 4 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 7 4 - 7 7 ) = - 3 ; balance = calc ( - 3 + 3 - 4 4 ) = - 4 4 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 3 - 7 4 ) = - 7 1 ; balance = calc ( - 7 1 + 4 4 - 4 4 ) = - 7 1 ; answer wrong balance - 7 1 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "malformed": 7,
+      "operand": 11
+     },
+     "n": 18,
+     "subs": {
+      "operand:fact_value": 11
+     }
+    },
+    "solve|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : cost is product of units and price . facts : units 7 3 . price 2 9 . ask : cost ? =>",
+        "want": "work : cost = calc ( 7 3 * 2 9 ) = 2 1 1 7 ; answer 2 1 1 7 <eos>",
+        "wrote": "work : cost = calc ( 7 3 * 2 9 ) = 2 1 1 7 ; answer 2 1 7 <eos>"
+       }
+      ],
+      "correct": [],
+      "malformed": [
+       {
+        "prompt": "rules : cost is reorder times price . reorder is goal minus stock if stock below goal else 0 . facts : price 9 9 . stock 2 4 . hulp 6 8 . goal 5 5 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 5 5 - 2 4 if 2 4 < 5 5 else 0 ) = 3 1 ; cost = calc ( 3 1 * 9 9 ) = 3 0 6 9 ; answer 3 0 6 9 <eos>",
+        "wrote": "work : cost <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus trips if trips below goal else 0 . trips is open boxes plus load minus 1 close over load . facts : load 4 . goal 6 4 . boxes 2 5 . ask : reorder ? =>",
+        "want": "work : trips = calc ( ( 2 5 + 4 - 1 ) / 4 ) = 7 ; reorder = calc ( 6 4 - 7 if 7 < 6 4 else 0 ) = 5 7 ; answer 5 7 <eos>",
+        "wrote": "work : trips = calc ( ( 4 + 2 - 1 ) / 2 5 ) = 0 ; reorder = calc ( 6 4 - 0 if trips < 6 4 else 0 ) = err else 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : cost is units times price . trips is open cost plus load minus 1 close over load . facts : price 4 4 . units 8 9 . load 8 . ask : trips ? =>",
+        "want": "work : cost = calc ( 8 9 * 4 4 ) = 3 9 1 6 ; trips = calc ( ( 3 9 1 6 + 8 - 1 ) / 8 ) = 4 9 0 ; answer 4 9 0 <eos>",
+        "wrote": "work : cost <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : trips is open boxes plus load minus 1 close over load . reorder is goal minus trips if trips below goal else 0 . facts : boxes 1 . each 1 0 . calls 1 3 . load 1 4 . goal 9 8 . ask : reorder ? =>",
+        "want": "work : trips = calc ( ( 1 + 1 4 - 1 ) / 1 4 ) = 1 ; reorder = calc ( 9 8 - 1 if 1 < 9 8 else 0 ) = 9 7 ; answer 9 7 <eos>",
+        "wrote": "work : trips = calc ( ( 9 8 + 1 0 - 1 ) / 1 0 ) = 1 0 ; reorder = calc ( 1 - 1 if 1 < 1 0 else 0 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : income 7 5 . expenses 5 6 . rate 8 . boxes 5 0 . opening 3 0 . ask : vat ? =>",
+        "want": "work : balance = calc ( 3 0 + 7 5 - 5 6 ) = 4 9 ; vat = calc ( 4 9 * 8 / 1 0 0 ) = 3 ; answer 3 <eos>",
+        "wrote": "work : balance = calc ( 7 5 + 5 6 - 8 ) = 1 2 3 ; vat = calc ( 1 2 3 * 5 / 1 0 0 ) = 6 ; answer 6 <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . facts : costs 1 . keys 1 9 . revenue 5 6 . ask : profit ? =>",
+        "want": "work : profit = calc ( 5 6 - 1 ) = 5 5 ; answer 5 5 <eos>",
+        "wrote": "work : profit = calc ( 1 9 - 6 ) = 1 3 ; answer 1 3 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of balance and rate and 1 0 0 . facts : opening 4 0 . expenses 1 8 . margin 2 . income 5 5 . rate 1 4 . ask : vat ? =>",
+        "want": "work : balance = calc ( 4 0 + 5 5 - 1 8 ) = 7 7 ; vat = calc ( 7 7 * 1 4 / 1 0 0 ) = 1 0 ; answer 1 0 <eos>",
+        "wrote": "work : balance = calc ( 5 5 * 2 / 1 0 0 ) = 1 ; vat = calc ( 1 + 4 0 - 1 4 ) = 2 7 ; answer 2 7 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if cost below goal then difference of goal and cost otherwise 0 . cost is product of units and price . facts : price 5 3 . crew 6 4 . vorp 4 6 . units 4 3 . goal 9 3 . ask : reorder ? =>",
+        "want": "work : cost = calc ( 4 3 * 5 3 ) = 2 2 7 9 ; reorder = calc ( 9 3 - 2 2 7 9 if 2 2 7 9 < 9 3 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : cost = calc ( 4 6 - 6 4 if 6 4 < 4 6 else 0 ) = 0 ; reorder = calc ( 0 * 9 3 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . cost is units times price . facts : units 8 7 . price 8 . ask : cost ? =>",
+        "want": "work : cost = calc ( 8 7 * 8 ) = 6 9 6 ; answer 6 9 6 <eos>",
+        "wrote": "work : cost = calc ( 8 7 - 8 if 8 7 < 8 7 else 0 ) = 0 ; answer 0 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is sales times rate over 1 0 0 . facts : load 8 0 . rate 1 . sales 4 8 . bonus 4 8 . ask : vat ? =>",
+        "want": "work : vat = calc ( 4 8 * 1 / 1 0 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : balance = calc ( 8 + 4 8 - 4 8 ) = 8 ; vat = calc ( 8 * 1 / 1 0 0 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is opening plus income minus expenses . facts : boxes 2 9 . rate 2 . sales 7 0 . quon 1 . ask : vat ? =>",
+        "want": "work : vat = calc ( 7 0 * 2 / 1 0 0 ) = 1 ; answer 1 <eos>",
+        "wrote": "work : expenses = calc ( 7 0 * 2 9 / 1 0 0 ) = 2 0 ; vat = calc ( 2 0 - 1 0 ) = 1 0 ; answer 1 0 <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of vat and income and expenses . facts : rate 3 8 . sales 8 9 . expenses 5 6 . income 1 0 . ask : balance ? =>",
+        "want": "work : vat = calc ( 8 9 * 3 8 / 1 0 0 ) = 3 3 ; balance = calc ( 3 3 + 1 0 - 5 6 ) = - 1 3 ; answer - 1 3 <eos>",
+        "wrote": "work : income = calc ( 5 6 * 3 8 / 1 0 0 ) = 2 1 ; answer 2 1 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : balance is vat plus income minus expenses . vat is sales times rate over 1 0 0 . facts : income 8 1 . rate 2 0 . expenses 8 9 . sales 2 3 . ask : balance ? =>",
+        "want": "work : vat = calc ( 2 3 * 2 0 / 1 0 0 ) = 4 ; balance = calc ( 4 + 8 1 - 8 9 ) = - 4 ; answer - 4 <eos>",
+        "wrote": "work : balance = calc ( 8 9 * 2 3 / 1 0 0 ) = 2 0 ; balance = calc ( 2 0 + 2 0 - 8 1 ) = - 4 1 ; answer - 4 1 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if trips below goal then difference of goal and trips otherwise 0 . trips is quotient of difference of sum of boxes and load and 1 and load . facts : goal 1 7 . opening 9 9 . mirb 7 . boxes 8 5 . load 8 . ask : reorder ? =>",
+        "want": "work : trips = calc ( ( 8 5 + 8 - 1 ) / 8 ) = 1 1 ; reorder = calc ( 1 7 - 1 1 if 1 1 < 1 7 else 0 ) = 6 ; answer 6 <eos>",
+        "wrote": "work : reorder = calc ( ( 8 5 + 1 7 - 1 ) / 1 7 ) = 5 ; reorder = calc ( 9 9 - 5 if 5 < 9 9 else 0 ) = 9 4 ; answer 9 4 <eos>"
+       },
+       {
+        "prompt": "rules : cost is reorder times price . reorder is goal minus stock if stock below goal else 0 . facts : goal 4 5 . sales 6 0 . price 9 1 . stock 9 5 . skad 9 3 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 4 5 - 9 5 if 9 5 < 4 5 else 0 ) = 0 ; cost = calc ( 0 * 9 1 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : cost = calc ( 9 3 * 6 0 ) = 5 5 8 0 ; reorder = calc ( 9 5 - 5 5 8 0 if 5 5 8 0 < 9 5 else 0 ) = 0 ; answer 0 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 1,
+      "correct": 26,
+      "malformed": 99,
+      "operand": 110,
+      "shape": 16,
+      "step_count": 25,
+      "step_name": 27
+     },
+     "n": 304,
+     "subs": {
+      "operand:fact_value": 96,
+      "operand:invented": 14,
+      "shape:other_shape": 1,
+      "shape:training_shape": 15,
+      "step_count:1 for 2": 14,
+      "step_count:2 for 1": 11,
+      "step_name:prompt_name": 27
+     }
+    },
+    "solve|new_shape": {
+     "examples": {
+      "malformed": [
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : vans 4 4 . income 1 7 . revenue 4 5 . expenses 6 9 . costs 6 4 . ask : balance ? =>",
+        "want": "work : profit = calc ( 4 5 - 6 4 ) = - 1 9 ; balance = calc ( - 1 9 + 1 7 - 6 9 ) = - 7 1 ; answer - 7 1 <eos>",
+        "wrote": "work : profit = calc ( 1 7 - 6 4 ) = - 4 7 ; balance : profit = calc ( - 4 7 + 6 4 - 4 5 ) = - 2 8 ; answer - 2 8 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : stock 3 0 . revenue 6 4 . share 2 4 . expenses 8 3 . costs 9 3 . income 5 8 . ask : balance ? =>",
+        "want": "work : profit = calc ( 6 4 - 9 3 ) = - 2 9 ; balance = calc ( - 2 9 + 5 8 - 8 3 ) = - 5 4 ; answer - 5 4 <eos>",
+        "wrote": "work : profit = calc ( 3 0 - 9 3 ) = - 6 3 ; balance : profit = balance + 8 3 ; answer - 6 3 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : rate 1 8 . expenses 9 7 . opening 1 8 . income 6 5 . ask : vat ? =>",
+        "want": "work : balance = calc ( 1 8 + 6 5 - 9 7 ) = - 1 4 ; vat = calc ( - 1 4 * 1 8 / 1 0 0 ) = - 3 ; answer - 3 <eos>",
+        "wrote": "work : balance = calc ( 6 5 + 9 7 - 1 8 ) = 1 4 4 ; vat = calc ( 1 4 4 * 1 8 / 1 0 0 ) = 2 5 ; answer 2 5 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : costs 5 2 . expenses 5 9 . income 3 4 . revenue 3 5 . ask : balance ? =>",
+        "want": "work : profit = calc ( 3 5 - 5 2 ) = - 1 7 ; balance = calc ( - 1 7 + 3 4 - 5 9 ) = - 4 2 ; answer - 4 2 <eos>",
+        "wrote": "work : profit = calc ( 3 4 - 3 5 ) = - 1 ; balance = calc ( - 1 + 3 4 - 5 2 ) = - 1 9 ; answer - 1 9 <eos>"
+       },
+       {
+        "prompt": "rules : balance is profit plus income minus expenses . profit is revenue minus costs . facts : revenue 1 5 . blen 2 8 . costs 5 5 . expenses 6 4 . plim 9 2 . income 6 5 . ask : balance ? =>",
+        "want": "work : profit = calc ( 1 5 - 5 5 ) = - 4 0 ; balance = calc ( - 4 0 + 6 5 - 6 4 ) = - 3 9 ; answer - 3 9 <eos>",
+        "wrote": "work : profit = calc ( 6 4 - 6 5 ) = - 1 ; balance = calc ( - 1 5 + 9 2 - 1 5 ) = 6 2 ; answer 6 2 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : expenses 9 1 . opening 4 9 . bonus 6 9 . income 3 7 . quon 1 . rate 9 . ask : vat ? =>",
+        "want": "work : balance = calc ( 4 9 + 3 7 - 9 1 ) = - 5 ; vat = calc ( - 5 * 9 / 1 0 0 ) = - 1 ; answer - 1 <eos>",
+        "wrote": "work : balance = calc ( 7 9 * 1 / 1 0 0 ) = 0 ; vat = calc ( 0 + 9 1 - 9 1 ) = 0 ; answer 0 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : vat is quotient of product of balance and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : opening 2 3 . rate 3 8 . income 9 . calls 9 3 . expenses 6 0 . ask : vat ? =>",
+        "want": "work : balance = calc ( 2 3 + 9 - 6 0 ) = - 2 8 ; vat = calc ( - 2 8 * 3 8 / 1 0 0 ) = - 1 1 ; answer - 1 1 <eos>",
+        "wrote": "work : balance = calc ( 9 3 + 9 - 6 0 ) = 4 2 ; answer 4 2 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "malformed": 2,
+      "operand": 11,
+      "shape": 1,
+      "step_count": 1
+     },
+     "n": 15,
+     "subs": {
+      "operand:fact_value": 11,
+      "shape:training_shape": 1,
+      "step_count:1 for 2": 1
+     }
+    }
+   },
+   "score_reproduced": 14.5
+  },
+  "val_poolnames": {
+   "rows": {
+    "check|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : profit is difference of revenue and costs . facts : revenue 9 8 . costs 5 0 . wage 3 7 . proposed : profit 4 5 . ask : check profit ? =>",
+        "want": "work : profit = calc ( 9 8 - 5 0 ) = 4 8 ; answer wrong profit 4 8 <eos>",
+        "wrote": "work : profit = calc ( 9 8 - 5 0 ) = 4 8 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : trips is quotient of difference of sum of boxes and load and 1 and load . reorder is if trips below goal then difference of goal and trips otherwise 0 . facts : boxes 3 7 . load 1 9 . goal 4 0 . proposed : trips 2 . reorder 3 8 . ask : check reorder ? =>",
+        "want": "work : trips = calc ( ( 3 7 + 1 9 - 1 ) / 1 9 ) = 2 ; reorder = calc ( 4 0 - 2 if 2 < 4 0 else 0 ) = 3 8 ; answer ok <eos>",
+        "wrote": "work : trips = calc ( ( 3 7 + 1 9 - 1 ) / 1 9 ) = 2 ; reorder = calc ( 4 0 - 2 if 2 < 4 0 else 0 ) = 3 8 ; answer wrong trips 3 8 <eos>"
+       },
+       {
+        "prompt": "rules : trips is quotient of difference of sum of boxes and load and 1 and load . reorder is if trips below goal then difference of goal and trips otherwise 0 . facts : boxes 3 7 . load 1 9 . goal 4 0 . proposed : trips 2 . reorder 3 7 . ask : check reorder ? =>",
+        "want": "work : trips = calc ( ( 3 7 + 1 9 - 1 ) / 1 9 ) = 2 ; reorder = calc ( 4 0 - 2 if 2 < 4 0 else 0 ) = 3 8 ; answer wrong reorder 3 8 <eos>",
+        "wrote": "work : trips = calc ( ( 3 7 + 1 9 - 1 ) / 1 9 ) = 2 ; reorder = calc ( 4 0 - 2 if 2 < 4 0 else 0 ) = 3 8 ; answer wrong trips 3 8 <eos>"
+       }
+      ],
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : sales 2 4 . rate 2 0 . proposed : vat 4 . ask : check vat ? =>",
+        "want": "work : vat = calc ( 2 4 * 2 0 / 1 0 0 ) = 4 ; answer ok <eos>",
+        "wrote": "missing rate <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : sales 2 4 . rate 2 0 . proposed : vat 1 2 . ask : check vat ? =>",
+        "want": "work : vat = calc ( 2 4 * 2 0 / 1 0 0 ) = 4 ; answer wrong vat 4 <eos>",
+        "wrote": "missing income <eos>"
+       },
+       {
+        "prompt": "rules : balance is difference of sum of vat and income and expenses . vat is quotient of product of sales and rate and 1 0 0 . facts : rate 1 . expenses 9 . sales 1 0 . income 2 6 . proposed : vat - 6 . balance 1 1 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 1 0 * 1 / 1 0 0 ) = 0 ; balance = calc ( 0 + 2 6 - 9 ) = 1 7 ; answer wrong vat 0 <eos>",
+        "wrote": "missing income <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : trips is open boxes plus load minus 1 close over load . reorder is goal minus trips if trips below goal else 0 . facts : load 2 0 . tulm 7 8 . goal 6 3 . boxes 9 1 . proposed : trips 0 . reorder 6 3 . ask : check reorder ? =>",
+        "want": "work : trips = calc ( ( 9 1 + 2 0 - 1 ) / 2 0 ) = 5 ; reorder = calc ( 6 3 - 5 if 5 < 6 3 else 0 ) = 5 8 ; answer wrong trips 5 <eos>",
+        "wrote": "work : trips = calc ( ( 7 8 3 + 9 - 1 ) / 9 ) = 8 7 ; reorder = calc ( 6 3 - 8 7 if 8 7 < 6 ) = err 8 ; answer wrong trips 8 7 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . facts : goal 9 1 . stock 2 2 . proposed : reorder 6 9 . ask : check reorder ? =>",
+        "want": "work : reorder = calc ( 9 1 - 2 2 if 2 2 < 9 1 else 0 ) = 6 9 ; answer ok <eos>",
+        "wrote": "work : reorder = calc ( 9 1 - 2 2 if reorder < 9 1 else 0 ) = err ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . facts : goal 9 1 . stock 2 2 . proposed : reorder 6 8 . ask : check reorder ? =>",
+        "want": "work : reorder = calc ( 9 1 - 2 2 if 2 2 < 9 1 else 0 ) = 6 9 ; answer wrong reorder 6 9 <eos>",
+        "wrote": "work : reorder = calc ( 9 1 - 2 2 if reorder < 9 1 else 0 ) = err ; answer ok <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : profit is difference of vat and costs . vat is quotient of product of sales and rate and 1 0 0 . facts : sales 9 . costs 8 5 . tills 9 7 . rate 2 4 . proposed : vat 2 . profit - 8 3 . ask : check profit ? =>",
+        "want": "work : vat = calc ( 9 * 2 4 / 1 0 0 ) = 2 ; profit = calc ( 2 - 8 5 ) = - 8 3 ; answer ok <eos>",
+        "wrote": "work : vat = calc ( 8 5 * 2 4 / 1 0 0 ) = 2 0 ; profit = calc ( 2 0 - 9 7 ) = - 7 7 ; answer wrong vat - 7 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of vat and costs . vat is quotient of product of sales and rate and 1 0 0 . facts : sales 9 . costs 8 5 . tills 9 7 . rate 2 4 . proposed : vat 2 . profit - 7 6 . ask : check profit ? =>",
+        "want": "work : vat = calc ( 9 * 2 4 / 1 0 0 ) = 2 ; profit = calc ( 2 - 8 5 ) = - 8 3 ; answer wrong profit - 8 3 <eos>",
+        "wrote": "work : vat = calc ( 8 5 * 2 4 / 1 0 0 ) = 2 0 ; profit = calc ( 2 0 - 9 7 ) = - 7 7 ; answer wrong vat 2 0 <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . facts : quon 4 8 . revenue 4 6 . costs 7 7 . proposed : profit - 3 1 . ask : check profit ? =>",
+        "want": "work : profit = calc ( 4 6 - 7 7 ) = - 3 1 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 4 8 - 4 6 ) = 2 ; answer wrong profit 2 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of sales and rate and 1 0 0 . facts : parts 7 2 . sales 3 4 . zent 5 9 . rate 3 9 . proposed : vat 1 3 . ask : check vat ? =>",
+        "want": "work : vat = calc ( 3 4 * 3 9 / 1 0 0 ) = 1 3 ; answer ok <eos>",
+        "wrote": "work : vat = calc ( 5 9 + 3 4 - 3 9 ) = 5 4 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of sales and rate and 1 0 0 . facts : parts 7 2 . sales 3 4 . zent 5 9 . rate 3 9 . proposed : vat 2 2 . ask : check vat ? =>",
+        "want": "work : vat = calc ( 3 4 * 3 9 / 1 0 0 ) = 1 3 ; answer wrong vat 1 3 <eos>",
+        "wrote": "work : vat = calc ( 5 9 + 3 4 - 3 9 ) = 5 4 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : reorder is goal minus stock if stock below goal else 0 . cost is reorder times price . facts : stock 8 2 . skad 6 5 . goal 5 . price 1 1 . proposed : reorder 0 . cost 0 . ask : check cost ? =>",
+        "want": "work : reorder = calc ( 5 - 8 2 if 8 2 < 5 else 0 ) = 0 ; cost = calc ( 0 * 1 1 ) = 0 ; answer ok <eos>",
+        "wrote": "work : reorder = calc ( 5 * 8 2 ) = 4 1 0 ; cost = calc ( 6 5 - 4 1 0 if 4 1 0 < 6 5 else 0 ) = 0 ; answer wrong cost 4 1 0 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : parts 8 . zent 8 1 . rate 2 9 . sales 9 . income 5 1 . expenses 3 3 . proposed : vat 2 . balance 2 0 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 9 * 2 9 / 1 0 0 ) = 2 ; balance = calc ( 2 + 5 1 - 3 3 ) = 2 0 ; answer ok <eos>",
+        "wrote": "work : balance = calc ( 9 + 5 1 - 8 1 ) = - 2 1 ; balance = calc ( - 2 1 * 2 / 1 0 0 ) = - 1 ; answer wrong vat - 1 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : parts 8 . zent 8 1 . rate 2 9 . sales 9 . income 5 1 . expenses 3 3 . proposed : vat 2 . balance 2 9 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 9 * 2 9 / 1 0 0 ) = 2 ; balance = calc ( 2 + 5 1 - 3 3 ) = 2 0 ; answer wrong balance 2 0 <eos>",
+        "wrote": "work : balance = calc ( 9 + 5 1 - 8 1 ) = - 2 1 ; balance = calc ( - 2 1 * 2 / 1 0 0 ) = - 1 ; answer wrong vat - 1 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : income 2 1 . sales 9 4 . expenses 1 2 . rate 4 4 . proposed : vat 4 1 . balance 5 0 . ask : check balance ? =>",
+        "want": "work : vat = calc ( 9 4 * 4 4 / 1 0 0 ) = 4 1 ; balance = calc ( 4 1 + 2 1 - 1 2 ) = 5 0 ; answer ok <eos>",
+        "wrote": "work : balance = calc ( 1 2 * 2 1 / 1 0 0 ) = 2 ; balance = calc ( 2 + 2 1 - 9 4 ) = - 7 1 ; answer wrong balance - 7 1 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 10,
+      "correct": 10,
+      "declined": 8,
+      "malformed": 5,
+      "operand": 125,
+      "shape": 14,
+      "step_name": 48
+     },
+     "n": 220,
+     "subs": {
+      "operand:fact_value": 109,
+      "operand:invented": 16,
+      "shape:training_shape": 14,
+      "step_name:prompt_name": 48
+     }
+    },
+    "check|new_shape": {
+     "examples": {
+      "operand": [
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of balance and rate and 1 0 0 . facts : income 4 . rate 8 . expenses 9 8 . keys 3 4 . opening 6 . proposed : balance - 8 8 . vat - 8 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 6 + 4 - 9 8 ) = - 8 8 ; vat = calc ( - 8 8 * 8 / 1 0 0 ) = - 8 ; answer ok <eos>",
+        "wrote": "work : balance = calc ( 8 + 9 8 - 3 4 ) = 7 2 ; vat = calc ( 7 2 * 4 / 1 0 0 ) = 2 ; answer wrong vat 7 2 <eos>"
+       },
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of balance and rate and 1 0 0 . facts : income 4 . rate 8 . expenses 9 8 . keys 3 4 . opening 6 . proposed : balance - 9 5 . vat - 8 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 6 + 4 - 9 8 ) = - 8 8 ; vat = calc ( - 8 8 * 8 / 1 0 0 ) = - 8 ; answer wrong balance - 8 8 <eos>",
+        "wrote": "work : balance = calc ( 8 + 9 8 - 3 4 ) = 7 2 ; vat = calc ( 7 2 * 4 / 1 0 0 ) = 2 ; answer wrong vat 7 2 <eos>"
+       },
+       {
+        "prompt": "rules : balance is difference of sum of profit and income and expenses . profit is difference of revenue and costs . facts : costs 9 7 . expenses 8 9 . revenue 5 8 . income 8 6 . proposed : profit - 3 9 . balance - 4 2 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 5 8 - 9 7 ) = - 3 9 ; balance = calc ( - 3 9 + 8 6 - 8 9 ) = - 4 2 ; answer ok <eos>",
+        "wrote": "work : profit = calc ( 5 8 - 8 6 ) = - 2 8 ; balance = calc ( - 2 8 + 9 7 - 9 7 ) = - 2 8 ; answer ok <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : profit is revenue minus costs . balance is profit plus income minus expenses . facts : income 6 6 . costs 6 8 . revenue 5 1 . expenses 6 8 . proposed : profit - 1 7 . balance - 1 9 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 5 1 - 6 8 ) = - 1 7 ; balance = calc ( - 1 7 + 6 6 - 6 8 ) = - 1 9 ; answer ok <eos>",
+        "wrote": "work : balance = calc ( 6 6 - 6 8 ) = - 2 ; balance = calc ( - 2 + 6 8 - 6 8 ) = - 2 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . balance is profit plus income minus expenses . facts : income 6 6 . costs 6 8 . revenue 5 1 . expenses 6 8 . proposed : profit - 1 3 . balance - 1 5 . ask : check balance ? =>",
+        "want": "work : profit = calc ( 5 1 - 6 8 ) = - 1 7 ; balance = calc ( - 1 7 + 6 6 - 6 8 ) = - 1 9 ; answer wrong profit - 1 7 <eos>",
+        "wrote": "work : balance = calc ( 6 6 - 6 8 ) = - 2 ; balance = calc ( - 2 + 6 8 - 6 8 ) = - 2 ; answer ok <eos>"
+       },
+       {
+        "prompt": "rules : balance is difference of sum of opening and income and expenses . vat is quotient of product of balance and rate and 1 0 0 . facts : rate 4 5 . boxes 7 6 . expenses 8 7 . income 7 . fee 3 7 . opening 5 3 . proposed : balance - 2 7 . vat - 1 3 . ask : check vat ? =>",
+        "want": "work : balance = calc ( 5 3 + 7 - 8 7 ) = - 2 7 ; vat = calc ( - 2 7 * 4 5 / 1 0 0 ) = - 1 3 ; answer ok <eos>",
+        "wrote": "work : vat = calc ( 5 3 * 3 7 / 1 0 0 ) = 1 9 ; vat = calc ( 1 9 + 4 5 - 4 5 ) = 1 9 ; answer ok <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "operand": 14,
+      "step_name": 4
+     },
+     "n": 18,
+     "subs": {
+      "operand:fact_value": 14,
+      "step_name:prompt_name": 4
+     }
+    },
+    "solve|known_shapes": {
+     "examples": {
+      "answer": [
+       {
+        "prompt": "rules : cost is product of units and price . facts : units 7 3 . price 2 9 . ask : cost ? =>",
+        "want": "work : cost = calc ( 7 3 * 2 9 ) = 2 1 1 7 ; answer 2 1 1 7 <eos>",
+        "wrote": "work : cost = calc ( 7 3 * 2 9 ) = 2 1 1 7 ; answer 2 1 7 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . facts : revenue 8 3 . costs 5 9 . ask : profit ? =>",
+        "want": "work : profit = calc ( 8 3 - 5 9 ) = 2 4 ; answer 2 4 <eos>",
+        "wrote": "work : profit = calc ( 8 3 - 5 9 ) = 2 4 ; answer 2 4 4 <eos>"
+       }
+      ],
+      "correct": [],
+      "declined": [
+       {
+        "prompt": "rules : cost is product of units and price . reorder is if stock below goal then difference of goal and stock otherwise 0 . facts : units 4 5 . price 6 3 . ask : cost ? =>",
+        "want": "work : cost = calc ( 4 5 * 6 3 ) = 2 8 3 5 ; answer 2 8 3 5 <eos>",
+        "wrote": "missing goal <eos>"
+       },
+       {
+        "prompt": "rules : cost is product of units and price . reorder is if stock below goal then difference of goal and stock otherwise 0 . facts : price 7 . units 9 . ask : cost ? =>",
+        "want": "work : cost = calc ( 9 * 7 ) = 6 3 ; answer 6 3 <eos>",
+        "wrote": "missing units <eos>"
+       },
+       {
+        "prompt": "rules : trips is open boxes plus load minus 1 close over load . facts : load 4 . boxes 4 4 . ask : trips ? =>",
+        "want": "work : trips = calc ( ( 4 4 + 4 - 1 ) / 4 ) = 1 1 ; answer 1 1 <eos>",
+        "wrote": "missing boxes <eos>"
+       }
+      ],
+      "malformed": [
+       {
+        "prompt": "rules : reorder is goal minus trips if trips below goal else 0 . trips is open boxes plus load minus 1 close over load . facts : load 4 . goal 6 4 . boxes 2 5 . ask : reorder ? =>",
+        "want": "work : trips = calc ( ( 2 5 + 4 - 1 ) / 4 ) = 7 ; reorder = calc ( 6 4 - 7 if 7 < 6 4 else 0 ) = 5 7 ; answer 5 7 <eos>",
+        "wrote": "work : trips = calc ( ( 2 5 + 6 - 1 ) / 6 ) = 5 ; reorder = calc ( 4 - 5 if 5 < 4 else 0 ) = 0 ; reorder else 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : cost is product of units and price . trips is quotient of difference of sum of cost and load and 1 and load . facts : units 5 . overtime 6 2 . price 4 6 . load 4 . ask : trips ? =>",
+        "want": "work : cost = calc ( 5 * 4 6 ) = 2 3 0 ; trips = calc ( ( 2 3 0 + 4 - 1 ) / 4 ) = 5 8 ; answer 5 8 <eos>",
+        "wrote": "work : trips = calc ( 4 6 * 4 ) = 1 8 4 ; trips = calc ( ( 1 8 4 + 5 - 1 ) / 5 ) = 3 7 ) / 5 ) / 5 ) / 5 ; answer 3 7 <eos>"
+       },
+       {
+        "prompt": "rules : vat is sales times rate over 1 0 0 . balance is vat plus income minus expenses . facts : income 4 . expenses 7 1 . sales 8 1 . rate 1 . charge 2 1 . ask : balance ? =>",
+        "want": "work : vat = calc ( 8 1 * 1 / 1 0 0 ) = 0 ; balance = calc ( 0 + 4 - 7 1 ) = - 6 7 ; answer - 6 7 <eos>",
+        "wrote": "work : 1 / 1 0 0 ) / 1 0 0 ; balance = calc ( 0 + 8 1 - 8 1 ) = 0 ; answer 0 <eos>"
+       }
+      ],
+      "operand": [
+       {
+        "prompt": "rules : trips is open boxes plus load minus 1 close over load . reorder is goal minus trips if trips below goal else 0 . facts : boxes 1 . each 1 0 . calls 1 3 . load 1 4 . goal 9 8 . ask : reorder ? =>",
+        "want": "work : trips = calc ( ( 1 + 1 4 - 1 ) / 1 4 ) = 1 ; reorder = calc ( 9 8 - 1 if 1 < 9 8 else 0 ) = 9 7 ; answer 9 7 <eos>",
+        "wrote": "work : trips = calc ( ( 1 0 + 1 3 - 1 ) / 1 3 ) = 1 ; reorder = calc ( 1 4 - 1 if 1 < 1 4 else 0 ) = 1 3 ; answer 1 3 <eos>"
+       },
+       {
+        "prompt": "rules : profit is revenue minus costs . facts : costs 1 . keys 1 9 . revenue 5 6 . ask : profit ? =>",
+        "want": "work : profit = calc ( 5 6 - 1 ) = 5 5 ; answer 5 5 <eos>",
+        "wrote": "work : profit = calc ( 1 9 - 6 ) = 1 3 ; answer 1 3 <eos>"
+       },
+       {
+        "prompt": "rules : cost is units times price . trips is open cost plus load minus 1 close over load . facts : load 1 4 . wint 9 8 . units 5 6 . price 2 2 . calls 2 9 . ask : trips ? =>",
+        "want": "work : cost = calc ( 5 6 * 2 2 ) = 1 2 3 2 ; trips = calc ( ( 1 2 3 2 + 1 4 - 1 ) / 1 4 ) = 8 8 ; answer 8 8 <eos>",
+        "wrote": "work : cost = calc ( 9 8 * 2 2 ) = 2 1 5 6 ; trips = calc ( ( 2 1 5 6 + 1 4 - 1 ) / 1 4 ) = 1 5 4 ; answer 1 5 4 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : reorder is if cost below goal then difference of goal and cost otherwise 0 . cost is product of units and price . facts : price 5 3 . crew 6 4 . vorp 4 6 . units 4 3 . goal 9 3 . ask : reorder ? =>",
+        "want": "work : cost = calc ( 4 3 * 5 3 ) = 2 2 7 9 ; reorder = calc ( 9 3 - 2 2 7 9 if 2 2 7 9 < 9 3 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : cost = calc ( 4 6 - 5 3 if 5 3 < 4 6 else 0 ) = 0 ; reorder = calc ( 0 * 9 3 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : reorder is if cost below goal then difference of goal and cost otherwise 0 . cost is product of units and price . facts : split 8 . gorv 9 . goal 9 2 . units 5 8 . price 5 5 . ask : reorder ? =>",
+        "want": "work : cost = calc ( 5 8 * 5 5 ) = 3 1 9 0 ; reorder = calc ( 9 2 - 3 1 9 0 if 3 1 9 0 < 9 2 else 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : cost = calc ( 5 - 9 2 if 9 2 < 5 5 else 0 ) = 0 ; reorder = calc ( 0 * 8 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of vat and income and expenses . facts : sales 9 4 . rate 3 2 . count 2 0 . income 9 . expenses 5 . ask : balance ? =>",
+        "want": "work : vat = calc ( 9 4 * 3 2 / 1 0 0 ) = 3 0 ; balance = calc ( 3 0 + 9 - 5 ) = 3 4 ; answer 3 4 <eos>",
+        "wrote": "work : vat = calc ( 2 0 + 9 4 - 5 ) = 1 0 9 ; balance = calc ( 1 0 9 * 3 2 / 1 0 9 ) = 3 2 ; answer 3 2 <eos>"
+       }
+      ],
+      "step_count": [
+       {
+        "prompt": "rules : cost is reorder times price . reorder is goal minus stock if stock below goal else 0 . facts : goal 8 7 . stock 5 2 . price 2 3 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 8 7 - 5 2 if 5 2 < 8 7 else 0 ) = 3 5 ; cost = calc ( 3 5 * 2 3 ) = 8 0 5 ; answer 8 0 5 <eos>",
+        "wrote": "work : cost = calc ( 5 2 * 8 7 ) = 4 5 2 4 ; answer 4 5 2 4 5 <eos>"
+       },
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is sales times rate over 1 0 0 . facts : load 8 0 . rate 1 . sales 4 8 . bonus 4 8 . ask : vat ? =>",
+        "want": "work : vat = calc ( 4 8 * 1 / 1 0 0 ) = 0 ; answer 0 <eos>",
+        "wrote": "work : vat = calc ( 4 8 + 8 0 - 4 8 ) = 8 0 ; vat = calc ( 8 0 * 1 / 1 0 0 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of sales and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : income 6 0 . expenses 1 1 . opening 4 4 . bins 8 6 . vans 9 8 . ask : balance ? =>",
+        "want": "work : balance = calc ( 4 4 + 6 0 - 1 1 ) = 9 3 ; answer 9 3 <eos>",
+        "wrote": "work : vat = calc ( 4 4 + 6 0 - 9 8 ) = 6 ; balance = calc ( 6 * 4 4 / 1 0 0 ) = 2 ; answer 2 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : cost is reorder times price . reorder is goal minus stock if stock below goal else 0 . facts : price 9 9 . stock 2 4 . hulp 6 8 . goal 5 5 . ask : cost ? =>",
+        "want": "work : reorder = calc ( 5 5 - 2 4 if 2 4 < 5 5 else 0 ) = 3 1 ; cost = calc ( 3 1 * 9 9 ) = 3 0 6 9 ; answer 3 0 6 9 <eos>",
+        "wrote": "work : cost = calc ( 5 5 - 6 8 if 6 8 < 5 5 else 0 ) = 0 ; cost = calc ( 0 * 2 4 ) = 0 ; answer 0 <eos>"
+       },
+       {
+        "prompt": "rules : balance is vat plus income minus expenses . vat is sales times rate over 1 0 0 . facts : income 8 1 . rate 2 0 . expenses 8 9 . sales 2 3 . ask : balance ? =>",
+        "want": "work : vat = calc ( 2 3 * 2 0 / 1 0 0 ) = 4 ; balance = calc ( 4 + 8 1 - 8 9 ) = - 4 ; answer - 4 <eos>",
+        "wrote": "work : balance = calc ( 8 9 * 2 3 / 1 0 0 ) = 2 0 ; balance = calc ( 2 0 + 2 0 - 2 3 ) = 1 7 ; answer 1 7 <eos>"
+       },
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : income 7 5 . expenses 5 6 . rate 8 . boxes 5 0 . opening 3 0 . ask : vat ? =>",
+        "want": "work : balance = calc ( 3 0 + 7 5 - 5 6 ) = 4 9 ; vat = calc ( 4 9 * 8 / 1 0 0 ) = 3 ; answer 3 <eos>",
+        "wrote": "work : vat = calc ( 7 5 + 5 0 - 5 6 ) = 6 9 ; vat = calc ( 6 9 * 3 0 / 1 0 0 ) = 2 0 ; answer 2 0 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "answer": 2,
+      "correct": 28,
+      "declined": 4,
+      "malformed": 8,
+      "operand": 157,
+      "shape": 26,
+      "step_count": 36,
+      "step_name": 43
+     },
+     "n": 304,
+     "subs": {
+      "operand:fact_value": 143,
+      "operand:invented": 14,
+      "shape:other_shape": 1,
+      "shape:training_shape": 25,
+      "step_count:1 for 2": 16,
+      "step_count:2 for 1": 20,
+      "step_name:prompt_name": 43
+     }
+    },
+    "solve|new_shape": {
+     "examples": {
+      "operand": [
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : costs 5 2 . expenses 5 9 . income 3 4 . revenue 3 5 . ask : balance ? =>",
+        "want": "work : profit = calc ( 3 5 - 5 2 ) = - 1 7 ; balance = calc ( - 1 7 + 3 4 - 5 9 ) = - 4 2 ; answer - 4 2 <eos>",
+        "wrote": "work : profit = calc ( 5 9 - 3 4 ) = 2 5 ; balance = calc ( 2 5 + 3 5 - 3 5 ) = 2 5 ; answer 2 5 <eos>"
+       },
+       {
+        "prompt": "rules : balance is profit plus income minus expenses . profit is revenue minus costs . facts : revenue 1 5 . blen 2 8 . costs 5 5 . expenses 6 4 . plim 9 2 . income 6 5 . ask : balance ? =>",
+        "want": "work : profit = calc ( 1 5 - 5 5 ) = - 4 0 ; balance = calc ( - 4 0 + 6 5 - 6 4 ) = - 3 9 ; answer - 3 9 <eos>",
+        "wrote": "work : profit = calc ( 9 2 - 6 5 ) = 2 7 ; balance = calc ( 2 7 + 2 8 - 6 4 ) = - 9 ; answer - 9 <eos>"
+       },
+       {
+        "prompt": "rules : profit is difference of revenue and costs . balance is difference of sum of profit and income and expenses . facts : vans 4 4 . income 1 7 . revenue 4 5 . expenses 6 9 . costs 6 4 . ask : balance ? =>",
+        "want": "work : profit = calc ( 4 5 - 6 4 ) = - 1 9 ; balance = calc ( - 1 9 + 1 7 - 6 9 ) = - 7 1 ; answer - 7 1 <eos>",
+        "wrote": "work : profit = calc ( 6 4 - 1 7 ) = 4 7 ; balance = calc ( 4 7 + 4 5 - 1 7 ) = 7 5 ; answer 7 5 <eos>"
+       }
+      ],
+      "shape": [
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : expenses 9 1 . opening 4 9 . bonus 6 9 . income 3 7 . quon 1 . rate 9 . ask : vat ? =>",
+        "want": "work : balance = calc ( 4 9 + 3 7 - 9 1 ) = - 5 ; vat = calc ( - 5 * 9 / 1 0 0 ) = - 1 ; answer - 1 <eos>",
+        "wrote": "work : balance = calc ( 9 1 * 1 / 1 0 0 ) = 0 ; vat = calc ( 0 + 4 9 - 6 9 ) = - 2 0 ; answer - 2 0 <eos>"
+       }
+      ],
+      "step_name": [
+       {
+        "prompt": "rules : balance is opening plus income minus expenses . vat is balance times rate over 1 0 0 . facts : rate 1 8 . expenses 9 7 . opening 1 8 . income 6 5 . ask : vat ? =>",
+        "want": "work : balance = calc ( 1 8 + 6 5 - 9 7 ) = - 1 4 ; vat = calc ( - 1 4 * 1 8 / 1 0 0 ) = - 3 ; answer - 3 <eos>",
+        "wrote": "work : vat = calc ( 6 5 + 1 8 - 9 7 ) = - 1 4 ; vat = calc ( - 1 4 * 1 / 1 0 0 ) = - 1 ; answer - 1 <eos>"
+       },
+       {
+        "prompt": "rules : vat is quotient of product of balance and rate and 1 0 0 . balance is difference of sum of opening and income and expenses . facts : opening 2 3 . rate 3 8 . income 9 . calls 9 3 . expenses 6 0 . ask : vat ? =>",
+        "want": "work : balance = calc ( 2 3 + 9 - 6 0 ) = - 2 8 ; vat = calc ( - 2 8 * 3 8 / 1 0 0 ) = - 1 1 ; answer - 1 1 <eos>",
+        "wrote": "work : vat = calc ( 3 8 + 9 3 - 9 ) = 1 2 2 ; vat = calc ( 1 2 2 * 3 8 / 1 0 0 ) = 4 6 ; answer 4 6 <eos>"
+       },
+       {
+        "prompt": "rules : vat is balance times rate over 1 0 0 . balance is opening plus income minus expenses . facts : income 1 1 . rate 1 4 . expenses 7 0 . opening 3 3 . ask : vat ? =>",
+        "want": "work : balance = calc ( 3 3 + 1 1 - 7 0 ) = - 2 6 ; vat = calc ( - 2 6 * 1 4 / 1 0 0 ) = - 4 ; answer - 4 <eos>",
+        "wrote": "work : vat = calc ( 1 1 * 3 3 / 1 0 0 ) = 3 ; vat = calc ( 3 + 7 0 - 7 0 ) = 3 ; answer 3 <eos>"
+       }
+      ]
+     },
+     "kinds": {
+      "operand": 11,
+      "shape": 1,
+      "step_name": 3
+     },
+     "n": 15,
+     "subs": {
+      "operand:fact_value": 10,
+      "operand:invented": 1,
+      "shape:training_shape": 1,
+      "step_name:prompt_name": 3
+     }
+    }
+   },
+   "score_reproduced": 22.4
+  }
+ }
+}
