@@ -18,6 +18,10 @@ answerable solve/check item's `work : ...` output against the item's own steps:
   answer         every step right; the final answer is wrong
   other          right answer string but not grounded, or anything not above
 
+Splits `train_fixed` and `train_random` (not recorded): the first --train-n answerable solve items of the training
+pool whose names are the professions' own, and of those build() renamed with training-pool names (graded in the
+original names, see recover_mapping). They measure fit on items the model was trained on.
+
 Split `val_poolnames` (not a recorded split): validation renamed with training-pool names, see
 pool_renamed. It separates "cannot bind new names at all" from "cannot bind the held-out names".
 
@@ -146,6 +150,29 @@ def back_translate(output, mapping):
 OTHER_NAME = "<name-not-in-prompt>"
 
 
+def recover_mapping(item):
+    """For a training item build() renamed, the mapping original name -> pool name, rebuilt from the item:
+    `instance` keeps the original chain, and each step's formula lines up token for token with the original
+    rule's (gen.instantiate). Raises if they do not line up, rather than guess."""
+    from tasks.gen import instantiate
+    mapping = {}
+    original = instantiate(list(item["instance"][0]))
+    if len(original) != len(item["steps"]):
+        raise ValueError(f"{item['id']}: {len(original)} original steps, {len(item['steps'])} renamed")
+    for (name, formula), step in zip(original, item["steps"]):
+        pairs = [(name, step["name"])] + list(zip(formula, step["formula"]))
+        if len(formula) != len(step["formula"]):
+            raise ValueError(f"{item['id']}: formulas do not line up")
+        for a, b in pairs:
+            if a != b:
+                if mapping.setdefault(a, b) != b:
+                    raise ValueError(f"{item['id']}: {a} maps to two names")
+    for a, v in item["instance"][1]:  # the original inputs, by value: each must be in the renamed facts under its mapped name
+        if item["facts"].get(mapping.get(a, a)) != v and item.get("dropped") != mapping.get(a, a):
+            raise ValueError(f"{item['id']}: input {a} not recovered")
+    return mapping
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scale", required=True)
@@ -153,6 +180,7 @@ def main():
     ap.add_argument("--splits", nargs="+", default=["dev_seen", "dev_renamed", "dev_unseen", "dev_transfer"])
     ap.add_argument("--out", default="runs")
     ap.add_argument("--examples", type=int, default=3)
+    ap.add_argument("--train-n", type=int, default=500, help="items for the train_fixed / train_random splits")
     args = ap.parse_args()
 
     cfg = load_config(args.scale)
@@ -169,8 +197,18 @@ def main():
 
     report = {"scale": args.scale, "seed": args.seed, "splits": {}}
     for split in args.splits:
-        items = data.splits["val" if split == "val_poolnames" else split]
-        shown, used = pool_renamed(items) if split == "val_poolnames" else (items, None)
+        used = None
+        if split in ("train_fixed", "train_random"):  # training items of each kind: fit, not generalization
+            want = split == "train_random"
+            shown = [i for i in data.splits["train"] if bool(i.get("random_names")) == want
+                     and i["answerable"] and i["task"] == "solve"][:args.train_n]
+            items = shown
+            if want:  # grade in the original names, as for val_poolnames
+                used = [recover_mapping(i) for i in shown]
+                items = [gen.rename_item(i, {b: a for a, b in m.items()}) for i, m in zip(shown, used)]
+        else:
+            items = data.splits["val" if split == "val_poolnames" else split]
+            shown, used = pool_renamed(items) if split == "val_poolnames" else (items, None)
         weights = route_weights(arm, core, data, shown, cfg["eval_batch"])
         with torch.no_grad():
             outputs, _ = generate(arm, core, data, shown, weights, cfg)
