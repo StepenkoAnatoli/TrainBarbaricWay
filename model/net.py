@@ -93,27 +93,61 @@ COPY_PARAMS = lambda dim: 2 * (dim * dim + dim) + (dim + 1)
 SMOOTH = 1e-9
 
 
+class BindHead(nn.Module):
+    """Picks where an operand's value comes from (experiments/arm_m_bind/PLAN.md).
+
+    Asked at a position whose next token starts a number inside `calc ( ... )`, it scores the
+    earlier positions marked as slots (the name of each fact in the prompt and of each step
+    already worked) and one more choice, none: the module writes the number itself, as for a
+    literal of the rule. The value after a chosen name is copied by the decoder
+    (train.evaluate.generate), whole; the head never writes digits.
+    """
+
+    def __init__(self, dim):
+        super().__init__()
+        self.query, self.key = nn.Linear(dim, dim), nn.Linear(dim, dim)
+        self.none = nn.Parameter(torch.zeros(dim))
+
+    def forward(self, h, rows, cols, slots):
+        """Scores (n, t + 1) for the queries at (rows[i], cols[i]) of h (b, t, d). Column s < t is a
+        choice only where slots[rows[i], s] and s < cols[i]; column t is none."""
+        d, t = h.shape[-1], h.shape[1]
+        q = self.query(h[rows, cols])
+        scores = torch.einsum("nd,ntd->nt", q, self.key(h)[rows]) / math.sqrt(d)
+        allowed = slots[rows] & (torch.arange(t, device=h.device)[None] < cols[:, None])
+        scores = scores.masked_fill(~allowed, float("-inf"))
+        return torch.cat([scores, (q @ self.none)[:, None] / math.sqrt(d)], 1)
+
+
+BIND_PARAMS = lambda dim: 2 * (dim * dim + dim) + dim
+
+
 class Module(nn.Module):
     """One trainable block on top of the frozen core, with its own output layer and copy head."""
 
-    def __init__(self, vocab, dim, heads, hidden):
+    def __init__(self, vocab, dim, heads, hidden, bind=False):
         super().__init__()
         self.block = Block(dim, heads, hidden)
         self.ln, self.head = nn.LayerNorm(dim), nn.Linear(dim, vocab)
         self.copy = CopyHead(dim)
+        self.bind = BindHead(dim) if bind else None
 
-    def forward(self, feats, tokens):
+    def forward(self, feats, tokens, hidden=False):
+        """Log-probabilities; with hidden, also the states the bind head reads."""
         h = self.ln(self.block(feats))
-        return self.copy(h, tokens, self.head(h))
+        out = self.copy(h, tokens, self.head(h))
+        return (out, h) if hidden else out
 
 
 def count(module):
     return sum(p.numel() for p in module.parameters())
 
 
-def module_hidden(vocab, dim, target):
-    """Width of a module's inner layer so that the module has about `target` parameters."""
+def module_hidden(vocab, dim, target, bind=False):
+    """Width of a module's inner layer so that the module has about `target` parameters,
+    a bind head included."""
     fixed = (4 * dim * dim + 4 * dim) + 4 * dim + dim + 2 * dim + (dim * vocab + vocab) + COPY_PARAMS(dim)
+    fixed += BIND_PARAMS(dim) if bind else 0
     hidden = round((target - fixed) / (2 * dim + 1))
     if hidden < 4:
         raise ValueError(f"module budget {target} is too small for dim {dim} and vocab {vocab}")
@@ -146,11 +180,14 @@ class Arm(nn.Module):
     (spec 20.5), about the size of the core plus one module.
     """
 
-    def __init__(self, name, vocab, dim, heads, total_params, core_shape=None):
+    def __init__(self, name, vocab, dim, heads, total_params, core_shape=None, bind=False):
         super().__init__()
         self.name = name
         self.style, self.routes, self.route_field = ARMS[name]
         self.router = None
+        self.binds = bind
+        if bind and (name == "E" or len(self.routes) > 1 or self.style != "worked"):
+            raise ValueError("a bind head needs one module on the frozen core with worked answers (arm M)")
         if name == "E":
             layers, core_hidden, max_len = core_shape
             # The core's own output layer is replaced by the module's, so the budget for the last
@@ -162,8 +199,8 @@ class Arm(nn.Module):
             return
         n = len(self.routes)
         router_params = (dim * n + n) if n > 1 else 0
-        hidden = module_hidden(vocab, dim, (total_params - router_params) / n)
-        self.mods = nn.ModuleList(Module(vocab, dim, heads, hidden) for _ in range(n))
+        hidden = module_hidden(vocab, dim, (total_params - router_params) / n, bind)
+        self.mods = nn.ModuleList(Module(vocab, dim, heads, hidden, bind) for _ in range(n))
         self.router = nn.Linear(dim, n) if n > 1 else None
 
     def route_of(self, item):

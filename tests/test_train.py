@@ -759,3 +759,158 @@ def test_an_edit_to_the_exam_command_makes_existing_evidence_stale(tiny_runs, tm
     path = tmp_path / "train" / "exam.py"
     path.write_text(path.read_text().replace("math.ceil(0.8 * seeds)", "math.ceil(0.5 * seeds)"))
     assert eval_source_hash(tmp_path) != before  # a gate rule changed after training is not silently accepted
+
+
+# ---------- the bind head (experiments/arm_m_bind/PLAN.md) ----------
+
+def _data(scale):
+    from train.common import Data
+    return Data(load_config(scale))
+
+
+def test_without_the_bind_head_arm_m_starts_from_the_same_weights():
+    """The scales that existed before the bind head keep their exact starting weights."""
+    from train.common import new_arm
+    from train.records import state_hash
+    cfg = load_config("smoke")
+    arm = new_arm("M", 0, _data("smoke"), cfg)
+    assert count(arm) == 240013
+    assert state_hash(arm.state_dict()) == "9af32d34d2fd696e1ab26b7b5d7adaeeb979e0329b8dfa49fe11c1c8d3e7e5c2"
+    assert arm.mods[0].bind is None and not arm.binds
+
+
+def test_the_bind_head_keeps_the_module_budget_and_needs_arm_m():
+    for scale in ("smoke", "cpu_m1_rn"):
+        cfg = load_config(scale)
+        plain = count(Arm("M", 542, cfg["dim"], cfg["heads"], cfg["module_params"]))
+        bound = count(Arm("M", 542, cfg["dim"], cfg["heads"], cfg["module_params"], bind=True))
+        assert abs(plain - bound) <= 2 * cfg["dim"] + 1, (plain, bound)
+    for name in ("A", "B", "C", "T"):
+        with pytest.raises(ValueError):
+            Arm(name, 542, 32, 4, 120000, bind=True)
+
+
+def test_bind_targets_point_at_the_names_whose_values_the_answer_writes():
+    from train.common import bind_targets, fact_slots
+    prompt = ("rules : pago is quotient of product of dibo and zige and 1 0 0 . peda is difference of pago "
+              "and zup . facts : zado 3 0 . dibo 1 1 . zup 5 9 . zige 1 . proposed : pago 0 . peda - 5 9 . "
+              "ask : check peda ? =>").split()
+    answer = "work : pago = calc ( 1 1 * 1 / 1 0 0 ) = 0 ; peda = calc ( 0 - 5 9 ) = - 5 9 ; answer ok <eos>"
+    item = {"id": "x", "steps": [{"name": "pago", "formula": ["dibo", "*", "zige", "/", "1", "0", "0"]},
+                                 {"name": "peda", "formula": ["pago", "-", "zup"]}]}
+    tokens = prompt + answer.split()
+    at = {tokens[p]: p for p, _ in fact_slots(prompt)}
+    pago = len(prompt) + 2
+    queries, chosen, slots = bind_targets(item, tokens, len(prompt))
+    assert chosen == [at["dibo"], at["zige"], -1, pago, at["zup"]]
+    assert [tokens[q + 1] for q in queries] == ["1", "1", "1", "0", "5"]
+    assert slots == sorted(at.values()) + [pago, len(prompt) + 18]
+    with pytest.raises(ValueError):  # a copy that would not write the answer's number
+        bind_targets(item, prompt + answer.replace("calc ( 1 1", "calc ( 1 2").split(), len(prompt))
+
+
+def test_bind_targets_copy_exactly_on_every_answer_of_every_split():
+    from train.common import bind_targets
+    data = _data("smoke")
+    n = 0
+    for items in data.splits.values():
+        for item in items:
+            target, _ = gen.target_for(item, "worked")
+            queries, chosen, _ = bind_targets(item, item["prompt"] + target, len(item["prompt"]))
+            n += sum(c >= 0 for c in chosen)
+    assert n > 10000
+
+
+def test_the_bind_head_chooses_only_earlier_slots_or_none():
+    import torch
+    from model.net import BindHead
+    torch.manual_seed(0)
+    head, h = BindHead(8), torch.randn(2, 6, 8)
+    slots = torch.zeros(2, 6, dtype=torch.bool)
+    slots[0, [1, 4]] = True
+    scores = head(h, torch.tensor([0, 0, 1]), torch.tensor([3, 5, 5]), slots)
+    finite = torch.isfinite(scores)
+    assert finite[0].tolist() == [False, True, False, False, False, False, True]
+    assert finite[1].tolist() == [False, True, False, False, True, False, True]
+    assert finite[2].tolist() == [False] * 6 + [True]
+
+
+def test_the_bind_loss_trains_the_head():
+    import torch
+    from model.net import Module
+    from train.run import bind_loss
+    torch.manual_seed(0)
+    mod = Module(20, 16, 4, 32, bind=True)
+    x = torch.randint(0, 20, (2, 7))
+    rows = [{"bind": ([3, 5], [1, -1], [1, 2])}, {"bind": ([], [], [])}]
+    _, h = mod(torch.randn(2, 7, 16), x, hidden=True)
+    loss = bind_loss(mod.bind, h, rows)
+    loss.backward()
+    assert torch.isfinite(loss) and mod.bind.query.weight.grad.abs().sum() > 0
+
+
+def test_the_decoder_copies_what_the_bind_head_chooses():
+    """A module that writes the gold answer but a wrong digit at every copied operand, with a head
+    that chooses the gold names: the decoder must write the gold answer exactly, tool replies included."""
+    import torch
+    from train.common import bind_targets
+    from train.evaluate import generate
+    data = _data("smoke")
+    cfg = load_config("smoke")
+    items = [i for i in data.splits["val"] if i["task"] in ("solve", "check") and i["answerable"]][:12]
+    assert items
+    for item in items:
+        target, _ = gen.target_for(item, "worked")
+        gold = data.ids(item["prompt"] + target)
+        queries, chosen, _ = bind_targets(item, item["prompt"] + target, len(item["prompt"]))
+        pick = dict(zip(queries, chosen))
+        vocab = len(data.itos)
+
+        class Head:
+            def __call__(self, h, rows, cols, slots):
+                col = int(cols[0])
+                out = torch.full((1, h.shape[1] + 1), -1.0)
+                c = pick.get(col, -1)
+                out[0, h.shape[1] if c < 0 else c] = 1.0
+                return out
+
+        class Mod:
+            bind = Head()
+
+            def __call__(self, feats, x, hidden=False):
+                logits = torch.zeros(x.shape[0], x.shape[1], vocab)
+                for t in range(x.shape[1]):
+                    nxt = gold[t + 1] if t + 1 < len(gold) else data.stoi[gen.EOS]
+                    if pick.get(t, -1) >= 0:
+                        nxt = data.stoi["9" if data.itos[nxt] != "9" else "8"]
+                    logits[:, t, nxt] = 1.0
+                return logits, torch.zeros(x.shape[0], x.shape[1], 1)
+
+        class FakeArm:
+            binds, router, mods = True, None, [Mod()]
+
+        class FakeCore:
+            def features(self, x):
+                return x
+
+        out, _ = generate(FakeArm(), FakeCore(), data, [item], torch.ones(1, 1), cfg)
+        assert out[0] == target, (item["id"], out[0], target)
+
+
+def test_a_bind_run_trains_and_is_scored_end_to_end(tmp_path):
+    import torch
+    from train.common import new_arm
+    r = run_arm("M", 0, "tiny_bind", tmp_path)
+    assert r["train"]["tokens"] >= load_config("tiny_bind")["arm_tokens"]
+    assert set(gen.DEV_EXAMS) <= set(r["final"])
+    cfg = load_config("tiny_bind")
+    saved = torch.load(r["checkpoint"], weights_only=False)["model"]
+    start = new_arm("M", 0, _data("tiny_bind"), cfg).state_dict()
+    assert not torch.equal(saved["mods.0.bind.query.weight"], start["mods.0.bind.query.weight"])
+    # The read-only tools that rebuild arm M by hand must load a bind run too.
+    for cmd in ([sys.executable, "-m", "train.inspect", "--scale", "tiny_bind", "--seed", "0", "--arm", "M",
+                 "--exam", "val", "--out", str(tmp_path)],
+                [sys.executable, "experiments/arm_m_capacity/diagnose.py", "--scale", "tiny_bind", "--seed", "0",
+                 "--out", str(tmp_path), "--splits", "val"]):
+        done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr[-2000:]

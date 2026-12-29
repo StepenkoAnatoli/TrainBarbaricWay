@@ -84,21 +84,39 @@ def generate(arm, core, data, items, weights, cfg):
     """
     outputs, calls = [None] * len(items), [0] * len(items)
     eos = data.stoi[gen.EOS]
+    binds = getattr(arm, "binds", False)
+    digit_ids = torch.tensor([data.stoi[d] for d in "0123456789"])
     for start in range(0, len(items), cfg["eval_batch"]):
         chunk = list(range(start, min(start + cfg["eval_batch"], len(items))))
         seqs = [data.ids(items[i]["prompt"]) for i in chunk]
         plens = [len(s) for s in seqs]
         forced = [[] for _ in chunk]
         live = [len(s) < cfg["max_len"] for s in seqs]
+        nodigit = [False] * len(chunk)
         for _ in range(cfg["max_new"]):
             if not any(live):
                 break
             active = [k for k in range(len(chunk)) if live[k]]
             x = pad([seqs[k] for k in active])
-            logits = log_probs(arm, core, x, weights[[chunk[k] for k in active]])
+            if binds:
+                logits, h = arm.mods[0](core.features(x), x, hidden=True)
+            else:
+                logits = log_probs(arm, core, x, weights[[chunk[k] for k in active]])
             for row, k in enumerate(active):
                 if forced[k]:
                     token = forced[k].pop(0)
+                elif binds:
+                    scores = logits[row, len(seqs[k]) - 1].clone()
+                    if nodigit[k]:
+                        scores[digit_ids] = float("-inf")
+                    nodigit[k] = False
+                    token = int(scores.argmax())
+                    words = [data.itos[t] for t in seqs[k]]
+                    if _starts_operand(words, data.itos[token]):
+                        value = _bind_choice(arm, h[row], words, plens[k])
+                        if value is not None:
+                            token, *forced[k] = data.ids(value)
+                            nodigit[k] = True  # the next free choice may not extend the copied number
                 else:
                     token = int(logits[row, len(seqs[k]) - 1].argmax())
                 seqs[k].append(token)
@@ -119,6 +137,45 @@ def generate(arm, core, data, items, weights, cfg):
         for k, index in enumerate(chunk):
             outputs[index] = [data.itos[t] for t in seqs[k][plens[k]:]]
     return outputs, calls
+
+
+def _inside_calc(words):
+    """Whether the last token is inside an open `calc ( ... )`."""
+    depth = 0
+    for i in range(len(words) - 1, -1, -1):
+        w = words[i]
+        if w == ")":
+            depth += 1
+        elif w == "(":
+            if depth:
+                depth -= 1
+            elif i > 0 and words[i - 1] == "calc":
+                return True
+        elif w in ("=", ";", ":"):
+            return False
+    return False
+
+
+def _starts_operand(words, nxt):
+    """Whether the next token `nxt` would start a number inside `calc ( ... )`."""
+    if not _inside_calc(words):
+        return False
+    prev = words[-1]
+    unary_prev = prev == "-" and len(words) > 1 and words[-2] in common.UNARY_BEFORE
+    if nxt.isdigit():
+        return not prev.isdigit() and not unary_prev
+    return nxt == "-" and prev in common.UNARY_BEFORE
+
+
+def _bind_choice(arm, h, words, plen):
+    """The bind head's choice for the next operand: the value tokens to copy, or None (the module
+    writes it). Candidates: the facts' names in the prompt and the steps worked so far."""
+    slots = dict(common.fact_slots(words[:plen]) + common.step_slots(words, plen))
+    col = len(words) - 1
+    mask = torch.zeros(1, h.shape[0], dtype=torch.bool)
+    mask[0, [p for p in slots if p < col]] = True
+    pick = int(arm.mods[0].bind(h[None], torch.tensor([0]), torch.tensor([col]), mask)[0].argmax())
+    return slots.get(pick)
 
 
 def _pct(part, whole):
