@@ -21,33 +21,8 @@ import diagnose as dg  # noqa: E402
 from model.net import Arm  # noqa: E402
 from train.common import bind_targets, encode_example  # noqa: E402
 from train.inspect import _load_core  # noqa: E402
-from train.common import pad  # noqa: E402
-from train.run import Data, bind_loss, load_checkpoint, load_config, run_tag  # noqa: E402
-import torch.nn.functional as F  # noqa: E402
+from train.run import Data, component_losses, load_checkpoint, load_config, run_tag  # noqa: E402
 from tasks import gen  # noqa: E402
-
-
-@torch.no_grad()
-def component_losses(arm, core, exs, batch):
-    """Mean LM loss per supervised token and mean bind loss per operand, over `exs`, as in training."""
-    lm, tokens, bind, operands = 0.0, 0, 0.0, 0
-    for start in range(0, len(exs), batch):
-        rows = exs[start:start + batch]
-        x = pad([r["ids"] for r in rows])
-        labels = pad([r["labels"] for r in rows], -100)
-        logp, h = arm.mods[0](core.features(x), x, hidden=True)
-        lm += float(F.nll_loss(logp.reshape(-1, logp.shape[-1]), labels.reshape(-1), ignore_index=-100,
-                               reduction="sum"))
-        tokens += int((labels != -100).sum())
-        if arm.binds:
-            n = sum(len(r["bind"][0]) for r in rows)
-            if n:
-                bind += float(bind_loss(arm.mods[0].bind, h, rows)) * n
-                operands += n
-    out = {"lm": round(lm / tokens, 5), "tokens": tokens, "examples": len(exs)}
-    if arm.binds:
-        out.update(bind=round(bind / operands, 5), operands=operands, total=round(lm / tokens + bind / operands, 5))
-    return out
 
 
 def examples(data, items, arm, cfg):

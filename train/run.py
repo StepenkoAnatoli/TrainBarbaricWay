@@ -79,11 +79,14 @@ def learning_rate(cfg, step, progress):
 
 
 def train_loop(model, step_fn, budget, cfg, folder, fingerprint, budget_by="tokens",
-               on_quarter=None, sigterm_at=None):
+               on_quarter=None, sigterm_at=None, on_checkpoint=None):
     """Train until the budget is used, counted in `budget_by` units.
 
     step_fn returns (loss, counts) where counts has tokens, padded, supervised
-    and ops. Resumes from `folder` only if the checkpoint's fingerprint matches.
+    and ops, and may have `parts`: the loss's parts, each a float. Then, at
+    every regular checkpoint and at the end, the mean of each part since the
+    last log and on_checkpoint()'s measures go into state["loss_log"].
+    Resumes from `folder` only if the checkpoint's fingerprint matches.
     """
     params = [p for p in model.parameters() if p.requires_grad]
     opt = make_optimizer(model, cfg)
@@ -101,6 +104,18 @@ def train_loop(model, step_fn, budget, cfg, folder, fingerprint, budget_by="toke
 
     stop = {"flag": False}
     previous = signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__("flag", True))
+
+    def log_parts():
+        window = state.get("window")
+        if not window or not window["steps"]:
+            return
+        n = window["steps"]
+        entry = {"step": state["step"], "tokens": state["tokens"], "train_steps": n,
+                 "train": {k: round(v / n, 6) for k, v in window.items() if k != "steps"}}
+        if on_checkpoint:
+            entry.update(on_checkpoint())
+        state.setdefault("loss_log", []).append(entry)
+        state["window"] = {"steps": 0}
 
     def checkpoint():
         save_checkpoint(folder, {"model": model.state_dict(), "opt": opt.state_dict(),
@@ -124,6 +139,11 @@ def train_loop(model, step_fn, budget, cfg, folder, fingerprint, budget_by="toke
                 state[key] += counts[key]
             state["seconds"] += time.perf_counter() - began
             state["last_loss"] = float(loss.detach())
+            if "parts" in counts:
+                window = state.setdefault("window", {"steps": 0})
+                window["steps"] += 1
+                for key, value in counts["parts"].items():
+                    window[key] = window.get(key, 0.0) + value
             if on_quarter:
                 for q in (0.25, 0.5, 0.75):
                     if before < q * budget <= state[budget_by]:
@@ -134,7 +154,10 @@ def train_loop(model, step_fn, budget, cfg, folder, fingerprint, budget_by="toke
                 checkpoint()
                 raise Stopped(f"stopped at step {state['step']}")
             if state["step"] % cfg["ckpt_every"] == 0:
+                log_parts()
                 checkpoint()
+        if state.get("window", {}).get("steps"):
+            log_parts()
         checkpoint()
     finally:
         signal.signal(signal.SIGTERM, previous)
@@ -172,6 +195,38 @@ def step_ops(core, arm, b, t):
     if arm.name == "E":
         return end_to_end_ops(arm, b, t)
     return core_forward_ops(core, b, t) + module_train_ops(arm, b, t)
+
+
+@torch.no_grad()
+def component_losses(arm, core, exs, batch):
+    """Mean LM loss per supervised token and, for a bind arm, mean bind loss per operand, over the
+    encoded examples `exs`, as in training (experiments/arm_m_bind/PLAN.md, addendum)."""
+    lm, tokens, bind, operands = 0.0, 0, 0.0, 0
+    for start in range(0, len(exs), batch):
+        rows = exs[start:start + batch]
+        x = pad([r["ids"] for r in rows])
+        labels = pad([r["labels"] for r in rows], -100)
+        logp, h = arm.mods[0](core.features(x), x, hidden=True)
+        lm += float(F.nll_loss(logp.reshape(-1, logp.shape[-1]), labels.reshape(-1), ignore_index=-100,
+                               reduction="sum"))
+        tokens += int((labels != -100).sum())
+        if arm.binds:
+            n = sum(len(r["bind"][0]) for r in rows)
+            if n:
+                bind += float(bind_loss(arm.mods[0].bind, h, rows)) * n
+                operands += n
+    out = {"lm": round(lm / tokens, 6), "tokens": tokens, "examples": len(exs)}
+    if arm.binds:
+        out.update(bind=round(bind / operands, 6), operands=operands, total=round(lm / tokens + bind / operands, 6))
+    return out
+
+
+def bind_example(data, item, style, max_len):
+    """encode_example with the bind head's targets, or None if too long."""
+    ex = encode_example(data, item, style, max_len)
+    if ex is not None:
+        ex["bind"] = common.bind_targets(item, item["prompt"] + gen.target_for(item, style)[0], ex["plen"])
+    return ex
 
 
 def bind_loss(head, h, rows):
@@ -281,6 +336,9 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
 
     core, core_info = get_core(data, cfg, seed, seed_dir, core_fp)
     arm = new_arm(name, seed, data, cfg)
+    fresh = cfg.get("fresh_names", False)
+    if fresh and (name != "M" or not arm.binds):
+        raise ValueError("fresh_names is defined for arm M with its bind head (experiments/arm_m_fresh/PLAN.md)")
 
     pools, skipped = [[] for _ in arm.routes], 0
     for item in data.train:
@@ -291,6 +349,8 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
             if arm.binds:
                 ex["bind"] = common.bind_targets(item, item["prompt"] + gen.target_for(item, arm.style)[0],
                                                  ex["plen"])
+            if fresh:
+                ex["item"] = item
             pools[arm.route_of(item)].append(ex)
     sizes = [len(p) for p in pools]
     trainable = count(arm)
@@ -301,6 +361,15 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
         rng = random.Random(f"{seed}/{tag}/{step}")
         route = rng.choices(range(len(pools)), weights=sizes)[0]
         rows = rng.sample(pools[route], min(cfg["batch"], sizes[route]))
+        if fresh:  # new training-pool names for every example drawn; its own stream, so the draw is unchanged
+            names = random.Random(f"{seed}/{tag}/{step}/names")
+            renamed = [bind_example(data, common.freshly_named(r["item"], names), arm.style, cfg["max_len"])
+                       for r in rows]
+            for old, new in zip(rows, renamed):
+                if new is None or len(new["ids"]) != len(old["ids"]) or new["supervised"] != old["supervised"] \
+                        or new["bind"][0] != old["bind"][0]:
+                    raise RuntimeError(f"renaming changed more than the names of {old['item']['id']}")
+            rows = renamed
         x = pad([r["ids"] for r in rows])
         labels = pad([r["labels"] for r in rows], -100)
         if arm.router is not None:
@@ -311,21 +380,38 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
         else:
             logp = arm.logits(core, x, route)
         loss = F.nll_loss(logp.reshape(-1, logp.shape[-1]), labels.reshape(-1), ignore_index=-100)
+        counts = {}
         if arm.binds:
-            loss = loss + bind_loss(arm.mods[0].bind, h, rows)
+            part = bind_loss(arm.mods[0].bind, h, rows)
+            counts["parts"] = {"lm": float(loss.detach()), "bind": float(part.detach())}
+            loss = loss + part
         if arm.router is not None:
             lengths = torch.tensor([r["plen"] for r in rows])
             loss = loss + F.cross_entropy(arm.route_logits(feats, lengths), torch.full((len(rows),), route))
         b, t = x.shape
         return loss, {"tokens": sum(len(r["ids"]) for r in rows), "padded": x.numel(),
-                      "supervised": sum(r["supervised"] for r in rows), "ops": step_ops(core, arm, b, t)}
+                      "supervised": sum(r["supervised"] for r in rows), "ops": step_ops(core, arm, b, t), **counts}
 
     def on_quarter():
         stats = evaluate_split(arm, core, data, "dev_unseen", cfg)
         arm.train()
         return {"dev_unseen_score": stats["score"], "dev_unseen_by_form": stats["score_by_form"]}
 
-    state = train_loop(arm, step_fn, budget, cfg, folder / "ckpt", fingerprint, budget_by, on_quarter, sigterm_at)
+    on_checkpoint = None
+    if arm.binds:  # the loss's parts on validation, as named and renamed to pool names (experiments/arm_m_fresh)
+        checks = {"val": [bind_example(data, i, arm.style, cfg["max_len"]) for i in data.splits["val"]]}
+        checks["val_poolnames"] = [bind_example(data, i, arm.style, cfg["max_len"])
+                                   for i in common.pool_renamed(data.splits["val"])]
+        checks = {k: [e for e in v if e is not None] for k, v in checks.items()}
+
+        def on_checkpoint():
+            arm.eval()
+            out = {k: component_losses(arm, core, v, cfg["eval_batch"]) for k, v in checks.items()}
+            arm.train()
+            return out
+
+    state = train_loop(arm, step_fn, budget, cfg, folder / "ckpt", fingerprint, budget_by, on_quarter, sigterm_at,
+                       on_checkpoint)
 
     result = {
         "run_id": f"{scale}-seed{seed}-{tag}", "arm": name, "seed": seed, "scale": scale,
@@ -345,6 +431,7 @@ def run_arm(name, seed, scale, out, pool_frac=1.0, sigterm_at=None, budget_by="t
                   "budget": budget, "optimizer": cfg["optimizer"]},
         # Made during training under the evaluation code of the time; --rescore cannot redo it.
         "curve": state["curve"], "curve_eval_fingerprint": scored_fp,
+        "loss_log": state.get("loss_log"),
         "checkpoint": str(folder / "ckpt" / "latest.pt"),
         "checkpoint_sha": state_hash(arm.state_dict()),
     }
