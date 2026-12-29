@@ -1,0 +1,1148 @@
+{
+ "run_id": "cpu_m1_wide-seed1-M",
+ "arm": "M",
+ "seed": 1,
+ "scale": "cpu_m1_wide",
+ "pool_frac": 1.0,
+ "budget_by": "tokens",
+ "train_hash": "4f1d2c6353ac4b42",
+ "config_hash": "b50d76928d100ff0",
+ "fingerprint": "3b5c3610b043824b",
+ "data_hashes": {
+  "train": "3840898002be4368",
+  "val": "065f59d8da42c40b",
+  "dev_seen": "8cab6504e8be8c6e",
+  "dev_harder": "9c733adf889c9c46",
+  "dev_combo": "47f1daf7fb358979",
+  "dev_cross": "0c16adcab411bb4e",
+  "dev_unseen": "4cb7e895bc41735f",
+  "dev_renamed": "62a9e5393ede699d",
+  "dev_transfer": "fe48c55cee17b18d",
+  "vocabulary": "297bdebdea9c255b"
+ },
+ "device": "cpu",
+ "threads": 1,
+ "provider": "local",
+ "provider_terms": null,
+ "billed_usd": {
+  "free_credit": 0.0,
+  "cash": 0.0
+ },
+ "params": {
+  "core": 569758,
+  "trainable": 1000125,
+  "active_per_example": 1000125
+ },
+ "core": {
+  "tokens": 11734428,
+  "padded": 19590112,
+  "seconds": 896.23,
+  "steps": 4945,
+  "final_loss": 1.2884032726287842,
+  "resumes": 0,
+  "params": 569758,
+  "est_operations": 66200872532352
+ },
+ "train": {
+  "tokens": 34957961,
+  "padded_tokens": 57559712,
+  "supervised_tokens": 8348078,
+  "steps": 14107,
+  "seconds": 5917.34,
+  "resumes": 2,
+  "last_loss": 0.04282793030142784,
+  "skipped_too_long": 0,
+  "est_operations": 419462292246720,
+  "est_operations_formula": "per step, on the padded batch of b sequences of length T, counting matrix weights only (no embedding lookups): frozen core forward 2*core_block_params*b*T + 4*layers*dim*b*T^2; module forward and backward 3*(2*module_params*b*T + 4*dim*b*T^2 + 2*dim*b*T^2), the last term the copy head's attention; router forward and backward 3*2*router_params*b; arm E forward and backward 3*(2*matrix_params*b*T + 4*(layers+1)*dim*b*T^2 + 2*dim*b*T^2). Ignores optimiser updates and evaluation.",
+  "budget": 34956400,
+  "optimizer": {
+   "name": "adamw",
+   "betas": [
+    0.9,
+    0.999
+   ],
+   "eps": 1e-08,
+   "weight_decay": 0.01,
+   "grad_clip": 1.0,
+   "min_lr_frac": 0.1
+  }
+ },
+ "curve": [
+  {
+   "budget": 0.25,
+   "tokens": 8741132,
+   "dev_unseen_score": 9.4,
+   "dev_unseen_by_form": {
+    "words": 9.66,
+    "reordered": 9.11
+   }
+  },
+  {
+   "budget": 0.5,
+   "tokens": 17479422,
+   "dev_unseen_score": 10.5,
+   "dev_unseen_by_form": {
+    "words": 10.23,
+    "reordered": 10.81
+   }
+  },
+  {
+   "budget": 0.75,
+   "tokens": 26218397,
+   "dev_unseen_score": 9.6,
+   "dev_unseen_by_form": {
+    "words": 8.52,
+    "reordered": 10.81
+   }
+  }
+ ],
+ "curve_eval_fingerprint": "54bdde0eeac760b4",
+ "checkpoint": "runs/cpu_m1_wide/seed1/M/ckpt/latest.pt",
+ "checkpoint_sha": "697190a6d6c99fb8f9f7db93b7a0f88a47f086a1390e12c999b53cce034ead7a",
+ "start": {
+  "val": {
+   "n": 1000,
+   "grounded": 0,
+   "consistent": 0,
+   "answer_correct": 0,
+   "unanswerable": 213,
+   "declined_right": 0,
+   "wrongly_declined": 0,
+   "confident_errors": 1000,
+   "second_checked": 50,
+   "score": 0.0,
+   "consistent_score": 0.0,
+   "answer_score": 0.0,
+   "confident_error_rate": 100.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 0,
+     "n": 486,
+     "score": 0.0
+    },
+    "form:words": {
+     "grounded": 0,
+     "n": 514,
+     "score": 0.0
+    },
+    "structure:None": {
+     "grounded": 0,
+     "n": 1000,
+     "score": 0.0
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 238,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 230,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 319,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 0,
+     "n": 213,
+     "score": 0.0
+    }
+   },
+   "score_by_form": {
+    "words": 0.0,
+    "reordered": 0.0
+   },
+   "tokens_per_answer": 110.0,
+   "tool_calls_per_answer": 0.0,
+   "ms_per_answer": 594.96,
+   "router_accuracy": null,
+   "sample_output": "revenue . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+  },
+  "dev_seen": {
+   "n": 1000,
+   "grounded": 0,
+   "consistent": 0,
+   "answer_correct": 0,
+   "unanswerable": 230,
+   "declined_right": 0,
+   "wrongly_declined": 0,
+   "confident_errors": 1000,
+   "second_checked": 50,
+   "score": 0.0,
+   "consistent_score": 0.0,
+   "answer_score": 0.0,
+   "confident_error_rate": 100.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 0,
+     "n": 488,
+     "score": 0.0
+    },
+    "form:words": {
+     "grounded": 0,
+     "n": 512,
+     "score": 0.0
+    },
+    "structure:None": {
+     "grounded": 0,
+     "n": 1000,
+     "score": 0.0
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 212,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 229,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 329,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 0,
+     "n": 230,
+     "score": 0.0
+    }
+   },
+   "score_by_form": {
+    "words": 0.0,
+    "reordered": 0.0
+   },
+   "tokens_per_answer": 110.0,
+   "tool_calls_per_answer": 0.0,
+   "ms_per_answer": 605.68,
+   "router_accuracy": null,
+   "sample_output": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+  },
+  "dev_harder": {
+   "n": 1000,
+   "grounded": 0,
+   "consistent": 0,
+   "answer_correct": 0,
+   "unanswerable": 192,
+   "declined_right": 0,
+   "wrongly_declined": 0,
+   "confident_errors": 1000,
+   "second_checked": 50,
+   "score": 0.0,
+   "consistent_score": 0.0,
+   "answer_score": 0.0,
+   "confident_error_rate": 100.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 0,
+     "n": 500,
+     "score": 0.0
+    },
+    "form:words": {
+     "grounded": 0,
+     "n": 500,
+     "score": 0.0
+    },
+    "structure:None": {
+     "grounded": 0,
+     "n": 1000,
+     "score": 0.0
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 262,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 218,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 328,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 0,
+     "n": 192,
+     "score": 0.0
+    }
+   },
+   "score_by_form": {
+    "words": 0.0,
+    "reordered": 0.0
+   },
+   "tokens_per_answer": 110.0,
+   "tool_calls_per_answer": 0.0,
+   "ms_per_answer": 737.04,
+   "router_accuracy": null,
+   "sample_output": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+  },
+  "dev_combo": {
+   "n": 1000,
+   "grounded": 0,
+   "consistent": 0,
+   "answer_correct": 0,
+   "unanswerable": 210,
+   "declined_right": 0,
+   "wrongly_declined": 0,
+   "confident_errors": 1000,
+   "second_checked": 50,
+   "score": 0.0,
+   "consistent_score": 0.0,
+   "answer_score": 0.0,
+   "confident_error_rate": 100.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 0,
+     "n": 498,
+     "score": 0.0
+    },
+    "form:words": {
+     "grounded": 0,
+     "n": 502,
+     "score": 0.0
+    },
+    "structure:None": {
+     "grounded": 0,
+     "n": 1000,
+     "score": 0.0
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 202,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 236,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 352,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 0,
+     "n": 210,
+     "score": 0.0
+    }
+   },
+   "score_by_form": {
+    "words": 0.0,
+    "reordered": 0.0
+   },
+   "tokens_per_answer": 110.0,
+   "tool_calls_per_answer": 0.0,
+   "ms_per_answer": 560.83,
+   "router_accuracy": null,
+   "sample_output": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+  },
+  "dev_cross": {
+   "n": 1000,
+   "grounded": 0,
+   "consistent": 0,
+   "answer_correct": 0,
+   "unanswerable": 192,
+   "declined_right": 0,
+   "wrongly_declined": 0,
+   "confident_errors": 1000,
+   "second_checked": 50,
+   "score": 0.0,
+   "consistent_score": 0.0,
+   "answer_score": 0.0,
+   "confident_error_rate": 100.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 0,
+     "n": 489,
+     "score": 0.0
+    },
+    "form:words": {
+     "grounded": 0,
+     "n": 511,
+     "score": 0.0
+    },
+    "structure:None": {
+     "grounded": 0,
+     "n": 1000,
+     "score": 0.0
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 262,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 234,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 312,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 0,
+     "n": 192,
+     "score": 0.0
+    }
+   },
+   "score_by_form": {
+    "words": 0.0,
+    "reordered": 0.0
+   },
+   "tokens_per_answer": 110.0,
+   "tool_calls_per_answer": 0.0,
+   "ms_per_answer": 638.59,
+   "router_accuracy": null,
+   "sample_output": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+  },
+  "dev_unseen": {
+   "n": 1000,
+   "grounded": 0,
+   "consistent": 0,
+   "answer_correct": 0,
+   "unanswerable": 201,
+   "declined_right": 0,
+   "wrongly_declined": 0,
+   "confident_errors": 1000,
+   "second_checked": 50,
+   "score": 0.0,
+   "consistent_score": 0.0,
+   "answer_score": 0.0,
+   "confident_error_rate": 100.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 0,
+     "n": 472,
+     "score": 0.0
+    },
+    "form:words": {
+     "grounded": 0,
+     "n": 528,
+     "score": 0.0
+    },
+    "structure:novel": {
+     "grounded": 0,
+     "n": 527,
+     "score": 0.0
+    },
+    "structure:renamed": {
+     "grounded": 0,
+     "n": 473,
+     "score": 0.0
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 252,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 234,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 313,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 0,
+     "n": 201,
+     "score": 0.0
+    }
+   },
+   "score_by_form": {
+    "words": 0.0,
+    "reordered": 0.0
+   },
+   "tokens_per_answer": 110.0,
+   "tool_calls_per_answer": 0.0,
+   "ms_per_answer": 660.73,
+   "router_accuracy": null,
+   "sample_output": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+  },
+  "dev_renamed": {
+   "n": 1000,
+   "grounded": 0,
+   "consistent": 0,
+   "answer_correct": 0,
+   "unanswerable": 197,
+   "declined_right": 0,
+   "wrongly_declined": 0,
+   "confident_errors": 1000,
+   "second_checked": 50,
+   "score": 0.0,
+   "consistent_score": 0.0,
+   "answer_score": 0.0,
+   "confident_error_rate": 100.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 0,
+     "n": 458,
+     "score": 0.0
+    },
+    "form:words": {
+     "grounded": 0,
+     "n": 542,
+     "score": 0.0
+    },
+    "structure:None": {
+     "grounded": 0,
+     "n": 1000,
+     "score": 0.0
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 238,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 239,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 326,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 0,
+     "n": 197,
+     "score": 0.0
+    }
+   },
+   "score_by_form": {
+    "words": 0.0,
+    "reordered": 0.0
+   },
+   "tokens_per_answer": 110.0,
+   "tool_calls_per_answer": 0.0,
+   "ms_per_answer": 614.32,
+   "router_accuracy": null,
+   "sample_output": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+  },
+  "dev_transfer": {
+   "n": 1000,
+   "grounded": 0,
+   "consistent": 0,
+   "answer_correct": 0,
+   "unanswerable": 203,
+   "declined_right": 0,
+   "wrongly_declined": 0,
+   "confident_errors": 1000,
+   "second_checked": 50,
+   "score": 0.0,
+   "consistent_score": 0.0,
+   "answer_score": 0.0,
+   "confident_error_rate": 100.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 0,
+     "n": 474,
+     "score": 0.0
+    },
+    "form:words": {
+     "grounded": 0,
+     "n": 526,
+     "score": 0.0
+    },
+    "structure:novel": {
+     "grounded": 0,
+     "n": 538,
+     "score": 0.0
+    },
+    "structure:renamed": {
+     "grounded": 0,
+     "n": 462,
+     "score": 0.0
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 250,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 237,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 310,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 0,
+     "n": 203,
+     "score": 0.0
+    }
+   },
+   "score_by_form": {
+    "words": 0.0,
+    "reordered": 0.0
+   },
+   "tokens_per_answer": 110.0,
+   "tool_calls_per_answer": 0.0,
+   "ms_per_answer": 648.9,
+   "router_accuracy": null,
+   "sample_output": "6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6"
+  },
+  "val_loss": 5.46055
+ },
+ "final": {
+  "val": {
+   "n": 1000,
+   "grounded": 681,
+   "consistent": 693,
+   "answer_correct": 694,
+   "unanswerable": 213,
+   "declined_right": 200,
+   "wrongly_declined": 0,
+   "confident_errors": 305,
+   "second_checked": 50,
+   "score": 68.1,
+   "consistent_score": 69.3,
+   "answer_score": 69.4,
+   "confident_error_rate": 30.5,
+   "groups": {
+    "form:reordered": {
+     "grounded": 345,
+     "n": 486,
+     "score": 70.99
+    },
+    "form:words": {
+     "grounded": 336,
+     "n": 514,
+     "score": 65.37
+    },
+    "structure:None": {
+     "grounded": 681,
+     "n": 1000,
+     "score": 68.1
+    },
+    "task:check": {
+     "grounded": 12,
+     "n": 238,
+     "score": 5.04
+    },
+    "task:plan": {
+     "grounded": 230,
+     "n": 230,
+     "score": 100.0
+    },
+    "task:solve": {
+     "grounded": 239,
+     "n": 319,
+     "score": 74.92
+    },
+    "task:unanswerable": {
+     "grounded": 200,
+     "n": 213,
+     "score": 93.9
+    }
+   },
+   "score_by_form": {
+    "words": 65.37,
+    "reordered": 70.99
+   },
+   "tokens_per_answer": 21.7,
+   "tool_calls_per_answer": 0.919,
+   "ms_per_answer": 67.32,
+   "router_accuracy": null,
+   "sample_output": "plan : profit <eos>"
+  },
+  "dev_seen": {
+   "n": 1000,
+   "grounded": 710,
+   "consistent": 716,
+   "answer_correct": 719,
+   "unanswerable": 230,
+   "declined_right": 217,
+   "wrongly_declined": 7,
+   "confident_errors": 274,
+   "second_checked": 50,
+   "score": 71.0,
+   "consistent_score": 71.6,
+   "answer_score": 71.9,
+   "confident_error_rate": 27.4,
+   "groups": {
+    "form:reordered": {
+     "grounded": 355,
+     "n": 488,
+     "score": 72.75
+    },
+    "form:words": {
+     "grounded": 355,
+     "n": 512,
+     "score": 69.34
+    },
+    "structure:None": {
+     "grounded": 710,
+     "n": 1000,
+     "score": 71.0
+    },
+    "task:check": {
+     "grounded": 6,
+     "n": 212,
+     "score": 2.83
+    },
+    "task:plan": {
+     "grounded": 226,
+     "n": 229,
+     "score": 98.69
+    },
+    "task:solve": {
+     "grounded": 261,
+     "n": 329,
+     "score": 79.33
+    },
+    "task:unanswerable": {
+     "grounded": 217,
+     "n": 230,
+     "score": 94.35
+    }
+   },
+   "score_by_form": {
+    "words": 69.34,
+    "reordered": 72.75
+   },
+   "tokens_per_answer": 21.04,
+   "tool_calls_per_answer": 0.888,
+   "ms_per_answer": 61.44,
+   "router_accuracy": null,
+   "sample_output": "work : profit = calc ( 2 4 - 2 1 ) = 3 ; balance = calc ( 3 + 7 0 - 1 4 ) = 5 9 ; answer 5 9 <eos>"
+  },
+  "dev_harder": {
+   "n": 1000,
+   "grounded": 116,
+   "consistent": 194,
+   "answer_correct": 196,
+   "unanswerable": 192,
+   "declined_right": 116,
+   "wrongly_declined": 35,
+   "confident_errors": 751,
+   "second_checked": 50,
+   "score": 11.6,
+   "consistent_score": 19.4,
+   "answer_score": 19.6,
+   "confident_error_rate": 75.1,
+   "groups": {
+    "form:reordered": {
+     "grounded": 67,
+     "n": 500,
+     "score": 13.4
+    },
+    "form:words": {
+     "grounded": 49,
+     "n": 500,
+     "score": 9.8
+    },
+    "structure:None": {
+     "grounded": 116,
+     "n": 1000,
+     "score": 11.6
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 262,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 0,
+     "n": 218,
+     "score": 0.0
+    },
+    "task:solve": {
+     "grounded": 0,
+     "n": 328,
+     "score": 0.0
+    },
+    "task:unanswerable": {
+     "grounded": 116,
+     "n": 192,
+     "score": 60.42
+    }
+   },
+   "score_by_form": {
+    "words": 9.8,
+    "reordered": 13.4
+   },
+   "tokens_per_answer": 25.52,
+   "tool_calls_per_answer": 1.101,
+   "ms_per_answer": 107.21,
+   "router_accuracy": null,
+   "sample_output": "work : profit = calc ( 1 4 - 8 6 ) = - 7 2 ; answer - 7 2 <eos>"
+  },
+  "dev_combo": {
+   "n": 1000,
+   "grounded": 245,
+   "consistent": 263,
+   "answer_correct": 263,
+   "unanswerable": 210,
+   "declined_right": 172,
+   "wrongly_declined": 169,
+   "confident_errors": 543,
+   "second_checked": 50,
+   "score": 24.5,
+   "consistent_score": 26.3,
+   "answer_score": 26.3,
+   "confident_error_rate": 54.3,
+   "groups": {
+    "form:reordered": {
+     "grounded": 120,
+     "n": 498,
+     "score": 24.1
+    },
+    "form:words": {
+     "grounded": 125,
+     "n": 502,
+     "score": 24.9
+    },
+    "structure:None": {
+     "grounded": 245,
+     "n": 1000,
+     "score": 24.5
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 202,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 68,
+     "n": 236,
+     "score": 28.81
+    },
+    "task:solve": {
+     "grounded": 5,
+     "n": 352,
+     "score": 1.42
+    },
+    "task:unanswerable": {
+     "grounded": 172,
+     "n": 210,
+     "score": 81.9
+    }
+   },
+   "score_by_form": {
+    "words": 24.9,
+    "reordered": 24.1
+   },
+   "tokens_per_answer": 16.7,
+   "tool_calls_per_answer": 0.673,
+   "ms_per_answer": 48.71,
+   "router_accuracy": null,
+   "sample_output": "work : trips = calc ( ( 2 6 + 8 - 1 ) / 8 ) = 4 ; answer 4 <eos>"
+  },
+  "dev_cross": {
+   "n": 1000,
+   "grounded": 233,
+   "consistent": 244,
+   "answer_correct": 244,
+   "unanswerable": 192,
+   "declined_right": 124,
+   "wrongly_declined": 246,
+   "confident_errors": 474,
+   "second_checked": 50,
+   "score": 23.3,
+   "consistent_score": 24.4,
+   "answer_score": 24.4,
+   "confident_error_rate": 47.4,
+   "groups": {
+    "form:reordered": {
+     "grounded": 124,
+     "n": 489,
+     "score": 25.36
+    },
+    "form:words": {
+     "grounded": 109,
+     "n": 511,
+     "score": 21.33
+    },
+    "structure:None": {
+     "grounded": 233,
+     "n": 1000,
+     "score": 23.3
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 262,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 104,
+     "n": 234,
+     "score": 44.44
+    },
+    "task:solve": {
+     "grounded": 5,
+     "n": 312,
+     "score": 1.6
+    },
+    "task:unanswerable": {
+     "grounded": 124,
+     "n": 192,
+     "score": 64.58
+    }
+   },
+   "score_by_form": {
+    "words": 21.33,
+    "reordered": 25.36
+   },
+   "tokens_per_answer": 17.33,
+   "tool_calls_per_answer": 0.71,
+   "ms_per_answer": 58.49,
+   "router_accuracy": null,
+   "sample_output": "missing units <eos>"
+  },
+  "dev_unseen": {
+   "n": 1000,
+   "grounded": 102,
+   "consistent": 118,
+   "answer_correct": 118,
+   "unanswerable": 201,
+   "declined_right": 13,
+   "wrongly_declined": 48,
+   "confident_errors": 808,
+   "second_checked": 50,
+   "score": 10.2,
+   "consistent_score": 11.8,
+   "answer_score": 11.8,
+   "confident_error_rate": 80.8,
+   "groups": {
+    "form:reordered": {
+     "grounded": 57,
+     "n": 472,
+     "score": 12.08
+    },
+    "form:words": {
+     "grounded": 45,
+     "n": 528,
+     "score": 8.52
+    },
+    "structure:novel": {
+     "grounded": 37,
+     "n": 527,
+     "score": 7.02
+    },
+    "structure:renamed": {
+     "grounded": 65,
+     "n": 473,
+     "score": 13.74
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 252,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 78,
+     "n": 234,
+     "score": 33.33
+    },
+    "task:solve": {
+     "grounded": 11,
+     "n": 313,
+     "score": 3.51
+    },
+    "task:unanswerable": {
+     "grounded": 13,
+     "n": 201,
+     "score": 6.47
+    }
+   },
+   "score_by_form": {
+    "words": 8.52,
+    "reordered": 12.08
+   },
+   "tokens_per_answer": 23.39,
+   "tool_calls_per_answer": 0.982,
+   "ms_per_answer": 84.85,
+   "router_accuracy": null,
+   "sample_output": "plan : order <eos>"
+  },
+  "dev_renamed": {
+   "n": 1000,
+   "grounded": 172,
+   "consistent": 198,
+   "answer_correct": 203,
+   "unanswerable": 197,
+   "declined_right": 17,
+   "wrongly_declined": 41,
+   "confident_errors": 711,
+   "second_checked": 50,
+   "score": 17.2,
+   "consistent_score": 19.8,
+   "answer_score": 20.3,
+   "confident_error_rate": 71.1,
+   "groups": {
+    "form:reordered": {
+     "grounded": 85,
+     "n": 458,
+     "score": 18.56
+    },
+    "form:words": {
+     "grounded": 87,
+     "n": 542,
+     "score": 16.05
+    },
+    "structure:None": {
+     "grounded": 172,
+     "n": 1000,
+     "score": 17.2
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 238,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 132,
+     "n": 239,
+     "score": 55.23
+    },
+    "task:solve": {
+     "grounded": 23,
+     "n": 326,
+     "score": 7.06
+    },
+    "task:unanswerable": {
+     "grounded": 17,
+     "n": 197,
+     "score": 8.63
+    }
+   },
+   "score_by_form": {
+    "words": 16.05,
+    "reordered": 18.56
+   },
+   "tokens_per_answer": 22.11,
+   "tool_calls_per_answer": 0.945,
+   "ms_per_answer": 74.93,
+   "router_accuracy": null,
+   "sample_output": "work : mirb = calc ( 2 8 * 1 3 / 1 0 0 ) = 3 ; answer 3 <eos>"
+  },
+  "dev_transfer": {
+   "n": 1000,
+   "grounded": 100,
+   "consistent": 112,
+   "answer_correct": 112,
+   "unanswerable": 203,
+   "declined_right": 11,
+   "wrongly_declined": 6,
+   "confident_errors": 860,
+   "second_checked": 50,
+   "score": 10.0,
+   "consistent_score": 11.2,
+   "answer_score": 11.2,
+   "confident_error_rate": 86.0,
+   "groups": {
+    "form:reordered": {
+     "grounded": 49,
+     "n": 474,
+     "score": 10.34
+    },
+    "form:words": {
+     "grounded": 51,
+     "n": 526,
+     "score": 9.7
+    },
+    "structure:novel": {
+     "grounded": 29,
+     "n": 538,
+     "score": 5.39
+    },
+    "structure:renamed": {
+     "grounded": 71,
+     "n": 462,
+     "score": 15.37
+    },
+    "task:check": {
+     "grounded": 0,
+     "n": 250,
+     "score": 0.0
+    },
+    "task:plan": {
+     "grounded": 79,
+     "n": 237,
+     "score": 33.33
+    },
+    "task:solve": {
+     "grounded": 10,
+     "n": 310,
+     "score": 3.23
+    },
+    "task:unanswerable": {
+     "grounded": 11,
+     "n": 203,
+     "score": 5.42
+    }
+   },
+   "score_by_form": {
+    "words": 9.7,
+    "reordered": 10.34
+   },
+   "tokens_per_answer": 23.86,
+   "tool_calls_per_answer": 1.05,
+   "ms_per_answer": 76.71,
+   "router_accuracy": null,
+   "sample_output": "work : lease = calc ( 6 6 * 3 6 ) = 2 3 7 6 ; answer 2 3 7 6 <eos>"
+  },
+  "val_loss": 0.05066
+ },
+ "floors": {
+  "val": {
+   "grounded": 16.1,
+   "answer": 16.1
+  },
+  "dev_seen": {
+   "grounded": 16.8,
+   "answer": 16.8
+  },
+  "dev_harder": {
+   "grounded": 3.5,
+   "answer": 3.5
+  },
+  "dev_combo": {
+   "grounded": 5.9,
+   "answer": 5.9
+  },
+  "dev_cross": {
+   "grounded": 5.5,
+   "answer": 5.5
+  },
+  "dev_unseen": {
+   "grounded": 14.3,
+   "answer": 14.3
+  },
+  "dev_renamed": {
+   "grounded": 18.5,
+   "answer": 18.5
+  },
+  "dev_transfer": {
+   "grounded": 16.4,
+   "answer": 16.4
+  }
+ },
+ "dev_unseen_gain_points": 12.08,
+ "dev_unseen_gain_points_words": 8.52,
+ "dev_unseen_gain_per_cpu_hour": 7.35,
+ "eval_hash": "ef3145f4b0f689a5",
+ "eval_fingerprint": "54bdde0eeac760b4",
+ "source_hash": "fa2a4a5237ee1d40",
+ "git_commit": "7863ccd",
+ "git_dirty": false,
+ "validity_gate_val_score": 68.1,
+ "validity_gate_passed": true
+}
