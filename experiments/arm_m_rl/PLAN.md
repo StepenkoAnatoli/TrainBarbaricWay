@@ -35,9 +35,15 @@ favour a flipped operator or a new shape, because no training prompt has one. Th
   meets it.
 - **E3, signal check, no training.** With the settings below, sample the first 64 steps' prompts (512). Required:
   - at least 20% of prompt groups hold both a rewarded and an unrewarded sample;
-  - zero checker disagreements.
+  - zero checker disagreements;
+  - **gradient-norm ratio (added 2026-12-31, before any run):** log the global gradient norm of `L_sup` and of
+    `w_pg · L_pg` separately (trainable parameters, before clipping) on the E3 sample and on every training step.
+    The median over steps of `‖∇(w_pg · L_pg)‖ / ‖∇L_sup‖` must be at least **0.10**. Below that the run is
+    declared **uninformative** (reward signal drowned by normalisation), not a dead end, and the `R − S < 10`
+    reading below does not apply.
 
-  If E3 fails, no RL run starts. That is reported as a dead end of this design.
+  If E3 fails on mixed groups or disagreements, no RL run starts. That is reported as a dead end of this design.
+  If E3 fails only on the gradient-norm ratio, no run starts either, but the reading is uninformative, above.
 
 ## Reward: the repo's checkers only
 
@@ -74,10 +80,29 @@ favour a flipped operator or a new shape, because no training prompt has one. Th
   - Torch generator seeded from `{seed}/rl/{step}/sample`.
   - `max_new` 110, as scoring. An output without `<eos>` earns 0.
 - **Advantage:** r minus the mean r of that prompt's k samples. No division by the spread.
-- **Loss:** L = L_sup + L_pg.
+- **Loss:** L = L_sup + w_pg · L_pg, with the normalisation and weight registered here before any run
+  (amended 2026-12-31; audit arithmetic below).
   - **L_sup:** the supervised loss on the gold answers of the same 8 prompts, with the bind loss at weight 1.0, exactly
-    as the start was trained.
-  - **L_pg:** −Σ A·log π over the model's own choices, divided by the number of those choices in the step, weight 1.0.
+    as the start was trained. As coded (`train/run.py`), that is mean LM loss per supervised token plus mean bind
+    loss per operand.
+  - **Why the original L_pg was drowned:** as first written, `L_pg` was `−Σ A·log π` divided by all choices in the
+    step (8 prompts × 8 samples × T_c choices), weight 1.0. Per-token coefficient ratio against the supervised LM
+    term is `|A| / k = |A| / 8` (supervised denominator 8 × T_sup; `cpu_m1_bind` seed 0: 8,344,670 supervised
+    tokens / (14,118 × 32) = 18.47 per example, so 147.8 supervised tokens per step against about 1,182 sampled
+    choices). Mean `|A|` in a mixed group is `2p(1−p) ≤ 0.5`. Unmixed groups (A = 0) still counted in the
+    denominator, so at the E3 floor of 20% mixed groups the aggregate PG scale was about 1/40 of supervised
+    before `|A|`, at most 1/80 with it. Adam rescales the total, not the ratio. A dead-end reading under that
+    weighting could mean drowned signal, not no signal.
+  - **L_pg, registered form:** normalised per sample and over signal-bearing samples only:
+    `L_pg = −(1/N_sig) Σ_{samples in mixed groups} (1/T_c,sample) Σ_choices A·log π`, where `N_sig` is the number
+    of samples in mixed groups that step. Unmixed groups contribute neither numerator nor denominator. A step with
+    no mixed group has `L_pg = 0` and is logged as such.
+  - **Weight:** `w_pg = k = 8`, cancelling the sample-count factor: a signal-bearing PG token's coefficient is
+    `8·|A| / (64·T_c) = |A| / (8·T_c)`, equal to a supervised token's `1 / (8·T_sup)` before `|A|` when
+    `T_c = T_sup`. Excluding unmixed groups makes aggregate PG scale roughly invariant to mixed-group prevalence;
+    the cost is higher variance when few groups are mixed, made visible by the E3 gradient-norm log.
+  - **Logging:** `L_sup`, `L_pg`, `‖∇L_sup‖` and `‖∇(w_pg · L_pg)‖` are logged separately every step, never as
+    one combined number.
   - So **R is S plus the reward term, nothing else.** The supervised term is the anchor; no KL term.
 - **Optimiser:** the start's AdamW state, continued. Constant LR 1e-4, the LR the start ended at (`lr` 1e-3 ×
   `min_lr_frac` 0.1). Clip 1.0 and weight decay 0.01, as configured.
@@ -90,7 +115,7 @@ favour a flipped operator or a new shape, because no training prompt has one. Th
 
 | arm | what | budget |
 |---|---|---|
-| **R** | L_sup + L_pg | 1,500 steps |
+| **R** | L_sup + w_pg · L_pg (w_pg = 8) | 1,500 steps |
 | **S** (primary control) | L_sup only, same prompts, names, order and optimiser | 1,500 steps: equal examples and steps |
 | **S_wall** (exploratory) | as S | R's measured training seconds on that seed |
 | Base | the start, unchanged | none |
@@ -129,6 +154,7 @@ A flip or new-shape count of 5 or more is examined, output by output, before it 
 | R − S from 10 to 31 items on `val_poolnames` | a gain below the bar | reported; not a win |
 | R − S < 10 items on `val_poolnames` | **dead end:** RL from these checkers on this pool adds nothing at this scale | negative result recorded |
 | E3 fails | **dead end** before training: the pool gives no signal | as above |
+| gradient-norm ratio < 0.10 (E3) | **uninformative:** reward signal drowned by normalisation; not a dead end | weighting revisited in a new plan; `R − S < 10` reading does not apply |
 | seeds disagree | inconclusive | no third seed without approval |
 
 After a dead end, no other RL variant is tried without a new written hypothesis.
